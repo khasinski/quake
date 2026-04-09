@@ -16,6 +16,7 @@ require_relative "../lib/quake/renderer/gl_viewmodel"
 require_relative "../lib/quake/renderer/gl_hud"
 require_relative "../lib/quake/wad/reader"
 require_relative "../lib/quake/game/player_state"
+require_relative "../lib/quake/game/item_pickups"
 
 # Parse args
 basedir = ARGV.include?("-basedir") ? ARGV[ARGV.index("-basedir") + 1] : "data"
@@ -83,6 +84,8 @@ end
 player = Quake::Physics::Player.new(position: player_start, yaw: player_yaw)
 player.noclip = noclip
 player_state = Quake::Game::PlayerState.new
+item_pickups = Quake::Game::ItemPickups.new(entities)
+puts "Tracking #{entities.count { |e| Quake::Game::ItemPickups::ITEMS.key?(e.classname) }} item entities"
 
 # Create camera (driven by player)
 camera = Quake::Camera.new(position: player.eye_position, yaw: player_yaw)
@@ -206,6 +209,14 @@ while running
   # Update player physics (traces against world + brush entities)
   player.update(dt, level, keys, brush_entities: solid_brush)
 
+  # Check item pickups
+  pickup_events = item_pickups.check_pickups(player.position, player_state)
+  pickup_events.each do |evt|
+    puts "Picked up #{evt[:classname]}"
+    # Switch weapon model if we got a new weapon
+    viewmodel&.set_weapon(player_state.current_weapon_model)
+  end
+
   # Update viewmodel bob (before camera sync so bob is applied to camera)
   if viewmodel
     speed = ::Math.sqrt(player.velocity.x**2 + player.velocity.y**2)
@@ -232,9 +243,11 @@ while running
     brush_renderer.render(entities)
   end
 
-  # Render MDL models (items, decorations)
+  # Render MDL models (items, decorations) - skip picked-up items
   unless wireframe
     entities.each do |ent|
+      next if item_pickups.picked_up?(ent)
+
       model_path = ent["model"]
       next unless model_path&.end_with?(".mdl")
 

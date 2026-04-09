@@ -1,0 +1,116 @@
+# frozen_string_literal: true
+
+require_relative "../test_helper"
+
+class PlayerStateTest < Minitest::Test
+  def setup
+    @ps = Quake::Game::PlayerState.new
+  end
+
+  def test_initial_state
+    assert_equal 100, @ps.health
+    assert_equal 0, @ps.armor
+    assert_equal :shotgun, @ps.current_weapon
+    assert_equal 25, @ps.ammo[:shells]
+    assert_includes @ps.weapons_owned, :axe
+    assert_includes @ps.weapons_owned, :shotgun
+  end
+
+  def test_add_health
+    @ps.health = 80
+    assert @ps.add_health(25)
+    assert_equal 100, @ps.health # capped at 100
+  end
+
+  def test_add_health_at_max
+    refute @ps.add_health(25)
+    assert_equal 100, @ps.health
+  end
+
+  def test_add_mega_health
+    assert @ps.add_health(100, mega: true)
+    assert_equal 200, @ps.health
+  end
+
+  def test_add_mega_health_capped
+    @ps.health = 200
+    assert @ps.add_health(100, mega: true)
+    assert_equal 250, @ps.health
+  end
+
+  def test_add_armor
+    assert @ps.add_armor(100, 1)
+    assert_equal 100, @ps.armor
+    assert_equal 1, @ps.armor_type
+  end
+
+  def test_add_armor_better_type
+    @ps.add_armor(50, 1)
+    assert @ps.add_armor(150, 2)
+    assert_equal 150, @ps.armor
+    assert_equal 2, @ps.armor_type
+  end
+
+  def test_add_armor_worse_type_rejected
+    @ps.add_armor(100, 2)
+    refute @ps.add_armor(50, 1)
+    assert_equal 100, @ps.armor
+    assert_equal 2, @ps.armor_type
+  end
+
+  def test_add_ammo
+    assert @ps.add_ammo(:nails, 25)
+    assert_equal 25, @ps.ammo[:nails]
+  end
+
+  def test_add_ammo_capped
+    @ps.ammo[:shells] = 95
+    assert @ps.add_ammo(:shells, 20)
+    assert_equal 100, @ps.ammo[:shells]
+  end
+
+  def test_add_ammo_at_max
+    @ps.ammo[:shells] = 100
+    refute @ps.add_ammo(:shells, 20)
+  end
+
+  def test_give_weapon_new
+    assert @ps.give_weapon(:nailgun, ammo_type: :nails, ammo_amount: 30)
+    assert_includes @ps.weapons_owned, :nailgun
+    assert_equal :nailgun, @ps.current_weapon # auto-switch to new weapon
+    assert_equal 30, @ps.ammo[:nails]
+  end
+
+  def test_give_weapon_already_owned
+    @ps.give_weapon(:nailgun, ammo_type: :nails, ammo_amount: 30)
+    # Picking up again should only give ammo
+    assert @ps.give_weapon(:nailgun, ammo_type: :nails, ammo_amount: 30)
+    assert_equal 60, @ps.ammo[:nails]
+  end
+
+  def test_give_weapon_already_owned_ammo_full
+    @ps.give_weapon(:nailgun, ammo_type: :nails, ammo_amount: 200)
+    # Already owned + ammo full = can't pick up
+    refute @ps.give_weapon(:nailgun, ammo_type: :nails, ammo_amount: 30)
+  end
+
+  def test_weapon_cycling
+    @ps.give_weapon(:nailgun)
+    @ps.current_weapon = :shotgun
+    @ps.next_weapon
+    assert_equal :nailgun, @ps.current_weapon
+    @ps.next_weapon
+    assert_equal :axe, @ps.current_weapon
+  end
+
+  def test_select_weapon
+    @ps.give_weapon(:rocket_launcher)
+    @ps.select_weapon(7)
+    assert_equal :rocket_launcher, @ps.current_weapon
+  end
+
+  def test_select_weapon_not_owned
+    @ps.select_weapon(7) # rocket launcher, not owned
+    assert_equal :shotgun, @ps.current_weapon # unchanged
+  end
+end

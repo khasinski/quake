@@ -1,0 +1,137 @@
+# frozen_string_literal: true
+
+require "set"
+
+module Quake
+  module Game
+    # Handles item pickup logic: checks proximity between player and item
+    # entities, applies effects to PlayerState, marks items as picked up.
+    class ItemPickups
+      PICKUP_RADIUS = 32.0 # units (roughly player bbox width)
+
+      # Pickup definitions: classname -> { type:, ... }
+      ITEMS = {
+        # Health
+        "item_health" => { type: :health, amount: 25 },
+
+        # Armor
+        "item_armor1" => { type: :armor, points: 100, armor_type: 1 }, # green
+        "item_armor2" => { type: :armor, points: 150, armor_type: 2 }, # yellow
+        "item_armorInv" => { type: :armor, points: 200, armor_type: 3 }, # red
+
+        # Ammo
+        "item_shells" => { type: :ammo, ammo_type: :shells, amount: 20 },
+        "item_spikes" => { type: :ammo, ammo_type: :nails, amount: 25 },
+        "item_rockets" => { type: :ammo, ammo_type: :rockets, amount: 5 },
+        "item_cells" => { type: :ammo, ammo_type: :cells, amount: 6 },
+
+        # Weapons (give weapon + starting ammo)
+        "weapon_supershotgun" => {
+          type: :weapon, weapon: :super_shotgun,
+          ammo_type: :shells, ammo_amount: 5
+        },
+        "weapon_nailgun" => {
+          type: :weapon, weapon: :nailgun,
+          ammo_type: :nails, ammo_amount: 30
+        },
+        "weapon_supernailgun" => {
+          type: :weapon, weapon: :super_nailgun,
+          ammo_type: :nails, ammo_amount: 30
+        },
+        "weapon_grenadelauncher" => {
+          type: :weapon, weapon: :grenade_launcher,
+          ammo_type: :rockets, ammo_amount: 5
+        },
+        "weapon_rocketlauncher" => {
+          type: :weapon, weapon: :rocket_launcher,
+          ammo_type: :rockets, ammo_amount: 5
+        },
+        "weapon_lightning" => {
+          type: :weapon, weapon: :lightning_gun,
+          ammo_type: :cells, ammo_amount: 15
+        },
+
+        # Powerups
+        "item_artifact_super_damage" => { type: :powerup, powerup: :quad },
+        "item_artifact_invulnerability" => { type: :powerup, powerup: :pentagram },
+        "item_artifact_envirosuit" => { type: :powerup, powerup: :biosuit },
+        "item_artifact_invisibility" => { type: :powerup, powerup: :ring }
+      }.freeze
+
+      def initialize(entities)
+        @item_entities = entities.select { |e| ITEMS.key?(e.classname) }
+        @picked_up = Set.new # entity object_ids that have been collected
+      end
+
+      # Check for pickups near player position. Returns array of pickup
+      # event hashes (for sound/effect triggering).
+      def check_pickups(player_pos, player_state)
+        events = []
+
+        @item_entities.each do |ent|
+          next if @picked_up.include?(ent.object_id)
+
+          dx = player_pos.x - ent.position.x
+          dy = player_pos.y - ent.position.y
+          dz = player_pos.z - ent.position.z
+          dist_sq = dx * dx + dy * dy + dz * dz
+
+          next if dist_sq > PICKUP_RADIUS * PICKUP_RADIUS
+
+          defn = ITEMS[ent.classname]
+          next unless defn
+
+          picked = try_pickup(player_state, defn, ent)
+          if picked
+            @picked_up.add(ent.object_id)
+            events << { classname: ent.classname, type: defn[:type], entity: ent }
+          end
+        end
+
+        events
+      end
+
+      def picked_up?(entity)
+        @picked_up.include?(entity.object_id)
+      end
+
+      private
+
+      def try_pickup(ps, defn, ent)
+        case defn[:type]
+        when :health
+          # Health items: check spawnflags for mega/rotten
+          amount = defn[:amount]
+          mega = false
+          if (flags = ent["spawnflags"])
+            flags = flags.to_i
+            if flags & 1 != 0 # rotten (small health, 15hp, can exceed 100 but not by much)
+              amount = 15
+            elsif flags & 2 != 0 # mega health
+              amount = 100
+              mega = true
+            end
+          end
+          ps.add_health(amount, mega: mega)
+
+        when :armor
+          ps.add_armor(defn[:points], defn[:armor_type])
+
+        when :ammo
+          ps.add_ammo(defn[:ammo_type], defn[:amount])
+
+        when :weapon
+          ps.give_weapon(defn[:weapon],
+                         ammo_type: defn[:ammo_type],
+                         ammo_amount: defn[:ammo_amount])
+
+        when :powerup
+          # Powerups always pick up (full implementation would add timed effects)
+          true
+        else
+          false
+        end
+      end
+    end
+  end
+end

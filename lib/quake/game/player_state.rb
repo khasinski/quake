@@ -91,6 +91,68 @@ module Quake
       def alive?
         @health > 0
       end
+
+      # Max ammo capacities (from Quake defs.qc)
+      MAX_HEALTH = 100
+      MAX_MEGA_HEALTH = 250
+      MAX_ARMOR = 200
+      MAX_SHELLS = 100
+      MAX_NAILS = 200
+      MAX_ROCKETS = 100
+      MAX_CELLS = 100
+
+      AMMO_CAPS = {
+        shells: MAX_SHELLS, nails: MAX_NAILS,
+        rockets: MAX_ROCKETS, cells: MAX_CELLS
+      }.freeze
+
+      # Add health, returns true if picked up
+      def add_health(amount, mega: false)
+        max = mega ? MAX_MEGA_HEALTH : MAX_HEALTH
+        return false if @health >= max
+
+        @health = [@health + amount, max].min
+        true
+      end
+
+      # Add armor, returns true if picked up
+      def add_armor(points, type)
+        # Only pick up if it's better than current armor
+        # type: 1=green(30%), 2=yellow(60%), 3=red(80%)
+        return false if type < @armor_type && @armor > 0
+
+        @armor = [points, MAX_ARMOR].min
+        @armor_type = type
+        true
+      end
+
+      # Add ammo, returns true if picked up
+      def add_ammo(type, amount)
+        cap = AMMO_CAPS[type]
+        return false unless cap
+        return false if @ammo[type] >= cap
+
+        @ammo[type] = [@ammo[type] + amount, cap].min
+        true
+      end
+
+      # Give weapon, returns true if picked up (always true for new weapons)
+      def give_weapon(weapon, ammo_type: nil, ammo_amount: 0)
+        had_weapon = @weapons_owned.include?(weapon)
+        @weapons_owned.add(weapon)
+
+        ammo_picked = false
+        if ammo_type && ammo_amount > 0
+          ammo_picked = add_ammo(ammo_type, ammo_amount)
+        end
+
+        if !had_weapon
+          @current_weapon = weapon
+          true
+        else
+          ammo_picked
+        end
+      end
     end
   end
 end

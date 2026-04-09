@@ -1,0 +1,136 @@
+# frozen_string_literal: true
+
+require_relative "../test_helper"
+
+class ItemPickupsTest < Minitest::Test
+  Vec3 = Quake::Math::Vec3
+
+  def setup
+    @ps = Quake::Game::PlayerState.new
+  end
+
+  def test_pickup_health
+    ent = make_entity("item_health", Vec3.new(100.0, 200.0, 0.0))
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    @ps.health = 75
+    events = pickups.check_pickups(Vec3.new(100.0, 200.0, 0.0), @ps)
+
+    assert_equal 1, events.size
+    assert_equal :health, events[0][:type]
+    assert_equal 100, @ps.health
+  end
+
+  def test_pickup_health_already_full
+    ent = make_entity("item_health", Vec3.new(100.0, 200.0, 0.0))
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    events = pickups.check_pickups(Vec3.new(100.0, 200.0, 0.0), @ps)
+    assert_empty events
+    refute pickups.picked_up?(ent)
+  end
+
+  def test_pickup_out_of_range
+    ent = make_entity("item_health", Vec3.new(100.0, 200.0, 0.0))
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    @ps.health = 50
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+    assert_empty events
+  end
+
+  def test_pickup_armor
+    ent = make_entity("item_armor1", Vec3.new(0.0, 0.0, 0.0))
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+    assert_equal 1, events.size
+    assert_equal 100, @ps.armor
+    assert_equal 1, @ps.armor_type
+  end
+
+  def test_pickup_ammo
+    ent = make_entity("item_shells", Vec3.new(0.0, 0.0, 0.0))
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+    assert_equal 1, events.size
+    assert_equal 45, @ps.ammo[:shells] # 25 starting + 20
+  end
+
+  def test_pickup_weapon
+    ent = make_entity("weapon_nailgun", Vec3.new(0.0, 0.0, 0.0))
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+    assert_equal 1, events.size
+    assert_equal :weapon, events[0][:type]
+    assert_includes @ps.weapons_owned, :nailgun
+    assert_equal :nailgun, @ps.current_weapon
+    assert_equal 30, @ps.ammo[:nails]
+  end
+
+  def test_pickup_not_repeated
+    ent = make_entity("item_shells", Vec3.new(0.0, 0.0, 0.0))
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+    assert pickups.picked_up?(ent)
+
+    # Walking over same spot again should not pick up again
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+    assert_empty events
+    assert_equal 45, @ps.ammo[:shells]
+  end
+
+  def test_pickup_multiple_items
+    shells = make_entity("item_shells", Vec3.new(0.0, 0.0, 0.0))
+    nails = make_entity("item_spikes", Vec3.new(5.0, 0.0, 0.0))
+    far = make_entity("item_rockets", Vec3.new(500.0, 0.0, 0.0))
+    pickups = Quake::Game::ItemPickups.new([shells, nails, far])
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+    assert_equal 2, events.size
+    assert_equal 45, @ps.ammo[:shells]
+    assert_equal 25, @ps.ammo[:nails]
+    assert_equal 0, @ps.ammo[:rockets] # too far
+  end
+
+  def test_pickup_mega_health
+    ent = make_entity("item_health", Vec3.new(0.0, 0.0, 0.0), "spawnflags" => "2")
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+    assert_equal 1, events.size
+    assert_equal 200, @ps.health
+  end
+
+  def test_pickup_rotten_health
+    ent = make_entity("item_health", Vec3.new(0.0, 0.0, 0.0), "spawnflags" => "1")
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    @ps.health = 90
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+    assert_equal 1, events.size
+    assert_equal 100, @ps.health # 90 + 15 capped at 100
+  end
+
+  def test_non_item_entities_ignored
+    door = make_entity("func_door", Vec3.new(0.0, 0.0, 0.0))
+    player = make_entity("info_player_start", Vec3.new(0.0, 0.0, 0.0))
+    pickups = Quake::Game::ItemPickups.new([door, player])
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+    assert_empty events
+  end
+
+  private
+
+  def make_entity(classname, position, extra = {})
+    props = {
+      "classname" => classname,
+      "origin" => "#{position.x} #{position.y} #{position.z}"
+    }.merge(extra)
+    Quake::Entity.new(props)
+  end
+end

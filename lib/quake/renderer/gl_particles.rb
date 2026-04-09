@@ -1,0 +1,173 @@
+# frozen_string_literal: true
+
+require "opengl"
+
+module Quake
+  module Renderer
+    # Simple particle system for visual effects.
+    # Particles are rendered as GL_POINTS with depth test enabled.
+    # Matches Quake's R_DrawParticles (gl_rpart.c).
+    class GLParticles
+      GRAVITY = 800.0
+      MAX_PARTICLES = 2048
+
+      # Quake ramp tables for color animation (palette indices)
+      RAMP1 = [0x6f, 0x6d, 0x6b, 0x69, 0x67, 0x65, 0x63, 0x61].freeze
+      RAMP2 = [0x6f, 0x6e, 0x6d, 0x6c, 0x6b, 0x6a, 0x68, 0x66].freeze
+      RAMP3 = [0x6d, 0x6b, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01].freeze # explosion
+
+      Particle = Struct.new(:x, :y, :z, :vx, :vy, :vz,
+                            :r, :g, :b, :a,
+                            :life, :ramp, :ramp_type, :gravity_scale)
+
+      def initialize(palette)
+        @palette = palette
+        @particles = []
+      end
+
+      def update(dt)
+        @particles.reject! do |p|
+          p.life -= dt
+          next true if p.life <= 0
+
+          # Apply velocity
+          p.x += p.vx * dt
+          p.y += p.vy * dt
+          p.z += p.vz * dt
+
+          # Apply gravity
+          p.vz -= GRAVITY * p.gravity_scale * dt
+
+          # Color ramp animation
+          if p.ramp_type
+            p.ramp += dt * 10.0
+            idx = p.ramp.to_i
+            ramp = case p.ramp_type
+                   when :explosion then RAMP3
+                   when :fire then RAMP1
+                   else RAMP2
+                   end
+
+            if idx >= ramp.size
+              next true # particle expired
+            end
+
+            color = @palette.rgb(ramp[idx])
+            p.r = color[0] / 255.0
+            p.g = color[1] / 255.0
+            p.b = color[2] / 255.0
+          end
+
+          # Fade alpha
+          p.a = (p.life * 2.0).clamp(0.0, 1.0)
+
+          false
+        end
+      end
+
+      def render
+        return if @particles.empty?
+
+        GL.Disable(GL::TEXTURE_2D)
+        GL.Enable(GL::BLEND)
+        GL.BlendFunc(GL::SRC_ALPHA, GL::ONE_MINUS_SRC_ALPHA)
+        GL.PointSize(2.0)
+
+        GL.Begin(GL::POINTS)
+        @particles.each do |p|
+          GL.Color4f(p.r, p.g, p.b, p.a)
+          GL.Vertex3f(p.x, p.y, p.z)
+        end
+        GL.End
+
+        GL.PointSize(1.0)
+        GL.Disable(GL::BLEND)
+        GL.Color4f(1.0, 1.0, 1.0, 1.0)
+      end
+
+      # Teleporter sparkle effect at a position
+      def teleport_splash(pos)
+        80.times do
+          dx = (rand * 64.0) - 32.0
+          dy = (rand * 64.0) - 32.0
+          dz = (rand * 64.0) - 32.0
+          color_idx = 7 + (rand * 8).to_i
+          color = @palette.rgb(color_idx)
+          emit(
+            x: pos.x + dx, y: pos.y + dy, z: pos.z + dz,
+            vx: dx * 2.0, vy: dy * 2.0, vz: dz * 2.0 + 80.0,
+            r: color[0] / 255.0, g: color[1] / 255.0, b: color[2] / 255.0,
+            life: 0.5 + rand * 0.3,
+            gravity_scale: 0.2
+          )
+        end
+      end
+
+      # Item pickup sparkle
+      def pickup_effect(pos)
+        20.times do
+          angle = rand * ::Math::PI * 2.0
+          speed = 50.0 + rand * 50.0
+          color = @palette.rgb(0x6f) # orange/yellow
+          emit(
+            x: pos.x, y: pos.y, z: pos.z + 16.0,
+            vx: ::Math.cos(angle) * speed,
+            vy: ::Math.sin(angle) * speed,
+            vz: 80.0 + rand * 60.0,
+            r: color[0] / 255.0, g: color[1] / 255.0, b: color[2] / 255.0,
+            life: 0.3 + rand * 0.3,
+            gravity_scale: 0.5,
+            ramp_type: :fire
+          )
+        end
+      end
+
+      # Explosion burst
+      def explosion(pos)
+        128.times do
+          color = @palette.rgb(0x6d)
+          emit(
+            x: pos.x + rand * 16 - 8, y: pos.y + rand * 16 - 8, z: pos.z + rand * 16 - 8,
+            vx: (rand * 512) - 256, vy: (rand * 512) - 256, vz: (rand * 512) - 256,
+            r: color[0] / 255.0, g: color[1] / 255.0, b: color[2] / 255.0,
+            life: 0.5 + rand * 0.5,
+            gravity_scale: 0.05,
+            ramp_type: :explosion
+          )
+        end
+      end
+
+      # Blood spurt
+      def blood(pos, count: 20)
+        count.times do
+          color_idx = 67 + (rand * 4).to_i # dark red palette range
+          color = @palette.rgb(color_idx)
+          emit(
+            x: pos.x, y: pos.y, z: pos.z,
+            vx: (rand * 128) - 64, vy: (rand * 128) - 64, vz: (rand * 128) - 64,
+            r: color[0] / 255.0, g: color[1] / 255.0, b: color[2] / 255.0,
+            life: 0.5 + rand * 0.3,
+            gravity_scale: 1.0
+          )
+        end
+      end
+
+      def particle_count
+        @particles.size
+      end
+
+      private
+
+      def emit(x:, y:, z:, vx:, vy:, vz:, r:, g:, b:, life:,
+               gravity_scale: 0.0, ramp_type: nil)
+        return if @particles.size >= MAX_PARTICLES
+
+        @particles << Particle.new(
+          x, y, z, vx, vy, vz,
+          r, g, b, 1.0,
+          life, 0.0, ramp_type, gravity_scale
+        )
+      end
+    end
+  end
+end

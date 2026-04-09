@@ -1,0 +1,122 @@
+# frozen_string_literal: true
+
+require "opengl"
+
+module Quake
+  module Renderer
+    # Renders Quake MDL (alias) models with texture mapping and frame animation.
+    class GLAliasModel
+      # Quake's pre-computed normal table (162 normals for lighting)
+      # Simplified to just the first few key directions for now
+      ANORMS = nil # Full table would be loaded from anorms.h
+
+      def initialize(model, palette)
+        @model = model
+        @palette = palette
+        @skin_textures = []
+        upload_skins
+      end
+
+      # Render the model at a given frame (interpolation between two frames).
+      # frame_index: current frame number
+      # lerp: 0.0-1.0 interpolation factor to next frame
+      # position: Vec3 world position
+      # yaw: rotation angle in degrees
+      def render(frame_index:, lerp: 0.0, position: Math::Vec3::ORIGIN, yaw: 0.0, pitch: 0.0, scale: 1.0)
+        frame = resolve_frame(frame_index)
+        next_frame = resolve_frame(frame_index + 1)
+
+        GL.PushMatrix
+        GL.Translatef(position.x, position.y, position.z)
+        GL.Rotatef(yaw, 0.0, 0.0, 1.0)
+        GL.Rotatef(pitch, 0.0, 1.0, 0.0)
+
+        GL.Enable(GL::TEXTURE_2D)
+        GL.BindTexture(GL::TEXTURE_2D, @skin_textures[0]) if @skin_textures.any?
+
+        GL.Begin(GL::TRIANGLES)
+        @model.triangles.each do |tri|
+          tri.vertex_indices.each_with_index do |vi, _ti|
+            # Texture coordinates
+            stvert = @model.stverts[vi]
+            s = stvert.s.to_f
+            t = stvert.t.to_f
+
+            # Adjust seam UVs for back-facing triangles
+            if stvert.on_seam != 0 && tri.faces_front == 0
+              s += @model.skin_width * 0.5
+            end
+
+            s = (s + 0.5) / @model.skin_width
+            t = (t + 0.5) / @model.skin_height
+            GL.TexCoord2f(s, t)
+
+            # Decompress vertex position
+            v1 = frame.vertices[vi]
+            x1 = v1.x * @model.scale.x + @model.scale_origin.x
+            y1 = v1.y * @model.scale.y + @model.scale_origin.y
+            z1 = v1.z * @model.scale.z + @model.scale_origin.z
+
+            if lerp > 0.0 && next_frame
+              v2 = next_frame.vertices[vi]
+              x2 = v2.x * @model.scale.x + @model.scale_origin.x
+              y2 = v2.y * @model.scale.y + @model.scale_origin.y
+              z2 = v2.z * @model.scale.z + @model.scale_origin.z
+
+              x = x1 + (x2 - x1) * lerp
+              y = y1 + (y2 - y1) * lerp
+              z = z1 + (z2 - z1) * lerp
+            else
+              x = x1
+              y = y1
+              z = z1
+            end
+
+            GL.Vertex3f(x * scale, y * scale, z * scale)
+          end
+        end
+        GL.End
+
+        GL.PopMatrix
+      end
+
+      def frame_count
+        @model.frames.size
+      end
+
+      private
+
+      def resolve_frame(index)
+        return nil if @model.frames.empty?
+        entry = @model.frames[index % @model.frames.size]
+        case entry
+        when Mdl::Frame then entry
+        when Mdl::FrameGroup then entry.frames[0] # first frame of group
+        end
+      end
+
+      def upload_skins
+        @model.skins.each do |skin_variants|
+          pixels = skin_variants[0] # use first variant
+          next if pixels.nil?
+
+          rgba = @palette.indexed_to_rgba(pixels)
+
+          buf = "\0" * 4
+          GL.GenTextures(1, buf)
+          tex_id = buf.unpack1("V")
+
+          GL.BindTexture(GL::TEXTURE_2D, tex_id)
+          GL.TexImage2D(GL::TEXTURE_2D, 0, GL::RGBA,
+                        @model.skin_width, @model.skin_height, 0,
+                        GL::RGBA, GL::UNSIGNED_BYTE, rgba)
+          GL.TexParameteri(GL::TEXTURE_2D, GL::TEXTURE_MIN_FILTER, GL::LINEAR_MIPMAP_LINEAR)
+          GL.TexParameteri(GL::TEXTURE_2D, GL::TEXTURE_MAG_FILTER, GL::LINEAR)
+          GL.GenerateMipmap(GL::TEXTURE_2D)
+
+          @skin_textures << tex_id
+        end
+      end
+    end
+  end
+end

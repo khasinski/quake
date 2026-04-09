@@ -1,0 +1,268 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require_relative "../lib/quake"
+require_relative "../lib/quake/window"
+require_relative "../lib/quake/camera"
+require_relative "../lib/quake/renderer/gl_wireframe"
+require_relative "../lib/quake/renderer/gl_texture_manager"
+require_relative "../lib/quake/renderer/gl_lightmap"
+require_relative "../lib/quake/renderer/gl_textured"
+require_relative "../lib/quake/renderer/gl_sky"
+require_relative "../lib/quake/renderer/gl_water"
+require_relative "../lib/quake/renderer/gl_brush_model"
+require_relative "../lib/quake/renderer/gl_alias_model"
+require_relative "../lib/quake/renderer/gl_viewmodel"
+require_relative "../lib/quake/renderer/gl_hud"
+require_relative "../lib/quake/wad/reader"
+require_relative "../lib/quake/game/player_state"
+
+# Parse args
+basedir = ARGV.include?("-basedir") ? ARGV[ARGV.index("-basedir") + 1] : "data"
+map_name = ARGV.include?("-map") ? ARGV[ARGV.index("-map") + 1] : "maps/e1m1.bsp"
+noclip = ARGV.include?("--noclip")
+
+if ARGV.include?("--yjit")
+  RubyVM::YJIT.enable
+  puts "YJIT enabled"
+elsif ARGV.include?("--zjit")
+  RubyVM::ZJIT.enable
+  puts "ZJIT enabled"
+end
+
+# Load PAK
+pak_path = File.join(basedir, "id1", "pak0.pak")
+pak = Quake::Pak::Reader.new(pak_path)
+puts "Loaded #{pak.list.size} files from PAK"
+
+# Load palette
+palette = Quake::Palette.new(pak.read("gfx/palette.lmp"))
+
+# Load WAD (HUD graphics)
+wad_data = pak.read("gfx.wad")
+wad = Quake::Wad::Reader.new(wad_data)
+puts "Loaded #{wad.list.size} lumps from gfx.wad"
+
+# Load BSP
+bsp_data = pak.read(map_name)
+level = Quake::Bsp::Reader.new(bsp_data).parse
+puts "#{map_name}: #{level.vertices.size} verts, #{level.faces.size} faces, #{level.textures.compact.size} textures"
+
+# Parse entities
+entities = Quake::EntityParser.parse(level.entities)
+target_map = Quake::EntityParser.build_target_map(entities)
+puts "Parsed #{entities.size} entities"
+
+# Find player start
+player_ent = entities.find { |e| e.classname == "info_player_start" }
+player_start = player_ent&.position || Quake::Math::Vec3::ORIGIN
+player_yaw = player_ent&.angle || 0.0
+puts "Player start: #{player_start.x}, #{player_start.y}, #{player_start.z} (yaw: #{player_yaw})"
+
+# Load MDL models for entities that reference them
+mdl_cache = {}
+mdl_renderers = {} # entity classname -> GLAliasModel
+
+entities.each do |ent|
+  model_path = ent["model"]
+  next unless model_path&.end_with?(".mdl")
+  next if mdl_cache.key?(model_path)
+
+  begin
+    mdl_data = pak.read(model_path)
+    mdl = Quake::Mdl::Reader.new(mdl_data).parse
+    mdl_cache[model_path] = mdl
+    puts "  Loaded MDL: #{model_path} (#{mdl.frames.size} frames, #{mdl.triangles.size} tris)"
+  rescue => e
+    puts "  Failed to load #{model_path}: #{e.message}"
+    mdl_cache[model_path] = nil
+  end
+end
+
+# Create player
+player = Quake::Physics::Player.new(position: player_start, yaw: player_yaw)
+player.noclip = noclip
+player_state = Quake::Game::PlayerState.new
+
+# Create camera (driven by player)
+camera = Quake::Camera.new(position: player.eye_position, yaw: player_yaw)
+
+# Open window and set up renderers
+window = Quake::Window.new
+
+wireframe = ARGV.include?("--wireframe")
+brush_renderer = nil
+brush_game = nil
+
+if wireframe
+  renderer = Quake::Renderer::GLWireframe.new(level)
+else
+  tex_manager = Quake::Renderer::GLTextureManager.new(level, palette)
+  tex_manager.upload_all
+
+  lightmap = Quake::Renderer::GLLightmap.new(level, palette)
+  lightmap.build_all
+
+  sky = Quake::Renderer::GLSky.new(level, palette, tex_manager)
+  water = Quake::Renderer::GLWater.new(level, tex_manager)
+
+  renderer = Quake::Renderer::GLTextured.new(
+    level, tex_manager,
+    lightmap: lightmap, sky: sky, water: water
+  )
+
+  brush_renderer = Quake::Renderer::GLBrushModel.new(level, tex_manager, lightmap)
+  brush_game = Quake::Game::BrushEntities.new(entities, level, target_map)
+
+  # Upload MDL skins to GL
+  mdl_cache.each do |path, mdl|
+    next unless mdl
+    mdl_renderers[path] = Quake::Renderer::GLAliasModel.new(mdl, palette)
+  end
+
+  # Weapon view model
+  viewmodel = Quake::Renderer::GLViewmodel.new(pak, palette)
+  viewmodel.set_weapon(player_state.current_weapon_model)
+
+  # HUD
+  hud = Quake::Renderer::GLHud.new(wad, palette, window.width, window.height)
+end
+
+# Input state
+keys = {}
+running = true
+last_time = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+game_time = 0.0
+
+puts "Controls: WASD = move, Mouse = look, Space = jump, C = crouch, N = noclip, 1-8/scroll = weapons, ESC = quit"
+puts "Movement mode: #{noclip ? 'noclip' : 'normal'}"
+
+while running
+  now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+  dt = [now - last_time, 0.05].min # cap at 50ms to avoid physics explosions
+  last_time = now
+  game_time += dt
+
+  # Events
+  window.poll_events do |event|
+    case event[:type]
+    when SDL::QUIT
+      running = false
+    when SDL::KEYDOWN
+      scancode = event[:key][:keysym][:scancode]
+      keys[scancode] = true
+      running = false if scancode == SDL::SCANCODE_ESCAPE
+      if scancode == SDL::SCANCODE_N
+        player.noclip = !player.noclip
+        puts "Noclip: #{player.noclip ? 'ON' : 'OFF'}"
+      end
+
+      # Weapon switching (1-8 keys)
+      weapon_slot = case scancode
+                    when SDL::SCANCODE_1 then 1
+                    when SDL::SCANCODE_2 then 2
+                    when SDL::SCANCODE_3 then 3
+                    when SDL::SCANCODE_4 then 4
+                    when SDL::SCANCODE_5 then 5
+                    when SDL::SCANCODE_6 then 6
+                    when SDL::SCANCODE_7 then 7
+                    when SDL::SCANCODE_8 then 8
+                    end
+      if weapon_slot && !wireframe
+        player_state.select_weapon(weapon_slot)
+        viewmodel&.set_weapon(player_state.current_weapon_model)
+      end
+    when SDL::KEYUP
+      scancode = event[:key][:keysym][:scancode]
+      keys[scancode] = false
+    when SDL::MOUSEWHEEL
+      if !wireframe
+        if event[:wheel][:y] > 0
+          player_state.next_weapon
+        elsif event[:wheel][:y] < 0
+          player_state.prev_weapon
+        end
+        viewmodel&.set_weapon(player_state.current_weapon_model)
+      end
+    when SDL::MOUSEMOTION
+      player.rotate(event[:motion][:xrel], event[:motion][:yrel])
+    end
+  end
+
+  # Update brush entities BEFORE player physics so positions are current
+  if brush_game
+    brush_game.update(dt, player.position)
+    brush_game.check_triggers(player.position) do |trigger|
+      case trigger.classname
+      when "trigger_changelevel"
+        puts "Level change: #{trigger['map']}" if trigger['map']
+      end
+    end
+  end
+
+  # Collect solid brush entities for collision
+  solid_brush = entities.select(&:brush_entity?)
+
+  # Update player physics (traces against world + brush entities)
+  player.update(dt, level, keys, brush_entities: solid_brush)
+
+  # Update viewmodel bob (before camera sync so bob is applied to camera)
+  if viewmodel
+    speed = ::Math.sqrt(player.velocity.x**2 + player.velocity.y**2)
+    viewmodel.update(dt, speed)
+  end
+
+  # Sync camera to player + view bob
+  # In original Quake, both camera and weapon get the same vertical bob
+  # (V_CalcRefdef: vieworg[2] += viewheight + bob)
+  eye = player.eye_position
+  bob = viewmodel ? viewmodel.bob : 0.0
+  camera.position = Quake::Math::Vec3.new(eye.x, eye.y, eye.z + bob)
+  camera.yaw = player.yaw
+  camera.pitch = player.pitch
+
+  # Update animated surfaces
+  renderer.update(dt) if renderer.respond_to?(:update)
+
+  # Render world
+  renderer.render(camera, window.aspect_ratio)
+
+  # Render brush entities (doors, buttons, platforms)
+  if brush_renderer && brush_game
+    brush_renderer.render(entities)
+  end
+
+  # Render MDL models (items, decorations)
+  unless wireframe
+    entities.each do |ent|
+      model_path = ent["model"]
+      next unless model_path&.end_with?(".mdl")
+
+      gl_model = mdl_renderers[model_path]
+      next unless gl_model
+
+      # Simple animation: cycle frames based on game time
+      frame_rate = 10.0
+      frame = (game_time * frame_rate).to_i
+      lerp = (game_time * frame_rate) % 1.0
+
+      gl_model.render(
+        frame_index: frame,
+        lerp: lerp,
+        position: ent.position,
+        yaw: ent.angle
+      )
+    end
+  end
+
+  # Render weapon view model
+  viewmodel&.render(camera, window.aspect_ratio)
+
+  # Render HUD (last, on top of everything)
+  hud&.render(player_state)
+
+  window.swap
+end
+
+window.close
+pak.close

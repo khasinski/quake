@@ -1,0 +1,268 @@
+# frozen_string_literal: true
+
+module Quake
+  module Game
+    # Manages brush entity behavior: doors, platforms, buttons, triggers.
+    # Each entity has a state machine and moves between positions.
+    class BrushEntities
+      # Entity states
+      STATE_IDLE     = :idle
+      STATE_OPENING  = :opening
+      STATE_OPEN     = :open
+      STATE_CLOSING  = :closing
+      STATE_CLOSED   = :closed
+
+      def initialize(entities, level, target_map)
+        @entities = entities
+        @level = level
+        @target_map = target_map
+        @brush_entities = entities.select(&:brush_entity?)
+
+        # Initialize movement data for each brush entity
+        @brush_entities.each { |ent| init_brush_entity(ent) }
+
+        puts "Initialized #{@brush_entities.size} brush entities"
+      end
+
+      # Update all brush entities. Returns entities that need rendering.
+      def update(dt, player_pos)
+        @brush_entities.each do |ent|
+          case ent.classname
+          when "func_door"
+            update_door(ent, dt, player_pos)
+          when "func_plat"
+            update_platform(ent, dt, player_pos)
+          when "func_button"
+            update_button(ent, dt, player_pos)
+          when "func_train"
+            update_train(ent, dt)
+          end
+        end
+
+        @brush_entities
+      end
+
+      # Check if player touches any trigger entities
+      def check_triggers(player_pos, player_radius: 16.0)
+        @entities.each do |ent|
+          next unless ent.classname.start_with?("trigger_")
+          next unless ent.brush_entity?
+
+          model = @level.models[ent.model_index]
+          next unless model
+
+          # Simple AABB check against player
+          mins = model.mins
+          maxs = model.maxs
+          origin = ent.position
+
+          if player_pos.x >= origin.x + mins.x - player_radius &&
+             player_pos.x <= origin.x + maxs.x + player_radius &&
+             player_pos.y >= origin.y + mins.y - player_radius &&
+             player_pos.y <= origin.y + maxs.y + player_radius &&
+             player_pos.z >= origin.z + mins.z - player_radius &&
+             player_pos.z <= origin.z + maxs.z + player_radius
+            fire_targets(ent.target) if ent.target
+            yield ent if block_given?
+          end
+        end
+      end
+
+      private
+
+      def init_brush_entity(ent)
+        return unless ent.model_index
+
+        model = @level.models[ent.model_index]
+        return unless model
+
+        # Store the closed (original) position
+        ent.instance_variable_set(:@closed_pos, ent.position)
+        ent.instance_variable_set(:@open_pos, ent.position)
+        ent.instance_variable_set(:@move_fraction, 0.0)
+
+        case ent.classname
+        when "func_door"
+          setup_door(ent, model)
+        when "func_plat"
+          setup_platform(ent, model)
+        when "func_button"
+          setup_button(ent, model)
+        end
+      end
+
+      def setup_door(ent, model)
+        # Calculate move direction from angle
+        dir = ent.forward_vector
+        # Move distance = size along movement axis + lip
+        size = model.maxs - model.mins
+        move_dist = dir.x.abs * size.x + dir.y.abs * size.y + dir.z.abs * size.z
+        move_dist -= ent.lip
+
+        open_pos = ent.position + dir * move_dist
+        ent.instance_variable_set(:@open_pos, open_pos)
+      end
+
+      def setup_platform(ent, model)
+        # Platforms start at top, move down when player steps on them
+        size = model.maxs - model.mins
+        height = size.z - ent.lip
+
+        # Start position is the top, open position is bottom
+        ent.instance_variable_set(:@closed_pos, ent.position)
+        ent.instance_variable_set(:@open_pos,
+          Math::Vec3.new(ent.position.x, ent.position.y, ent.position.z - height))
+      end
+
+      def setup_button(ent, model)
+        dir = ent.forward_vector
+        size = model.maxs - model.mins
+        move_dist = dir.x.abs * size.x + dir.y.abs * size.y + dir.z.abs * size.z
+        move_dist -= ent.lip
+
+        ent.instance_variable_set(:@open_pos, ent.position + dir * move_dist)
+      end
+
+      def update_door(ent, dt, player_pos)
+        case ent.state
+        when STATE_IDLE, STATE_CLOSED
+          # Check if player is near or if targeted
+          if near_entity?(ent, player_pos, 128.0) || ent.instance_variable_get(:@triggered)
+            ent.state = STATE_OPENING
+            ent.instance_variable_set(:@triggered, false)
+          end
+        when STATE_OPENING
+          move_toward(ent, ent.instance_variable_get(:@open_pos), dt)
+          if ent.instance_variable_get(:@move_fraction) >= 1.0
+            ent.state = STATE_OPEN
+            ent.think_time = ent.wait
+          end
+        when STATE_OPEN
+          ent.think_time -= dt
+          if ent.think_time <= 0 && ent.wait >= 0
+            ent.state = STATE_CLOSING
+          end
+        when STATE_CLOSING
+          move_toward(ent, ent.instance_variable_get(:@closed_pos), dt)
+          if ent.instance_variable_get(:@move_fraction) >= 1.0
+            ent.state = STATE_CLOSED
+          end
+        end
+      end
+
+      def update_platform(ent, dt, player_pos)
+        case ent.state
+        when STATE_IDLE
+          # Platforms wait at top until player stands on them
+          model = @level.models[ent.model_index]
+          if model && on_top_of?(ent, model, player_pos)
+            ent.state = STATE_OPENING
+          end
+        when STATE_OPENING
+          move_toward(ent, ent.instance_variable_get(:@open_pos), dt)
+          if ent.instance_variable_get(:@move_fraction) >= 1.0
+            ent.state = STATE_OPEN
+            ent.think_time = ent.wait
+          end
+        when STATE_OPEN
+          ent.think_time -= dt
+          if ent.think_time <= 0
+            ent.state = STATE_CLOSING
+          end
+        when STATE_CLOSING
+          move_toward(ent, ent.instance_variable_get(:@closed_pos), dt)
+          if ent.instance_variable_get(:@move_fraction) >= 1.0
+            ent.state = STATE_IDLE
+          end
+        end
+      end
+
+      def update_button(ent, dt, player_pos)
+        case ent.state
+        when STATE_IDLE, STATE_CLOSED
+          if near_entity?(ent, player_pos, 64.0) || ent.instance_variable_get(:@triggered)
+            ent.state = STATE_OPENING
+            ent.instance_variable_set(:@triggered, false)
+            fire_targets(ent.target)
+          end
+        when STATE_OPENING
+          move_toward(ent, ent.instance_variable_get(:@open_pos), dt)
+          if ent.instance_variable_get(:@move_fraction) >= 1.0
+            ent.state = STATE_OPEN
+            ent.think_time = ent.wait
+          end
+        when STATE_OPEN
+          ent.think_time -= dt
+          if ent.think_time <= 0
+            ent.state = STATE_CLOSING
+          end
+        when STATE_CLOSING
+          move_toward(ent, ent.instance_variable_get(:@closed_pos), dt)
+          if ent.instance_variable_get(:@move_fraction) >= 1.0
+            ent.state = STATE_CLOSED
+          end
+        end
+      end
+
+      def update_train(ent, dt)
+        # Trains follow path_corner entities - basic movement only
+        return unless ent.state == STATE_OPENING
+
+        move_toward(ent, ent.instance_variable_get(:@open_pos), dt)
+        if ent.instance_variable_get(:@move_fraction) >= 1.0
+          ent.state = STATE_IDLE
+        end
+      end
+
+      def move_toward(ent, target, dt)
+        current = ent.position
+        diff = target - current
+        dist = diff.length
+        return if dist < 0.1
+
+        move_speed = ent.speed
+        move_amount = move_speed * dt
+        fraction = (move_amount / dist).clamp(0.0, 1.0)
+
+        ent.position = current + diff * fraction
+
+        # Track overall fraction for state transitions
+        old_frac = ent.instance_variable_get(:@move_fraction)
+        ent.instance_variable_set(:@move_fraction, old_frac + fraction)
+      end
+
+      def near_entity?(ent, player_pos, radius)
+        model = @level.models[ent.model_index]
+        return false unless model
+
+        # Check distance to model center
+        center = ent.position + (model.mins + model.maxs) * 0.5
+        dx = player_pos.x - center.x
+        dy = player_pos.y - center.y
+        dz = player_pos.z - center.z
+        (dx * dx + dy * dy + dz * dz) < radius * radius
+      end
+
+      def on_top_of?(ent, model, player_pos)
+        # Check if player is standing on top of the platform
+        top_z = ent.position.z + model.maxs.z
+        player_pos.z >= top_z - 2 && player_pos.z <= top_z + 24 &&
+          player_pos.x >= ent.position.x + model.mins.x &&
+          player_pos.x <= ent.position.x + model.maxs.x &&
+          player_pos.y >= ent.position.y + model.mins.y &&
+          player_pos.y <= ent.position.y + model.maxs.y
+      end
+
+      def fire_targets(target_name)
+        return unless target_name
+
+        targets = @target_map[target_name]
+        targets.each do |ent|
+          ent.instance_variable_set(:@triggered, true)
+          # Reset movement fraction for re-triggering
+          ent.instance_variable_set(:@move_fraction, 0.0)
+        end
+      end
+    end
+  end
+end

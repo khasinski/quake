@@ -1,0 +1,353 @@
+# frozen_string_literal: true
+
+module Quake
+  module Physics
+    # Full Quake player physics: gravity, friction, acceleration, jumping,
+    # ground detection, stair stepping, and swimming.
+    class Player
+      attr_accessor :position, :velocity, :on_ground, :water_level, :noclip
+      attr_reader :yaw, :pitch
+
+      # Quake constants
+      GRAVITY       = 800.0    # units/sec^2
+      FRICTION      = 4.0
+      STOP_SPEED    = 100.0
+      MAX_SPEED     = 320.0
+      ACCELERATE    = 10.0
+      AIR_ACCELERATE = 0.7
+      JUMP_SPEED    = 270.0
+      STEP_SIZE     = 18.0
+      WATER_FRICTION = 1.0
+      WATER_ACCELERATE = 10.0
+
+      # Camera
+      SENSITIVITY   = 0.15
+      MAX_MOUSE_DELTA = 50
+      VIEW_HEIGHT   = 22.0 # eye offset from origin (origin is at player feet center)
+
+      # Ground: surface normal Z must be > 0.7 (roughly < 45 degrees from horizontal)
+      MIN_GROUND_NORMAL_Z = 0.7
+
+      def initialize(position:, yaw: 0.0)
+        @position = position
+        @velocity = Math::Vec3::ORIGIN
+        @yaw = yaw
+        @pitch = 0.0
+        @on_ground = false
+        @water_level = 0 # 0=dry, 1=feet, 2=waist, 3=head
+        @jump_held = false
+        @noclip = false
+        @ignore_mouse = 2
+      end
+
+      # Camera eye position (origin + view height)
+      def eye_position
+        Math::Vec3.new(@position.x, @position.y, @position.z + VIEW_HEIGHT)
+      end
+
+      def rotate(dx, dy)
+        if @ignore_mouse > 0
+          @ignore_mouse -= 1
+          return
+        end
+        dx = dx.clamp(-MAX_MOUSE_DELTA, MAX_MOUSE_DELTA)
+        dy = dy.clamp(-MAX_MOUSE_DELTA, MAX_MOUSE_DELTA)
+        @yaw -= dx * SENSITIVITY
+        @pitch += dy * SENSITIVITY
+        @pitch = @pitch.clamp(-89.0, 89.0)
+      end
+
+      def update(dt, level, keys, brush_entities: nil)
+        if @noclip
+          noclip_move(dt, keys)
+          return
+        end
+
+        @brush_entities = brush_entities
+        categorize_position(level)
+
+        # Calculate wish direction from input
+        wish_dir, wish_speed = compute_wish_velocity(keys)
+
+        if @water_level >= 2
+          water_move(dt, wish_dir, wish_speed, keys, level)
+        else
+          # Apply gravity if not on ground and not in water
+          unless @on_ground
+            @velocity = Math::Vec3.new(@velocity.x, @velocity.y,
+                                       @velocity.z - GRAVITY * dt)
+          end
+
+          # Handle jumping
+          if @on_ground && keys[SDL::SCANCODE_SPACE] && !@jump_held
+            @velocity = Math::Vec3.new(@velocity.x, @velocity.y,
+                                       @velocity.z + JUMP_SPEED)
+            @on_ground = false
+            @jump_held = true
+          end
+          @jump_held = false unless keys[SDL::SCANCODE_SPACE]
+
+          if @on_ground
+            apply_friction(dt, level)
+            accelerate(wish_dir, wish_speed, ACCELERATE, dt)
+          else
+            air_accelerate(wish_dir, wish_speed, dt)
+          end
+        end
+
+        # Move with collision
+        walk_move(dt, level)
+      end
+
+      # Forward direction (horizontal only, for movement)
+      def forward_flat
+        ry = deg2rad(@yaw)
+        Math::Vec3.new(::Math.cos(ry), ::Math.sin(ry), 0.0)
+      end
+
+      def right_flat
+        ry = deg2rad(@yaw - 90.0)
+        Math::Vec3.new(::Math.cos(ry), ::Math.sin(ry), 0.0)
+      end
+
+      # Full forward including pitch (for camera)
+      def forward
+        ry = deg2rad(@yaw)
+        rp = deg2rad(@pitch)
+        cp = ::Math.cos(rp)
+        Math::Vec3.new(::Math.cos(ry) * cp, ::Math.sin(ry) * cp, -::Math.sin(rp))
+      end
+
+      def right
+        ry = deg2rad(@yaw - 90.0)
+        Math::Vec3.new(::Math.cos(ry), ::Math.sin(ry), 0.0)
+      end
+
+      private
+
+      def deg2rad(deg)
+        deg * ::Math::PI / 180.0
+      end
+
+      def compute_wish_velocity(keys)
+        wish = Math::Vec3::ORIGIN
+        wish = wish + forward_flat if keys[SDL::SCANCODE_W]
+        wish = wish - forward_flat if keys[SDL::SCANCODE_S]
+        wish = wish + right_flat if keys[SDL::SCANCODE_D]
+        wish = wish - right_flat if keys[SDL::SCANCODE_A]
+
+        len = wish.length
+        return [Math::Vec3::ORIGIN, 0.0] if len < 0.001
+
+        [wish.normalize, MAX_SPEED]
+      end
+
+      def apply_friction(dt, level)
+        speed = ::Math.sqrt(@velocity.x**2 + @velocity.y**2)
+        return if speed < 1.0
+
+        control = [speed, STOP_SPEED].max
+        drop = control * FRICTION * dt
+
+        new_speed = [speed - drop, 0.0].max / speed
+        @velocity = Math::Vec3.new(
+          @velocity.x * new_speed,
+          @velocity.y * new_speed,
+          @velocity.z
+        )
+      end
+
+      def accelerate(wish_dir, wish_speed, accel, dt)
+        current_speed = @velocity.dot(wish_dir)
+        add_speed = wish_speed - current_speed
+        return if add_speed <= 0
+
+        accel_speed = [accel * dt * wish_speed, add_speed].min
+        @velocity = @velocity + wish_dir * accel_speed
+      end
+
+      def air_accelerate(wish_dir, wish_speed, dt)
+        current_speed = @velocity.dot(wish_dir)
+        wish_spd = [wish_speed, 30.0].min # air strafe cap
+        add_speed = wish_spd - current_speed
+        return if add_speed <= 0
+
+        accel_speed = [AIR_ACCELERATE * wish_speed * dt, add_speed].min
+        @velocity = @velocity + wish_dir * accel_speed
+      end
+
+      def water_move(dt, wish_dir, wish_speed, keys, level)
+        # Water friction
+        speed = @velocity.length
+        if speed > 0
+          new_speed = [speed - dt * speed * WATER_FRICTION * @water_level, 0.0].max
+          @velocity = @velocity * (new_speed / speed)
+        end
+
+        # Build wish velocity from horizontal input + vertical keys
+        has_horizontal = wish_speed > 0.001
+        has_up = keys[SDL::SCANCODE_SPACE]
+        has_down = keys[SDL::SCANCODE_C]
+
+        # Use forward direction including pitch when swimming
+        swim_wish = Math::Vec3::ORIGIN
+        if keys[SDL::SCANCODE_W]
+          swim_wish = swim_wish + forward
+        end
+        if keys[SDL::SCANCODE_S]
+          swim_wish = swim_wish - forward
+        end
+        if keys[SDL::SCANCODE_D]
+          swim_wish = swim_wish + right
+        end
+        if keys[SDL::SCANCODE_A]
+          swim_wish = swim_wish - right
+        end
+
+        # Vertical movement
+        if has_up
+          swim_wish = Math::Vec3.new(swim_wish.x, swim_wish.y, swim_wish.z + 1.0)
+        elsif has_down
+          swim_wish = Math::Vec3.new(swim_wish.x, swim_wish.y, swim_wish.z - 1.0)
+        end
+
+        swim_len = swim_wish.length
+        if swim_len < 0.001
+          # No input at all: drift down slowly
+          @velocity = Math::Vec3.new(@velocity.x, @velocity.y, @velocity.z - 60.0 * dt)
+          return
+        end
+
+        wish_dir2 = swim_wish.normalize
+        wish_spd = MAX_SPEED * 0.7 # water reduces max speed to 70%
+        accelerate(wish_dir2, wish_spd, WATER_ACCELERATE, dt)
+      end
+
+      def categorize_position(level)
+        # Check ground: trace 1 unit down against world + brush entities
+        if @velocity.z > 180
+          @on_ground = false
+        else
+          trace_start = @position
+          trace_end = Math::Vec3.new(@position.x, @position.y, @position.z - 1.0)
+          result = HullTrace.trace_world_and_entities(
+            level, trace_start, trace_end, @brush_entities
+          )
+
+          if result.fraction < 1.0 && result.plane_normal &&
+             result.plane_normal.z >= MIN_GROUND_NORMAL_Z
+            @on_ground = true
+            @position = result.end_pos if !result.start_solid && !result.all_solid
+          else
+            @on_ground = false
+          end
+        end
+
+        # Check water level using BSP leaf contents (not clipnodes).
+        # Hull 1 clipnodes only track solid/empty; water content is in the
+        # BSP node/leaf tree which point_in_leaf walks.
+        @water_level = 0
+        @water_type = CONTENTS_EMPTY
+
+        # Feet check (player mins z = -24)
+        feet_pos = Math::Vec3.new(@position.x, @position.y, @position.z - 23)
+        contents = leaf_contents(level, feet_pos)
+        if contents <= CONTENTS_WATER
+          @water_type = contents
+          @water_level = 1
+          # Waist check
+          mid_pos = Math::Vec3.new(@position.x, @position.y, @position.z + 4)
+          if leaf_contents(level, mid_pos) <= CONTENTS_WATER
+            @water_level = 2
+            # Head check
+            head_pos = Math::Vec3.new(@position.x, @position.y, @position.z + VIEW_HEIGHT)
+            @water_level = 3 if leaf_contents(level, head_pos) <= CONTENTS_WATER
+          end
+        end
+      end
+
+      # Get the content type at a point using the BSP node/leaf tree.
+      # This correctly detects water, slime, lava (unlike clipnodes).
+      def leaf_contents(level, point)
+        leaf_idx = Bsp::Vis.point_in_leaf(level, point)
+        leaf = level.leafs[leaf_idx]
+        leaf ? leaf.contents : CONTENTS_EMPTY
+      end
+
+      def walk_move(dt, level)
+        # Desired new position
+        desired = @position + @velocity * dt
+
+        # Trace against world + brush entities
+        result = trace_move(level, @position, desired)
+
+        return if result.all_solid # stuck
+
+        if result.fraction == 1.0
+          @position = desired
+          return
+        end
+
+        # Hit something. Try stair stepping.
+        contact = result.end_pos
+
+        # Step up
+        step_up = Math::Vec3.new(contact.x, contact.y, contact.z + STEP_SIZE)
+        up_trace = trace_move(level, contact, step_up)
+        raised = up_trace.end_pos
+
+        # Move forward from raised position
+        step_forward = Math::Vec3.new(desired.x, desired.y, raised.z)
+        forward_trace = trace_move(level, raised, step_forward)
+        forward_pos = forward_trace.end_pos
+
+        # Step back down
+        step_down = Math::Vec3.new(forward_pos.x, forward_pos.y, forward_pos.z - STEP_SIZE)
+        down_trace = trace_move(level, forward_pos, step_down)
+
+        if down_trace.fraction < 1.0 && down_trace.plane_normal &&
+           down_trace.plane_normal.z >= MIN_GROUND_NORMAL_Z
+          @position = down_trace.end_pos
+          return
+        end
+
+        # Step didn't work - slide along the wall
+        @position = contact
+        slide_along_wall(result, dt, level)
+      end
+
+      def trace_move(level, from, to)
+        HullTrace.trace_world_and_entities(level, from, to, @brush_entities)
+      end
+
+      def slide_along_wall(trace_result, dt, level)
+        normal = trace_result.plane_normal
+        return unless normal
+
+        backoff = @velocity.dot(normal)
+        @velocity = Math::Vec3.new(
+          @velocity.x - normal.x * backoff,
+          @velocity.y - normal.y * backoff,
+          @velocity.z - normal.z * backoff
+        )
+
+        remaining = @velocity * (dt * (1.0 - trace_result.fraction))
+        desired = @position + remaining
+        result = trace_move(level, @position, desired)
+        @position = result.end_pos
+      end
+
+      def noclip_move(dt, keys)
+        wish = Math::Vec3::ORIGIN
+        wish = wish + forward if keys[SDL::SCANCODE_W]
+        wish = wish - forward if keys[SDL::SCANCODE_S]
+        wish = wish + right if keys[SDL::SCANCODE_D]
+        wish = wish - right if keys[SDL::SCANCODE_A]
+        wish = wish + Math::Vec3.new(0.0, 0.0, 1.0) if keys[SDL::SCANCODE_SPACE]
+        wish = wish - Math::Vec3.new(0.0, 0.0, 1.0) if keys[SDL::SCANCODE_C]
+
+        @position = @position + wish * (MAX_SPEED * dt)
+      end
+    end
+  end
+end

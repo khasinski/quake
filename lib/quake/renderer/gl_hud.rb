@@ -1,0 +1,226 @@
+# frozen_string_literal: true
+
+require "opengl"
+
+module Quake
+  module Renderer
+    # Renders Quake's status bar HUD using graphics from gfx.wad.
+    # Uses orthographic projection for 2D rendering on top of the 3D scene.
+    #
+    # Layout matches original Quake sbar.c (320x200 virtual resolution):
+    #   Bottom bar (sbar): [armor_icon][armor] [face] [health] [ammo_icon][ammo]
+    #   Above that (ibar): weapon slots and ammo counts
+    class GLHud
+      VIRTUAL_WIDTH  = 320
+      VIRTUAL_HEIGHT = 200
+      SBAR_HEIGHT    = 24  # status bar height
+      DIGIT_WIDTH    = 24  # big number digit width
+
+      def initialize(wad, palette, screen_width, screen_height)
+        @wad = wad
+        @palette = palette
+        @screen_width = screen_width
+        @screen_height = screen_height
+        @textures = {} # name -> { id:, width:, height: }
+
+        upload_hud_graphics
+      end
+
+      def render(player_state)
+        setup_ortho
+
+        GL.Enable(GL::TEXTURE_2D)
+        GL.Enable(GL::BLEND)
+        GL.BlendFunc(GL::SRC_ALPHA, GL::ONE_MINUS_SRC_ALPHA)
+        GL.Disable(GL::DEPTH_TEST)
+        GL.Color4f(1.0, 1.0, 1.0, 1.0)
+
+        draw_sbar(player_state)
+
+        GL.Enable(GL::DEPTH_TEST)
+        GL.Disable(GL::BLEND)
+
+        restore_projection
+      end
+
+      private
+
+      def setup_ortho
+        GL.MatrixMode(GL::PROJECTION)
+        GL.PushMatrix
+        GL.LoadIdentity
+        # Y=0 at bottom, Y=200 at top (standard GL orientation)
+        GL.Ortho(0, VIRTUAL_WIDTH, 0, VIRTUAL_HEIGHT, -1, 1)
+
+        GL.MatrixMode(GL::MODELVIEW)
+        GL.PushMatrix
+        GL.LoadIdentity
+      end
+
+      def restore_projection
+        GL.MatrixMode(GL::MODELVIEW)
+        GL.PopMatrix
+        GL.MatrixMode(GL::PROJECTION)
+        GL.PopMatrix
+        GL.MatrixMode(GL::MODELVIEW)
+      end
+
+      # Draw a QPic texture at position (x, y) where y is measured from
+      # the bottom of the screen (0 = bottom edge).
+      def draw_pic(x, y, name)
+        tex = @textures[name]
+        return unless tex
+
+        GL.BindTexture(GL::TEXTURE_2D, tex[:id])
+
+        w = tex[:width]
+        h = tex[:height]
+
+        GL.Begin(GL::QUADS)
+        GL.TexCoord2f(0.0, 0.0); GL.Vertex2f(x, y + h)
+        GL.TexCoord2f(1.0, 0.0); GL.Vertex2f(x + w, y + h)
+        GL.TexCoord2f(1.0, 1.0); GL.Vertex2f(x + w, y)
+        GL.TexCoord2f(0.0, 1.0); GL.Vertex2f(x, y)
+        GL.End
+      end
+
+      def draw_sbar(ps)
+        # Sbar sits at the very bottom of the screen
+        sbar_y = 0
+
+        # Status bar background (320x24)
+        draw_pic(0, sbar_y, "sbar")
+
+        # Armor number (x=24, 3 digits)
+        draw_num(24, sbar_y, ps.armor, 3, ps.armor <= 25)
+
+        # Armor type icon (x=0)
+        if ps.armor > 0
+          armor_icon = case ps.armor_type
+                       when 1 then "sb_armor1"
+                       when 2 then "sb_armor2"
+                       else "sb_armor3"
+                       end
+          draw_pic(0, sbar_y, armor_icon) if @textures[armor_icon]
+        end
+
+        # Face (x=112)
+        draw_pic(112, sbar_y, health_face(ps.health))
+
+        # Health (x=136, 3 digits)
+        draw_num(136, sbar_y, ps.health, 3, ps.health <= 25)
+
+        # Ammo icon (x=224)
+        ammo_icon = ammo_type_icon(ps.current_ammo_type)
+        draw_pic(224, sbar_y, ammo_icon) if ammo_icon && @textures[ammo_icon]
+
+        # Ammo count (x=248, 3 digits)
+        ammo = ps.current_ammo_count
+        draw_num(248, sbar_y, ammo, 3, ammo && ammo <= 10) if ammo
+      end
+
+      # Draw a right-justified number using big digit graphics.
+      # x is the LEFT edge of the digit field.
+      # Matches Quake's Sbar_DrawNum exactly.
+      def draw_num(x, y, value, digits, red = false)
+        return unless value
+
+        value = value.to_i
+        negative = value < 0
+        value = value.abs
+
+        str = value.to_s
+        str = "-#{str}" if negative
+
+        # Right-justify: pad left with empty space
+        if str.length < digits
+          x += (digits - str.length) * DIGIT_WIDTH
+        end
+
+        # Truncate from left if too many digits
+        ptr = str.length > digits ? str[str.length - digits..] : str
+
+        ptr.each_char do |ch|
+          if ch == "-"
+            draw_pic(x, y, "num_minus")
+          else
+            prefix = red ? "anum_" : "num_"
+            draw_pic(x, y, "#{prefix}#{ch}")
+          end
+          x += DIGIT_WIDTH
+        end
+      end
+
+      def health_face(health)
+        # Quake face mapping: face1 = best (health 100+), face5 = worst (near death)
+        # sb_faces[4] = face1, sb_faces[0] = face5
+        # f = health >= 100 ? 4 : health / 20
+        f = health >= 100 ? 4 : [health / 20, 0].max
+        "face#{5 - f}"
+      end
+
+      def ammo_type_icon(ammo_type)
+        case ammo_type
+        when :shells  then "sb_shells"
+        when :nails   then "sb_nails"
+        when :rockets then "sb_rocket"
+        when :cells   then "sb_cells"
+        end
+      end
+
+      def upload_hud_graphics
+        # Status bar background
+        upload_wad_pic("sbar")
+
+        # Big numbers (0-9) and alternate (red) numbers
+        10.times do |i|
+          upload_wad_pic("num_#{i}")
+          upload_wad_pic("anum_#{i}")
+        end
+        upload_wad_pic("num_minus")
+        upload_wad_pic("num_colon")
+        upload_wad_pic("num_slash")
+
+        # Face graphics
+        (1..5).each { |i| upload_wad_pic("face#{i}") }
+        (1..5).each { |i| upload_wad_pic("face_p#{i}") }
+
+        # Armor icons
+        upload_wad_pic("sb_armor1")
+        upload_wad_pic("sb_armor2")
+        upload_wad_pic("sb_armor3")
+
+        # Ammo type icons
+        upload_wad_pic("sb_shells")
+        upload_wad_pic("sb_nails")
+        upload_wad_pic("sb_rocket")
+        upload_wad_pic("sb_cells")
+
+        count = @textures.size
+        puts "Loaded #{count} HUD graphics from WAD"
+      end
+
+      def upload_wad_pic(name)
+        qpic = @wad.read_qpic(name)
+        return unless qpic
+
+        rgba = @palette.indexed_to_rgba(qpic.pixels)
+
+        buf = "\0" * 4
+        GL.GenTextures(1, buf)
+        tex_id = buf.unpack1("V")
+
+        GL.BindTexture(GL::TEXTURE_2D, tex_id)
+        GL.TexImage2D(GL::TEXTURE_2D, 0, GL::RGBA,
+                      qpic.width, qpic.height, 0,
+                      GL::RGBA, GL::UNSIGNED_BYTE, rgba)
+        GL.TexParameteri(GL::TEXTURE_2D, GL::TEXTURE_MIN_FILTER, GL::NEAREST)
+        GL.TexParameteri(GL::TEXTURE_2D, GL::TEXTURE_MAG_FILTER, GL::NEAREST)
+        GL.TexParameteri(GL::TEXTURE_2D, GL::TEXTURE_WRAP_S, GL::CLAMP_TO_EDGE)
+        GL.TexParameteri(GL::TEXTURE_2D, GL::TEXTURE_WRAP_T, GL::CLAMP_TO_EDGE)
+
+        @textures[name] = { id: tex_id, width: qpic.width, height: qpic.height }
+      end
+    end
+  end
+end

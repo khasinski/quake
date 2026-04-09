@@ -1,0 +1,109 @@
+# frozen_string_literal: true
+
+require "opengl"
+
+module Quake
+  module Renderer
+    # Renders the first-person weapon view model.
+    # Uses the same projection as the world camera. Depth range is compressed
+    # to [0, 0.3] so the weapon always draws in front of world geometry
+    # without z-fighting (matches GLQuake's R_DrawViewModel).
+    class GLViewmodel
+      # Quake bob cvars (from view.c)
+      CL_BOB      = 0.02   # cl_bob: amplitude multiplier
+      CL_BOBCYCLE = 0.6    # cl_bobcycle: seconds per full bob cycle
+      CL_BOBUP    = 0.5    # cl_bobup: fraction of cycle spent going up
+
+      # Current bob value (applied to camera Z by the game loop)
+      attr_reader :bob
+
+      def initialize(pak, palette)
+        @pak = pak
+        @palette = palette
+        @weapon_renderers = {} # model_path -> GLAliasModel
+        @time = 0.0
+        @bob_speed = 0.0
+        @bob = 0.0
+        @current_model_path = nil
+      end
+
+      def set_weapon(model_path)
+        return if model_path == @current_model_path
+        @current_model_path = model_path
+        load_weapon(model_path) unless @weapon_renderers.key?(model_path)
+      end
+
+      def update(dt, speed)
+        @time += dt
+        @bob_speed = speed
+        @bob = calc_bob
+      end
+
+      def render(camera, aspect)
+        return unless @current_model_path
+
+        gl_model = @weapon_renderers[@current_model_path]
+        return unless gl_model
+
+        # Compress depth range so weapon always appears in front of world
+        GL.DepthRange(0.0, 0.3)
+        GL.DepthFunc(GL::LEQUAL)
+
+        # Weapon origin = camera position + forward*bob*0.4
+        # Camera already has the vertical bob applied (in the game loop),
+        # so only the forward push is needed here.
+        pos = camera.position + camera.forward * (@bob * 0.4)
+
+        GL.Enable(GL::TEXTURE_2D)
+
+        gl_model.render(
+          frame_index: 0,
+          lerp: 0.0,
+          position: pos,
+          yaw: camera.yaw,
+          pitch: camera.pitch
+        )
+
+        GL.DepthRange(0.0, 1.0)
+        GL.DepthFunc(GL::LESS)
+      end
+
+      private
+
+      # Exact V_CalcBob from Quake's view.c
+      def calc_bob
+        speed = @bob_speed
+        return 0.0 if speed < 1.0
+
+        # Asymmetric cycle: spend cl_bobup fraction going up, rest going down
+        cycle = @time - (@time / CL_BOBCYCLE).floor * CL_BOBCYCLE
+        cycle /= CL_BOBCYCLE
+
+        if cycle < CL_BOBUP
+          cycle = ::Math::PI * cycle / CL_BOBUP
+        else
+          cycle = ::Math::PI + ::Math::PI * (cycle - CL_BOBUP) / (1.0 - CL_BOBUP)
+        end
+
+        # 30% constant offset + 70% oscillation, proportional to speed
+        bob = speed * CL_BOB
+        bob = bob * 0.3 + bob * 0.7 * ::Math.sin(cycle)
+        bob.clamp(-7.0, 4.0)
+      end
+
+      def load_weapon(model_path)
+        begin
+          data = @pak.read(model_path)
+          return unless data
+
+          mdl = Mdl::Reader.new(data).parse
+          @weapon_renderers[model_path] = GLAliasModel.new(mdl, @palette)
+          puts "  Loaded weapon model: #{model_path}"
+        rescue => e
+          puts "  Failed to load weapon #{model_path}: #{e.message}"
+          @weapon_renderers[model_path] = nil
+        end
+      end
+    end
+  end
+end

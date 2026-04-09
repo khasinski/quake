@@ -1,0 +1,264 @@
+# frozen_string_literal: true
+
+module Quake
+  module Bsp
+    class Reader
+      BSP_VERSION = 29
+
+      LUMP_ENTITIES     = 0
+      LUMP_PLANES       = 1
+      LUMP_TEXTURES     = 2
+      LUMP_VERTICES     = 3
+      LUMP_VISIBILITY   = 4
+      LUMP_NODES        = 5
+      LUMP_TEXINFO      = 6
+      LUMP_FACES        = 7
+      LUMP_LIGHTING     = 8
+      LUMP_CLIPNODES    = 9
+      LUMP_LEAFS        = 10
+      LUMP_MARKSURFACES = 11
+      LUMP_EDGES        = 12
+      LUMP_SURFEDGES    = 13
+      LUMP_MODELS       = 14
+
+      NUM_LUMPS = 15
+
+      def initialize(data)
+        @data = data
+        @lumps = []
+      end
+
+      def parse
+        parse_header
+
+        Level.new(
+          vertices:     parse_vertices,
+          edges:        parse_edges,
+          faces:        parse_faces,
+          surfedges:    parse_surfedges,
+          planes:       parse_planes,
+          nodes:        parse_nodes,
+          leafs:        parse_leafs,
+          clipnodes:    parse_clipnodes,
+          texinfo:      parse_texinfo,
+          models:       parse_models,
+          marksurfaces: parse_marksurfaces,
+          entities:     parse_entities,
+          visibility:   parse_visibility,
+          lighting:     parse_lighting,
+          textures:     parse_textures
+        )
+      end
+
+      private
+
+      def parse_header
+        version = @data[0, 4].unpack1("l<")
+        raise "Unsupported BSP version: #{version} (expected #{BSP_VERSION})" unless version == BSP_VERSION
+
+        NUM_LUMPS.times do |i|
+          offset = 4 + i * 8
+          fileofs, filelen = @data[offset, 8].unpack("l<2")
+          @lumps << [fileofs, filelen]
+        end
+      end
+
+      def lump_data(index)
+        offset, length = @lumps[index]
+        @data[offset, length]
+      end
+
+      def parse_vertices
+        data = lump_data(LUMP_VERTICES)
+        count = data.bytesize / 12
+        result = Array.new(count)
+        count.times do |i|
+          x, y, z = data[i * 12, 12].unpack("e3")
+          result[i] = Math::Vec3.new(x, y, z)
+        end
+        result
+      end
+
+      def parse_edges
+        data = lump_data(LUMP_EDGES)
+        count = data.bytesize / 4
+        result = Array.new(count)
+        count.times do |i|
+          v0, v1 = data[i * 4, 4].unpack("v2")
+          result[i] = Edge.new(v0:, v1:)
+        end
+        result
+      end
+
+      def parse_faces
+        data = lump_data(LUMP_FACES)
+        count = data.bytesize / 20
+        result = Array.new(count)
+        count.times do |i|
+          raw = data[i * 20, 20]
+          plane_idx, side, first_edge, num_edges, texinfo_idx,
+            s0, s1, s2, s3, light_ofs = raw.unpack("s<2l<s<2C4l<")
+          result[i] = Face.new(
+            plane_index: plane_idx, side: side,
+            first_edge: first_edge, num_edges: num_edges,
+            texinfo_index: texinfo_idx, styles: [s0, s1, s2, s3],
+            light_offset: light_ofs
+          )
+        end
+        result
+      end
+
+      def parse_surfedges
+        data = lump_data(LUMP_SURFEDGES)
+        data.unpack("l<*")
+      end
+
+      def parse_planes
+        data = lump_data(LUMP_PLANES)
+        count = data.bytesize / 20
+        result = Array.new(count)
+        count.times do |i|
+          nx, ny, nz, dist, type = data[i * 20, 20].unpack("e4l<")
+          result[i] = Plane.new(
+            normal: Math::Vec3.new(nx, ny, nz), dist: dist, type: type
+          )
+        end
+        result
+      end
+
+      def parse_nodes
+        data = lump_data(LUMP_NODES)
+        count = data.bytesize / 24
+        result = Array.new(count)
+        count.times do |i|
+          raw = data[i * 24, 24]
+          plane_idx, c0, c1,
+            minx, miny, minz, maxx, maxy, maxz,
+            first_face, num_faces = raw.unpack("l<s<2s<6v2")
+          result[i] = Node.new(
+            plane_index: plane_idx,
+            children: [c0, c1],
+            mins: Math::Vec3.new(minx.to_f, miny.to_f, minz.to_f),
+            maxs: Math::Vec3.new(maxx.to_f, maxy.to_f, maxz.to_f),
+            first_face: first_face, num_faces: num_faces
+          )
+        end
+        result
+      end
+
+      def parse_leafs
+        data = lump_data(LUMP_LEAFS)
+        count = data.bytesize / 28
+        result = Array.new(count)
+        count.times do |i|
+          raw = data[i * 28, 28]
+          contents, visofs,
+            minx, miny, minz, maxx, maxy, maxz,
+            first_ms, num_ms,
+            a0, a1, a2, a3 = raw.unpack("l<2s<6v2C4")
+          result[i] = Leaf.new(
+            contents: contents, vis_offset: visofs,
+            mins: Math::Vec3.new(minx.to_f, miny.to_f, minz.to_f),
+            maxs: Math::Vec3.new(maxx.to_f, maxy.to_f, maxz.to_f),
+            first_marksurface: first_ms, num_marksurfaces: num_ms,
+            ambient_levels: [a0, a1, a2, a3]
+          )
+        end
+        result
+      end
+
+      def parse_clipnodes
+        data = lump_data(LUMP_CLIPNODES)
+        count = data.bytesize / 8
+        result = Array.new(count)
+        count.times do |i|
+          plane_idx, c0, c1 = data[i * 8, 8].unpack("l<s<2")
+          result[i] = ClipNode.new(plane_index: plane_idx, children: [c0, c1])
+        end
+        result
+      end
+
+      def parse_texinfo
+        data = lump_data(LUMP_TEXINFO)
+        count = data.bytesize / 40
+        result = Array.new(count)
+        count.times do |i|
+          raw = data[i * 40, 40]
+          floats = raw[0, 32].unpack("e8")
+          miptex, flags = raw[32, 8].unpack("l<2")
+          result[i] = TexInfo.new(
+            s_vec: Math::Vec3.new(floats[0], floats[1], floats[2]),
+            s_offset: floats[3],
+            t_vec: Math::Vec3.new(floats[4], floats[5], floats[6]),
+            t_offset: floats[7],
+            miptex_index: miptex, flags: flags
+          )
+        end
+        result
+      end
+
+      def parse_models
+        data = lump_data(LUMP_MODELS)
+        count = data.bytesize / 64
+        result = Array.new(count)
+        count.times do |i|
+          raw = data[i * 64, 64]
+          floats = raw[0, 36].unpack("e9")
+          ints = raw[36, 28].unpack("l<7")
+          result[i] = Model.new(
+            mins: Math::Vec3.new(floats[0], floats[1], floats[2]),
+            maxs: Math::Vec3.new(floats[3], floats[4], floats[5]),
+            origin: Math::Vec3.new(floats[6], floats[7], floats[8]),
+            head_nodes: ints[0..3],
+            vis_leafs: ints[4],
+            first_face: ints[5], num_faces: ints[6]
+          )
+        end
+        result
+      end
+
+      def parse_marksurfaces
+        data = lump_data(LUMP_MARKSURFACES)
+        data.unpack("v*")
+      end
+
+      def parse_entities
+        lump_data(LUMP_ENTITIES)&.force_encoding("ASCII")&.delete("\0") || ""
+      end
+
+      def parse_visibility
+        lump_data(LUMP_VISIBILITY) || ""
+      end
+
+      def parse_lighting
+        lump_data(LUMP_LIGHTING) || ""
+      end
+
+      def parse_textures
+        data = lump_data(LUMP_TEXTURES)
+        return [] if data.nil? || data.bytesize < 4
+
+        num_miptex = data[0, 4].unpack1("l<")
+        offsets = data[4, num_miptex * 4].unpack("l<#{num_miptex}")
+
+        offsets.map do |ofs|
+          if ofs < 0
+            nil
+          else
+            raw = data[ofs, 40]
+            next nil if raw.nil? || raw.bytesize < 40
+            name = raw[0, 16].unpack1("Z16")
+            width, height = raw[16, 8].unpack("V2")
+            mip_offsets = raw[24, 16].unpack("V4")
+            # Extract mip level 0 pixel data (8-bit indexed)
+            pixel_offset = ofs + mip_offsets[0]
+            pixel_count = width * height
+            pixels = data[pixel_offset, pixel_count]
+            MipTex.new(name: name, width: width, height: height,
+                       offsets: mip_offsets, pixels: pixels)
+          end
+        end
+      end
+    end
+  end
+end

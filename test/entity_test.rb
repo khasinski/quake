@@ -1,0 +1,120 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+require_relative "../lib/quake/entity"
+
+class EntityParserTest < Minitest::Test
+  def test_parses_simple_entity
+    entities = Quake::EntityParser.parse(<<~ENT)
+      {
+      "classname" "info_player_start"
+      "origin" "480 -352 88"
+      "angle" "90"
+      }
+    ENT
+
+    assert_equal 1, entities.size
+    ent = entities.first
+    assert_equal "info_player_start", ent.classname
+    assert_in_delta 480.0, ent.position.x
+    assert_in_delta(-352.0, ent.position.y)
+    assert_in_delta 88.0, ent.position.z
+    assert_in_delta 90.0, ent.angle
+  end
+
+  def test_parses_multiple_entities
+    entities = Quake::EntityParser.parse(<<~ENT)
+      {
+      "classname" "worldspawn"
+      "message" "Introduction"
+      }
+      {
+      "classname" "info_player_start"
+      "origin" "0 0 0"
+      }
+      {
+      "classname" "func_door"
+      "model" "*1"
+      "angle" "0"
+      "speed" "200"
+      "targetname" "door1"
+      }
+    ENT
+
+    assert_equal 3, entities.size
+    assert_equal "worldspawn", entities[0].classname
+    assert_equal "info_player_start", entities[1].classname
+    assert_equal "func_door", entities[2].classname
+  end
+
+  def test_brush_entity_detection
+    entities = Quake::EntityParser.parse(<<~ENT)
+      {
+      "classname" "func_door"
+      "model" "*1"
+      }
+      {
+      "classname" "info_player_start"
+      "origin" "0 0 0"
+      }
+    ENT
+
+    assert entities[0].brush_entity?
+    assert_equal 1, entities[0].model_index
+    refute entities[1].brush_entity?
+  end
+
+  def test_target_map
+    entities = Quake::EntityParser.parse(<<~ENT)
+      {
+      "classname" "func_button"
+      "target" "door1"
+      }
+      {
+      "classname" "func_door"
+      "targetname" "door1"
+      }
+    ENT
+
+    target_map = Quake::EntityParser.build_target_map(entities)
+    assert_equal 1, target_map["door1"].size
+    assert_equal "func_door", target_map["door1"].first.classname
+  end
+
+  def test_forward_vector_cardinal_angles
+    ent_0 = Quake::Entity.new("classname" => "test", "angle" => "0")
+    assert_in_delta 1.0, ent_0.forward_vector.x
+    assert_in_delta 0.0, ent_0.forward_vector.y
+
+    ent_90 = Quake::Entity.new("classname" => "test", "angle" => "90")
+    assert_in_delta 0.0, ent_90.forward_vector.x
+    assert_in_delta 1.0, ent_90.forward_vector.y
+
+    ent_up = Quake::Entity.new("classname" => "test", "angle" => "-1")
+    assert_in_delta 1.0, ent_up.forward_vector.z
+
+    ent_down = Quake::Entity.new("classname" => "test", "angle" => "-2")
+    assert_in_delta(-1.0, ent_down.forward_vector.z)
+  end
+
+  def test_parses_real_bsp_entities
+    pak_path = File.join(__dir__, "../data/id1/pak0.pak")
+    skip "pak0.pak not found" unless File.exist?(pak_path)
+
+    pak = Quake::Pak::Reader.new(pak_path)
+    data = pak.read("maps/e1m1.bsp")
+    pak.close
+    level = Quake::Bsp::Reader.new(data).parse
+
+    entities = Quake::EntityParser.parse(level.entities)
+    refute_empty entities
+
+    # Should have worldspawn
+    assert entities.any? { |e| e.classname == "worldspawn" }
+    # Should have player start
+    assert entities.any? { |e| e.classname == "info_player_start" }
+    # Should have some brush entities (doors, etc.)
+    brush_ents = entities.select(&:brush_entity?)
+    refute_empty brush_ents, "e1m1 should have brush entities"
+  end
+end

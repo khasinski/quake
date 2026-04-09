@@ -1,0 +1,106 @@
+# frozen_string_literal: true
+
+require_relative "../test_helper"
+
+class HullTraceTest < Minitest::Test
+  Vec3 = Quake::Math::Vec3
+  HullTrace = Quake::Physics::HullTrace
+  ClipNode = Quake::Bsp::ClipNode
+  Plane = Quake::Bsp::Plane
+
+  def test_point_contents_empty_space
+    # Simple tree: one node with plane at x=0
+    # children[0] (x>0) = CONTENTS_EMPTY (-1)
+    # children[1] (x<0) = CONTENTS_SOLID (-2)
+    planes = [Plane.new(normal: Vec3.new(1.0, 0.0, 0.0), dist: 0.0, type: 0)]
+    clipnodes = [ClipNode.new(plane_index: 0, children: [-1, -2])]
+
+    result = HullTrace.point_contents(clipnodes, planes, 0, Vec3.new(10.0, 0.0, 0.0))
+    assert_equal(-1, result) # CONTENTS_EMPTY
+  end
+
+  def test_point_contents_solid
+    planes = [Plane.new(normal: Vec3.new(1.0, 0.0, 0.0), dist: 0.0, type: 0)]
+    clipnodes = [ClipNode.new(plane_index: 0, children: [-1, -2])]
+
+    result = HullTrace.point_contents(clipnodes, planes, 0, Vec3.new(-10.0, 0.0, 0.0))
+    assert_equal(-2, result) # CONTENTS_SOLID
+  end
+
+  def test_trace_clear_path
+    # Open space on both sides
+    planes = [Plane.new(normal: Vec3.new(1.0, 0.0, 0.0), dist: 100.0, type: 0)]
+    clipnodes = [ClipNode.new(plane_index: 0, children: [-1, -1])]
+
+    result = HullTrace.trace(clipnodes, planes, 0,
+                             Vec3.new(0.0, 0.0, 0.0),
+                             Vec3.new(50.0, 0.0, 0.0))
+
+    assert_in_delta 1.0, result.fraction
+    assert_in_delta 50.0, result.end_pos.x
+  end
+
+  def test_trace_hits_wall
+    # Wall at x=50: front (x>50) is solid, back (x<50) is empty
+    # Player walks from x=0 (empty) toward x=100, should hit wall at x~50
+    planes = [Plane.new(normal: Vec3.new(1.0, 0.0, 0.0), dist: 50.0, type: 0)]
+    clipnodes = [ClipNode.new(plane_index: 0, children: [-2, -1])] # front=solid, back=empty
+
+    result = HullTrace.trace(clipnodes, planes, 0,
+                             Vec3.new(0.0, 0.0, 0.0),
+                             Vec3.new(100.0, 0.0, 0.0))
+
+    assert result.fraction < 1.0, "should hit the wall"
+    assert result.end_pos.x <= 50.0, "should stop at or before wall"
+  end
+
+  def test_trace_with_real_data
+    level = load_level
+    skip "pak0.pak not found" unless level
+
+    start_pos = find_player_start(level)
+    model = level.models[0]
+    hull_index = model.head_nodes[1]
+
+    # Player start should be in empty space
+    contents = HullTrace.point_contents(
+      level.clipnodes, level.planes, hull_index, start_pos
+    )
+    assert_equal(-1, contents, "player start should be in empty space")
+  end
+
+  def test_player_move_with_real_data
+    level = load_level
+    skip "pak0.pak not found" unless level
+
+    start_pos = find_player_start(level)
+
+    # Small move should succeed (player start has open space around it)
+    forward = Vec3.new(1.0, 0.0, 0.0)
+    result = HullTrace.trace_world_and_entities(level, start_pos, start_pos + forward, nil)
+
+    # Should have moved (maybe not full distance if wall, but at least some)
+    refute_equal 0.0, result.fraction, "player should be able to move from start"
+  end
+
+  private
+
+  def load_level
+    pak_path = File.join(__dir__, "../../data/id1/pak0.pak")
+    return nil unless File.exist?(pak_path)
+
+    pak = Quake::Pak::Reader.new(pak_path)
+    data = pak.read("maps/e1m1.bsp")
+    pak.close
+    Quake::Bsp::Reader.new(data).parse
+  end
+
+  def find_player_start(level)
+    if level.entities =~ /"classname"\s+"info_player_start".*?"origin"\s+"([^"]+)"/m
+      coords = $1.split.map(&:to_f)
+      Vec3.new(coords[0], coords[1], coords[2])
+    else
+      Vec3.new(0.0, 0.0, 0.0)
+    end
+  end
+end

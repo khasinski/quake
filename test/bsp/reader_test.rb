@@ -1,0 +1,94 @@
+# frozen_string_literal: true
+
+require_relative "../test_helper"
+
+class BspReaderTest < Minitest::Test
+  PAK_PATH = File.join(__dir__, "../../data/id1/pak0.pak")
+
+  def setup
+    skip "pak0.pak not found" unless File.exist?(PAK_PATH)
+    pak = Quake::Pak::Reader.new(PAK_PATH)
+    data = pak.read("maps/e1m1.bsp")
+    pak.close
+    @level = Quake::Bsp::Reader.new(data).parse
+  end
+
+  def test_parses_vertices
+    refute_empty @level.vertices
+    assert_kind_of Quake::Math::Vec3, @level.vertices.first
+  end
+
+  def test_parses_faces
+    refute_empty @level.faces
+    face = @level.faces.first
+    assert_kind_of Quake::Bsp::Face, face
+    assert face.num_edges > 0
+  end
+
+  def test_parses_planes
+    refute_empty @level.planes
+    plane = @level.planes.first
+    assert_kind_of Quake::Bsp::Plane, plane
+    assert_kind_of Quake::Math::Vec3, plane.normal
+  end
+
+  def test_parses_nodes
+    refute_empty @level.nodes
+    node = @level.nodes.first
+    assert_equal 2, node.children.size
+  end
+
+  def test_parses_leafs
+    refute_empty @level.leafs
+    leaf = @level.leafs.first
+    assert_kind_of Quake::Bsp::Leaf, leaf
+  end
+
+  def test_parses_textures
+    textures = @level.textures.compact
+    refute_empty textures
+    tex = textures.first
+    assert_kind_of Quake::Bsp::MipTex, tex
+    assert tex.width > 0
+    assert tex.height > 0
+    refute_nil tex.pixels
+  end
+
+  def test_parses_entities
+    refute_empty @level.entities
+    assert_includes @level.entities, "info_player_start"
+  end
+
+  def test_has_visibility_data
+    refute_empty @level.visibility
+  end
+
+  def test_has_lighting_data
+    refute_empty @level.lighting
+  end
+
+  def test_parses_clipnodes
+    refute_empty @level.clipnodes
+    cn = @level.clipnodes.first
+    assert_kind_of Quake::Bsp::ClipNode, cn
+    assert_equal 2, cn.children.size
+  end
+
+  def test_parses_models
+    refute_empty @level.models
+    model = @level.models.first
+    assert_kind_of Quake::Bsp::Model, model
+    assert model.num_faces > 0
+  end
+
+  def test_parses_marksurfaces
+    refute_empty @level.marksurfaces
+  end
+
+  def test_parses_texinfo
+    refute_empty @level.texinfo
+    ti = @level.texinfo.first
+    assert_kind_of Quake::Bsp::TexInfo, ti
+    assert_kind_of Quake::Math::Vec3, ti.s_vec
+  end
+end

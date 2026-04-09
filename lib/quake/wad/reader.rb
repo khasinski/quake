@@ -1,0 +1,69 @@
+# frozen_string_literal: true
+
+module Quake
+  module Wad
+    # Reads WAD2 archives (Quake's texture/picture format).
+    # Used primarily for gfx.wad which contains HUD graphics.
+    class Reader
+      MAGIC = "WAD2"
+
+      Entry = Data.define(:name, :offset, :size, :type)
+
+      # QPic: width(4) + height(4) + indexed pixels
+      QPic = Data.define(:width, :height, :pixels)
+
+      def initialize(data)
+        @data = data
+        @entries = {}
+        parse_directory
+      end
+
+      def list
+        @entries.keys
+      end
+
+      def read(name)
+        entry = @entries[name.downcase]
+        return nil unless entry
+        @data[entry.offset, entry.size]
+      end
+
+      # Read a QPic (status bar graphic): 4-byte width, 4-byte height, pixels
+      def read_qpic(name)
+        entry = @entries[name.downcase]
+        return nil unless entry
+
+        raw = @data[entry.offset, entry.size]
+        return nil unless raw && raw.bytesize >= 8
+
+        width, height = raw[0, 8].unpack("VV")
+        pixels = raw[8, width * height]
+        QPic.new(width: width, height: height, pixels: pixels)
+      end
+
+      private
+
+      def parse_directory
+        return if @data.bytesize < 12
+
+        magic = @data[0, 4]
+        return unless magic == MAGIC
+
+        numlumps, infotableofs = @data[4, 8].unpack("VV")
+
+        numlumps.times do |i|
+          offset = infotableofs + i * 32
+          break if offset + 32 > @data.bytesize
+
+          filepos, disksize, _size, type = @data[offset, 16].unpack("VVVC")
+          _compression = @data[offset + 13].unpack1("C")
+          name = @data[offset + 16, 16].unpack1("Z16").downcase
+
+          @entries[name] = Entry.new(
+            name: name, offset: filepos, size: disksize, type: type
+          )
+        end
+      end
+    end
+  end
+end

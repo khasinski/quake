@@ -26,6 +26,11 @@ module Quake
 
       # Update all brush entities. Returns entities that need rendering.
       def update(dt, player_pos)
+        # Save previous positions for platform-riding
+        @brush_entities.each do |ent|
+          ent.instance_variable_set(:@prev_pos, ent.position)
+        end
+
         @brush_entities.each do |ent|
           case ent.classname
           when "func_door"
@@ -40,6 +45,29 @@ module Quake
         end
 
         @brush_entities
+      end
+
+      # Compute the position delta the player should be moved by, based on
+      # which moving platforms they're standing on. Should be called between
+      # brush_entities.update and player.update.
+      def platform_motion_for(player_pos)
+        delta = Math::Vec3::ORIGIN
+        @brush_entities.each do |ent|
+          next unless ent.classname == "func_plat"
+          model = @level.models[ent.model_index]
+          next unless model
+
+          prev = ent.instance_variable_get(:@prev_pos)
+          next unless prev
+
+          ent_delta = ent.position - prev
+          next if ent_delta.length < 0.001
+
+          if on_top_of?(ent, model, player_pos)
+            delta = delta + ent_delta
+          end
+        end
+        delta
       end
 
       # Check if player touches any trigger entities
@@ -104,14 +132,19 @@ module Quake
       end
 
       def setup_platform(ent, model)
-        # Platforms start at top, move down when player steps on them
+        # In Quake, the map origin is the TOP position. Platforms start at
+        # the BOTTOM (origin moved down by height - 8) and rise when the
+        # player steps on them. See plats.qc func_plat.
         size = model.maxs - model.mins
-        height = size.z - ent.lip
+        height = size.z - 8.0 # Quake uses 8 unit lip, not entity lip
 
-        # Start position is the top, open position is bottom
-        ent.instance_variable_set(:@closed_pos, ent.position)
-        ent.instance_variable_set(:@open_pos,
-          Math::Vec3.new(ent.position.x, ent.position.y, ent.position.z - height))
+        top_pos = ent.position
+        bottom_pos = Math::Vec3.new(top_pos.x, top_pos.y, top_pos.z - height)
+
+        # Move entity to bottom (rest position)
+        ent.position = bottom_pos
+        ent.instance_variable_set(:@closed_pos, bottom_pos) # idle = at bottom
+        ent.instance_variable_set(:@open_pos, top_pos)      # open = at top
       end
 
       def setup_button(ent, model)
@@ -218,17 +251,24 @@ module Quake
         current = ent.position
         diff = target - current
         dist = diff.length
-        return if dist < 0.1
 
-        move_speed = ent.speed
-        move_amount = move_speed * dt
-        fraction = (move_amount / dist).clamp(0.0, 1.0)
+        # Already at target
+        if dist < 0.1
+          ent.position = target
+          ent.instance_variable_set(:@move_fraction, 1.0)
+          return
+        end
 
-        ent.position = current + diff * fraction
-
-        # Track overall fraction for state transitions
-        old_frac = ent.instance_variable_get(:@move_fraction)
-        ent.instance_variable_set(:@move_fraction, old_frac + fraction)
+        move_amount = ent.speed * dt
+        if move_amount >= dist
+          # Snap to target
+          ent.position = target
+          ent.instance_variable_set(:@move_fraction, 1.0)
+        else
+          # Partial movement, not done yet
+          ent.position = current + diff * (move_amount / dist)
+          ent.instance_variable_set(:@move_fraction, 0.0)
+        end
       end
 
       def near_entity?(ent, player_pos, radius)
@@ -244,9 +284,11 @@ module Quake
       end
 
       def on_top_of?(ent, model, player_pos)
-        # Check if player is standing on top of the platform
+        # Check if player is standing on top of the platform.
+        # Tolerance: -8 to +24 units above the surface (player feet within
+        # one stair step of the platform top).
         top_z = ent.position.z + model.maxs.z
-        player_pos.z >= top_z - 2 && player_pos.z <= top_z + 24 &&
+        player_pos.z >= top_z - 8 && player_pos.z <= top_z + 24 &&
           player_pos.x >= ent.position.x + model.mins.x &&
           player_pos.x <= ent.position.x + model.maxs.x &&
           player_pos.y >= ent.position.y + model.mins.y &&

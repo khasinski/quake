@@ -78,10 +78,9 @@ module Quake
                                        @velocity.z - GRAVITY * dt)
           end
 
-          # Handle jumping
+          # Handle jumping (SET vz, don't add - matches Quake's PM_AirMove)
           if @on_ground && keys[SDL::SCANCODE_SPACE] && !@jump_held
-            @velocity = Math::Vec3.new(@velocity.x, @velocity.y,
-                                       @velocity.z + JUMP_SPEED)
+            @velocity = Math::Vec3.new(@velocity.x, @velocity.y, JUMP_SPEED)
             @on_ground = false
             @jump_held = true
           end
@@ -238,6 +237,11 @@ module Quake
              result.plane_normal.z >= MIN_GROUND_NORMAL_Z
             @on_ground = true
             @position = result.end_pos if !result.start_solid && !result.all_solid
+            # Zero out negative z velocity when grounded (matches Quake's
+            # PM_CategorizePosition: pmove.velocity[2] = 0)
+            if @velocity.z < 0
+              @velocity = Math::Vec3.new(@velocity.x, @velocity.y, 0.0)
+            end
           else
             @on_ground = false
           end

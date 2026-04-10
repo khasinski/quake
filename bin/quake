@@ -212,6 +212,12 @@ while running
         puts "Level change: #{trigger['map']}" if trigger['map']
       end
     end
+
+    # Apply platform motion to player (ride moving platforms)
+    pdelta = brush_game.platform_motion_for(player.position)
+    if pdelta.length > 0.001
+      player.position = player.position + pdelta
+    end
   end
 
   # Collect solid brush entities for collision

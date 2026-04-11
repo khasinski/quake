@@ -1,0 +1,83 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+#
+# Headless debug runner for Quake. Executes a script that drives the
+# engine without user input, captures screenshots, and dumps state.
+#
+# Usage:
+#   bin/quake-debug script.rb [options]
+#
+# Options:
+#   --visible       Show the window (default: hidden)
+#   --width N       Window width (default: 640)
+#   --height N      Window height (default: 360)
+#   --no-sound      Disable sound (default: disabled in debug)
+
+require_relative "../lib/quake"
+require_relative "../lib/quake/window"
+require_relative "../lib/quake/camera"
+require_relative "../lib/quake/renderer/gl_texture_manager"
+require_relative "../lib/quake/renderer/gl_lightmap"
+require_relative "../lib/quake/renderer/gl_textured"
+require_relative "../lib/quake/renderer/gl_sky"
+require_relative "../lib/quake/renderer/gl_water"
+require_relative "../lib/quake/renderer/gl_brush_model"
+require_relative "../lib/quake/renderer/gl_alias_model"
+require_relative "../lib/quake/renderer/gl_viewmodel"
+require_relative "../lib/quake/renderer/gl_particles"
+require_relative "../lib/quake/renderer/gl_hud"
+require_relative "../lib/quake/wad/reader"
+require_relative "../lib/quake/game/player_state"
+require_relative "../lib/quake/game/item_pickups"
+require_relative "../lib/quake/sound/mixer"
+require_relative "../lib/quake/sound/events"
+require_relative "../lib/quake/game/engine"
+require_relative "../lib/quake/debug/script"
+
+script_path = ARGV.find { |a| !a.start_with?("--") }
+unless script_path
+  warn "Usage: bin/quake-debug <script.rb> [--visible] [--width N] [--height N]"
+  exit 1
+end
+
+unless File.exist?(script_path)
+  warn "Script not found: #{script_path}"
+  exit 1
+end
+
+visible = ARGV.include?("--visible")
+enable_sound = !ARGV.include?("--no-sound") && visible # sound off by default in debug
+
+width_idx = ARGV.index("--width")
+height_idx = ARGV.index("--height")
+width = width_idx ? ARGV[width_idx + 1].to_i : 640
+height = height_idx ? ARGV[height_idx + 1].to_i : 360
+
+basedir = ARGV.include?("-basedir") ? ARGV[ARGV.index("-basedir") + 1] : "data"
+pak_path = File.join(basedir, "id1", "pak0.pak")
+
+puts "[quake-debug] window=#{width}x#{height} visible=#{visible} sound=#{enable_sound}"
+puts "[quake-debug] pak=#{pak_path}"
+puts "[quake-debug] script=#{script_path}"
+
+engine = Quake::Game::Engine.new(
+  pak_path: pak_path,
+  window_visible: visible,
+  window_width: width,
+  window_height: height,
+  enable_sound: enable_sound
+)
+
+dsl = Quake::Debug::Script.new(engine)
+
+begin
+  dsl.run_file(script_path)
+rescue => e
+  warn "[quake-debug] Script failed: #{e.class}: #{e.message}"
+  warn e.backtrace.first(10).join("\n")
+  exit 1
+ensure
+  engine.shutdown
+end
+
+puts "[quake-debug] done"

@@ -1,0 +1,300 @@
+# frozen_string_literal: true
+
+require_relative "../debug/screenshot"
+
+module Quake
+  module Game
+    # Encapsulates the entire game state and per-frame loop, allowing both
+    # interactive (bin/quake) and scripted (bin/quake-debug) execution.
+    class Engine
+      attr_reader :pak, :palette, :wad, :window, :level, :entities,
+                  :player, :player_state, :camera,
+                  :viewmodel, :hud, :particles, :sound_events,
+                  :brush_game, :item_pickups
+      attr_accessor :game_time
+
+      def initialize(pak_path:, window: nil, window_visible: true,
+                     window_width: nil, window_height: nil,
+                     enable_sound: true, enable_render: true)
+        @enable_render = enable_render
+
+        # PAK + assets
+        @pak = Pak::Reader.new(pak_path)
+        @palette = Palette.new(@pak.read("gfx/palette.lmp"))
+
+        wad_data = @pak.read("gfx.wad")
+        @wad = Wad::Reader.new(wad_data) if wad_data
+
+        # Sound (optional)
+        if enable_sound
+          @sound_mixer = Sound::Mixer.new(@pak)
+          @sound_mixer.open
+        end
+        @sound_events = Sound::Events.new(@sound_mixer)
+
+        # Window
+        if window
+          @window = window
+          @owns_window = false
+        else
+          opts = { visible: window_visible }
+          opts[:width] = window_width if window_width
+          opts[:height] = window_height if window_height
+          @window = Window.new(**opts)
+          @owns_window = true
+        end
+
+        @keys = {}
+        @game_time = 0.0
+      end
+
+      # Load a BSP map and (re)build all per-level state.
+      def load_map(map_name)
+        bsp_data = @pak.read(map_name)
+        raise "Map not found: #{map_name}" unless bsp_data
+
+        @level = Bsp::Reader.new(bsp_data).parse
+        @entities = EntityParser.parse(@level.entities)
+        @target_map = EntityParser.build_target_map(@entities)
+
+        # Find player start
+        player_ent = @entities.find { |e| e.classname == "info_player_start" }
+        @player_start = player_ent&.position || Math::Vec3::ORIGIN
+        @player_yaw = player_ent&.angle || 0.0
+
+        # Load MDL models referenced by entities
+        @mdl_cache ||= {}
+        @entities.each do |ent|
+          model_path = ent["model"]
+          next unless model_path&.end_with?(".mdl")
+          next if @mdl_cache.key?(model_path)
+          begin
+            mdl_data = @pak.read(model_path)
+            @mdl_cache[model_path] = Mdl::Reader.new(mdl_data).parse
+          rescue => e
+            warn "Failed to load #{model_path}: #{e.message}"
+            @mdl_cache[model_path] = nil
+          end
+        end
+
+        # Persistent player state across level loads
+        @player_state ||= PlayerState.new
+        @item_pickups = ItemPickups.new(@entities)
+        @brush_game = BrushEntities.new(@entities, @level, @target_map)
+
+        # Player + camera (reset position to start)
+        @player = Physics::Player.new(position: @player_start, yaw: @player_yaw)
+        @camera = Camera.new(position: @player.eye_position, yaw: @player_yaw)
+
+        build_renderers if @enable_render
+      end
+
+      # Update + render one frame.
+      def tick(dt)
+        @game_time += dt
+
+        # Brush entities first (so collision uses current positions)
+        if @brush_game
+          @brush_game.update(dt, @player.position)
+          @brush_game.check_triggers(@player.position) do |trigger|
+            handle_trigger(trigger)
+          end
+
+          pdelta = @brush_game.platform_motion_for(@player.position)
+          if pdelta.length > 0.001
+            @player.position = @player.position + pdelta
+            @player.on_ground = true
+            @player.velocity = Math::Vec3.new(@player.velocity.x, @player.velocity.y, 0.0)
+          end
+        end
+
+        solid_brush = @entities.select(&:brush_entity?)
+        @player.update(dt, @level, @keys, brush_entities: solid_brush)
+
+        # Item pickups
+        events = @item_pickups.check_pickups(@player.position, @player_state)
+        events.each do |evt|
+          @sound_events&.on_pickup(evt)
+          @particles&.pickup_effect(evt[:entity].position)
+          @viewmodel&.set_weapon(@player_state.current_weapon_model)
+        end
+
+        # Viewmodel bob (before camera so bob is applied to camera too)
+        if @viewmodel
+          speed = ::Math.sqrt(@player.velocity.x**2 + @player.velocity.y**2)
+          @viewmodel.update(dt, speed)
+        end
+
+        # Sync camera
+        eye = @player.eye_position
+        bob = @viewmodel ? @viewmodel.bob : 0.0
+        @camera.position = Math::Vec3.new(eye.x, eye.y, eye.z + bob)
+        @camera.yaw = @player.yaw
+        @camera.pitch = @player.pitch
+
+        return unless @enable_render
+
+        @world_renderer.update(dt) if @world_renderer.respond_to?(:update)
+        @particles&.update(dt)
+
+        render
+      end
+
+      def render
+        @world_renderer.render(@camera, @window.aspect_ratio)
+        @brush_renderer&.render(@entities)
+
+        @entities.each do |ent|
+          next if @item_pickups.picked_up?(ent)
+          model_path = ent["model"]
+          next unless model_path&.end_with?(".mdl")
+
+          gl_model = @mdl_renderers[model_path]
+          next unless gl_model
+
+          frame_rate = 10.0
+          frame = (@game_time * frame_rate).to_i
+          lerp = (@game_time * frame_rate) % 1.0
+
+          gl_model.render(
+            frame_index: frame,
+            lerp: lerp,
+            position: ent.position,
+            yaw: ent.angle
+          )
+        end
+
+        @particles&.render
+        @viewmodel&.render(@camera, @window.aspect_ratio)
+        @hud&.render(@player_state)
+      end
+
+      def swap_buffers
+        @window.swap
+      end
+
+      # ---------------------- input control ----------------------
+
+      def set_key(scancode, pressed)
+        @keys[scancode] = pressed
+      end
+
+      def set_keys(keys_hash)
+        @keys = keys_hash.dup
+      end
+
+      def clear_keys
+        @keys = {}
+      end
+
+      def keys
+        @keys
+      end
+
+      # ---------------------- player control ---------------------
+
+      def teleport(x, y, z, yaw: nil, pitch: nil)
+        @player.position = Math::Vec3.new(x.to_f, y.to_f, z.to_f)
+        @player.velocity = Math::Vec3::ORIGIN
+        @player.instance_variable_set(:@yaw, yaw.to_f) if yaw
+        @player.instance_variable_set(:@pitch, pitch.to_f) if pitch
+        @camera.position = @player.eye_position
+        @camera.yaw = @player.yaw
+        @camera.pitch = @player.pitch
+      end
+
+      # ---------------------- debug output -----------------------
+
+      def screenshot(filename)
+        Debug::Screenshot.save(filename, @window.width, @window.height)
+      end
+
+      def dump_state
+        {
+          time: @game_time,
+          player: {
+            position: vec_to_a(@player.position),
+            velocity: vec_to_a(@player.velocity),
+            yaw: @player.yaw,
+            pitch: @player.pitch,
+            on_ground: @player.on_ground,
+            water_level: @player.water_level,
+            noclip: @player.noclip
+          },
+          stats: {
+            health: @player_state.health,
+            armor: @player_state.armor,
+            armor_type: @player_state.armor_type,
+            current_weapon: @player_state.current_weapon,
+            ammo: @player_state.ammo.dup
+          },
+          brush_entities: brush_entity_summaries,
+          particles: @particles ? @particles.particle_count : 0
+        }
+      end
+
+      def shutdown
+        @sound_mixer&.close
+        if @owns_window
+          @window&.close
+        end
+        @pak.close
+      end
+
+      private
+
+      def vec_to_a(v)
+        [v.x.round(3), v.y.round(3), v.z.round(3)]
+      end
+
+      def brush_entity_summaries
+        return [] unless @brush_game
+        @entities.select(&:brush_entity?).map do |e|
+          {
+            classname: e.classname,
+            targetname: e.targetname,
+            state: e.state,
+            position: vec_to_a(e.position)
+          }
+        end
+      end
+
+      def build_renderers
+        @tex_manager = Renderer::GLTextureManager.new(@level, @palette)
+        @tex_manager.upload_all
+
+        @lightmap = Renderer::GLLightmap.new(@level, @palette)
+        @lightmap.build_all
+
+        @sky = Renderer::GLSky.new(@level, @palette, @tex_manager)
+        @water = Renderer::GLWater.new(@level, @tex_manager)
+
+        @world_renderer = Renderer::GLTextured.new(
+          @level, @tex_manager,
+          lightmap: @lightmap, sky: @sky, water: @water
+        )
+
+        @brush_renderer = Renderer::GLBrushModel.new(@level, @tex_manager, @lightmap)
+
+        @mdl_renderers = {}
+        @mdl_cache.each do |path, mdl|
+          next unless mdl
+          @mdl_renderers[path] = Renderer::GLAliasModel.new(mdl, @palette)
+        end
+
+        @viewmodel = Renderer::GLViewmodel.new(@pak, @palette)
+        @viewmodel.set_weapon(@player_state.current_weapon_model)
+
+        @hud = Renderer::GLHud.new(@wad, @palette, @window.width, @window.height) if @wad
+        @particles = Renderer::GLParticles.new(@palette)
+      end
+
+      def handle_trigger(trigger)
+        case trigger.classname
+        when "trigger_changelevel"
+          # Will be implemented later (level transitions)
+        end
+      end
+    end
+  end
+end

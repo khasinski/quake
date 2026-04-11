@@ -47,11 +47,11 @@ module Quake
         @brush_entities
       end
 
-      # Compute the position delta the player should be moved by, based on
-      # which moving platforms they're standing on. Should be called between
-      # brush_entities.update and player.update.
-      def platform_motion_for(player_pos)
-        delta = Math::Vec3::ORIGIN
+      # If the player is standing on a moving platform, return a new
+      # position snapped to the platform's top surface (so on_ground stays
+      # true and the player rides smoothly). Returns nil if not on a
+      # moving platform.
+      def snap_to_platform(player_pos)
         @brush_entities.each do |ent|
           next unless ent.classname == "func_plat"
           model = @level.models[ent.model_index]
@@ -60,14 +60,31 @@ module Quake
           prev = ent.instance_variable_get(:@prev_pos)
           next unless prev
 
-          ent_delta = ent.position - prev
-          next if ent_delta.length < 0.001
+          ent_delta_z = ent.position.z - prev.z
 
-          if on_top_of?(ent, model, player_pos)
-            delta = delta + ent_delta
-          end
+          # Use the OLD platform position for the on_top check, since
+          # player_pos hasn't been updated for this frame's movement yet.
+          old_top_z = prev.z + model.maxs.z
+          next unless player_pos.z >= old_top_z - 8 && player_pos.z <= old_top_z + 24
+          next unless player_pos.x >= ent.position.x + model.mins.x &&
+                      player_pos.x <= ent.position.x + model.maxs.x &&
+                      player_pos.y >= ent.position.y + model.mins.y &&
+                      player_pos.y <= ent.position.y + model.maxs.y
+
+          # Snap to the new platform top surface, slightly above so the
+          # trace-down ground check can detect it cleanly (avoid epsilon
+          # edge case at exact plane boundary).
+          new_top_z = ent.position.z + model.maxs.z + 0.5
+          return Math::Vec3.new(player_pos.x, player_pos.y, new_top_z)
         end
-        delta
+        nil
+      end
+
+      # Backward-compatible delta-only method
+      def platform_motion_for(player_pos)
+        snapped = snap_to_platform(player_pos)
+        return Math::Vec3::ORIGIN unless snapped
+        snapped - player_pos
       end
 
       # Check if player touches any trigger entities

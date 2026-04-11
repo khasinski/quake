@@ -20,6 +20,7 @@ require_relative "../lib/quake/game/player_state"
 require_relative "../lib/quake/game/item_pickups"
 require_relative "../lib/quake/sound/mixer"
 require_relative "../lib/quake/sound/events"
+require_relative "../lib/quake/game/engine"
 
 # Parse args
 basedir = ARGV.include?("-basedir") ? ARGV[ARGV.index("-basedir") + 1] : "data"
@@ -34,130 +35,29 @@ elsif ARGV.include?("--zjit")
   puts "ZJIT enabled"
 end
 
-# Load PAK
 pak_path = File.join(basedir, "id1", "pak0.pak")
-pak = Quake::Pak::Reader.new(pak_path)
-puts "Loaded #{pak.list.size} files from PAK"
 
-# Initialize sound
-sound_mixer = Quake::Sound::Mixer.new(pak)
-sound_mixer.open
-sound_events = Quake::Sound::Events.new(sound_mixer)
+engine = Quake::Game::Engine.new(
+  pak_path: pak_path,
+  window_visible: true,
+  enable_sound: true
+)
+engine.load_map(map_name)
+engine.player.noclip = noclip
 
-# Load palette
-palette = Quake::Palette.new(pak.read("gfx/palette.lmp"))
-
-# Load WAD (HUD graphics)
-wad_data = pak.read("gfx.wad")
-wad = Quake::Wad::Reader.new(wad_data)
-puts "Loaded #{wad.list.size} lumps from gfx.wad"
-
-# Load BSP
-bsp_data = pak.read(map_name)
-level = Quake::Bsp::Reader.new(bsp_data).parse
-puts "#{map_name}: #{level.vertices.size} verts, #{level.faces.size} faces, #{level.textures.compact.size} textures"
-
-# Parse entities
-entities = Quake::EntityParser.parse(level.entities)
-target_map = Quake::EntityParser.build_target_map(entities)
-puts "Parsed #{entities.size} entities"
-
-# Find player start
-player_ent = entities.find { |e| e.classname == "info_player_start" }
-player_start = player_ent&.position || Quake::Math::Vec3::ORIGIN
-player_yaw = player_ent&.angle || 0.0
-puts "Player start: #{player_start.x}, #{player_start.y}, #{player_start.z} (yaw: #{player_yaw})"
-
-# Load MDL models for entities that reference them
-mdl_cache = {}
-mdl_renderers = {} # entity classname -> GLAliasModel
-
-entities.each do |ent|
-  model_path = ent["model"]
-  next unless model_path&.end_with?(".mdl")
-  next if mdl_cache.key?(model_path)
-
-  begin
-    mdl_data = pak.read(model_path)
-    mdl = Quake::Mdl::Reader.new(mdl_data).parse
-    mdl_cache[model_path] = mdl
-    puts "  Loaded MDL: #{model_path} (#{mdl.frames.size} frames, #{mdl.triangles.size} tris)"
-  rescue => e
-    puts "  Failed to load #{model_path}: #{e.message}"
-    mdl_cache[model_path] = nil
-  end
-end
-
-# Create player
-player = Quake::Physics::Player.new(position: player_start, yaw: player_yaw)
-player.noclip = noclip
-player_state = Quake::Game::PlayerState.new
-item_pickups = Quake::Game::ItemPickups.new(entities)
-puts "Tracking #{entities.count { |e| Quake::Game::ItemPickups::ITEMS.key?(e.classname) }} item entities"
-
-# Create camera (driven by player)
-camera = Quake::Camera.new(position: player.eye_position, yaw: player_yaw)
-
-# Open window and set up renderers
-window = Quake::Window.new
-
-wireframe = ARGV.include?("--wireframe")
-brush_renderer = nil
-brush_game = nil
-
-if wireframe
-  renderer = Quake::Renderer::GLWireframe.new(level)
-else
-  tex_manager = Quake::Renderer::GLTextureManager.new(level, palette)
-  tex_manager.upload_all
-
-  lightmap = Quake::Renderer::GLLightmap.new(level, palette)
-  lightmap.build_all
-
-  sky = Quake::Renderer::GLSky.new(level, palette, tex_manager)
-  water = Quake::Renderer::GLWater.new(level, tex_manager)
-
-  renderer = Quake::Renderer::GLTextured.new(
-    level, tex_manager,
-    lightmap: lightmap, sky: sky, water: water
-  )
-
-  brush_renderer = Quake::Renderer::GLBrushModel.new(level, tex_manager, lightmap)
-  brush_game = Quake::Game::BrushEntities.new(entities, level, target_map)
-
-  # Upload MDL skins to GL
-  mdl_cache.each do |path, mdl|
-    next unless mdl
-    mdl_renderers[path] = Quake::Renderer::GLAliasModel.new(mdl, palette)
-  end
-
-  # Weapon view model
-  viewmodel = Quake::Renderer::GLViewmodel.new(pak, palette)
-  viewmodel.set_weapon(player_state.current_weapon_model)
-
-  # HUD
-  hud = Quake::Renderer::GLHud.new(wad, palette, window.width, window.height)
-
-  # Particles
-  particles = Quake::Renderer::GLParticles.new(palette)
-end
-
-# Input state
+window = engine.window
 keys = {}
 running = true
 last_time = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-game_time = 0.0
 
 puts "Controls: WASD = move, Mouse = look, Space = jump, C = crouch, N = noclip, 1-8/scroll = weapons, ESC = quit"
 puts "Movement mode: #{noclip ? 'noclip' : 'normal'}"
 
 while running
   now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-  dt = [now - last_time, 0.05].min # cap at 50ms to avoid physics explosions
+  dt = [now - last_time, 0.05].min
   last_time = now
-  game_time += dt
 
-  # Events
   window.poll_events do |event|
     case event[:type]
     when SDL::QUIT
@@ -167,11 +67,10 @@ while running
       keys[scancode] = true
       running = false if scancode == SDL::SCANCODE_ESCAPE
       if scancode == SDL::SCANCODE_N
-        player.noclip = !player.noclip
-        puts "Noclip: #{player.noclip ? 'ON' : 'OFF'}"
+        engine.player.noclip = !engine.player.noclip
+        puts "Noclip: #{engine.player.noclip ? 'ON' : 'OFF'}"
       end
 
-      # Weapon switching (1-8 keys)
       weapon_slot = case scancode
                     when SDL::SCANCODE_1 then 1
                     when SDL::SCANCODE_2 then 2
@@ -182,127 +81,28 @@ while running
                     when SDL::SCANCODE_7 then 7
                     when SDL::SCANCODE_8 then 8
                     end
-      if weapon_slot && !wireframe
-        player_state.select_weapon(weapon_slot)
-        viewmodel&.set_weapon(player_state.current_weapon_model)
+      if weapon_slot
+        engine.player_state.select_weapon(weapon_slot)
+        engine.viewmodel&.set_weapon(engine.player_state.current_weapon_model)
       end
     when SDL::KEYUP
       scancode = event[:key][:keysym][:scancode]
       keys[scancode] = false
     when SDL::MOUSEWHEEL
-      if !wireframe
-        if event[:wheel][:y] > 0
-          player_state.next_weapon
-        elsif event[:wheel][:y] < 0
-          player_state.prev_weapon
-        end
-        viewmodel&.set_weapon(player_state.current_weapon_model)
+      if event[:wheel][:y] > 0
+        engine.player_state.next_weapon
+      elsif event[:wheel][:y] < 0
+        engine.player_state.prev_weapon
       end
+      engine.viewmodel&.set_weapon(engine.player_state.current_weapon_model)
     when SDL::MOUSEMOTION
-      player.rotate(event[:motion][:xrel], event[:motion][:yrel])
+      engine.player.rotate(event[:motion][:xrel], event[:motion][:yrel])
     end
   end
 
-  # Update brush entities BEFORE player physics so positions are current
-  if brush_game
-    brush_game.update(dt, player.position)
-    brush_game.check_triggers(player.position) do |trigger|
-      case trigger.classname
-      when "trigger_changelevel"
-        puts "Level change: #{trigger['map']}" if trigger['map']
-      end
-    end
-
-    # Apply platform motion to player (ride moving platforms).
-    # We snap the player slightly above the platform top to avoid epsilon
-    # issues with the trace-down ground check.
-    pdelta = brush_game.platform_motion_for(player.position)
-    if pdelta.length > 0.001
-      player.position = player.position + pdelta
-      # Force player onto ground state (skip falling between frames)
-      player.on_ground = true
-      player.velocity = Quake::Math::Vec3.new(player.velocity.x, player.velocity.y, 0.0)
-    end
-  end
-
-  # Collect solid brush entities for collision
-  solid_brush = entities.select(&:brush_entity?)
-
-  # Update player physics (traces against world + brush entities)
-  player.update(dt, level, keys, brush_entities: solid_brush)
-
-  # Check item pickups
-  pickup_events = item_pickups.check_pickups(player.position, player_state)
-  pickup_events.each do |evt|
-    sound_events.on_pickup(evt)
-    particles&.pickup_effect(evt[:entity].position)
-    viewmodel&.set_weapon(player_state.current_weapon_model)
-  end
-
-  # Update viewmodel bob (before camera sync so bob is applied to camera)
-  if viewmodel
-    speed = ::Math.sqrt(player.velocity.x**2 + player.velocity.y**2)
-    viewmodel.update(dt, speed)
-  end
-
-  # Sync camera to player + view bob
-  # In original Quake, both camera and weapon get the same vertical bob
-  # (V_CalcRefdef: vieworg[2] += viewheight + bob)
-  eye = player.eye_position
-  bob = viewmodel ? viewmodel.bob : 0.0
-  camera.position = Quake::Math::Vec3.new(eye.x, eye.y, eye.z + bob)
-  camera.yaw = player.yaw
-  camera.pitch = player.pitch
-
-  # Update animated surfaces and particles
-  renderer.update(dt) if renderer.respond_to?(:update)
-  particles&.update(dt)
-
-  # Render world
-  renderer.render(camera, window.aspect_ratio)
-
-  # Render brush entities (doors, buttons, platforms)
-  if brush_renderer && brush_game
-    brush_renderer.render(entities)
-  end
-
-  # Render MDL models (items, decorations) - skip picked-up items
-  unless wireframe
-    entities.each do |ent|
-      next if item_pickups.picked_up?(ent)
-
-      model_path = ent["model"]
-      next unless model_path&.end_with?(".mdl")
-
-      gl_model = mdl_renderers[model_path]
-      next unless gl_model
-
-      # Simple animation: cycle frames based on game time
-      frame_rate = 10.0
-      frame = (game_time * frame_rate).to_i
-      lerp = (game_time * frame_rate) % 1.0
-
-      gl_model.render(
-        frame_index: frame,
-        lerp: lerp,
-        position: ent.position,
-        yaw: ent.angle
-      )
-    end
-  end
-
-  # Render particles (before weapon so they don't occlude it)
-  particles&.render
-
-  # Render weapon view model
-  viewmodel&.render(camera, window.aspect_ratio)
-
-  # Render HUD (last, on top of everything)
-  hud&.render(player_state)
-
-  window.swap
+  engine.set_keys(keys)
+  engine.tick(dt)
+  engine.swap_buffers
 end
 
-sound_mixer.close
-window.close
-pak.close
+engine.shutdown

@@ -100,9 +100,9 @@ module Quake
             handle_trigger(trigger)
           end
 
-          pdelta = @brush_game.platform_motion_for(@player.position)
-          if pdelta.length > 0.001
-            @player.position = @player.position + pdelta
+          snapped = @brush_game.snap_to_platform(@player.position)
+          if snapped
+            @player.position = snapped
             @player.on_ground = true
             @player.velocity = Math::Vec3.new(@player.velocity.x, @player.velocity.y, 0.0)
           end

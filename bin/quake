@@ -213,10 +213,15 @@ while running
       end
     end
 
-    # Apply platform motion to player (ride moving platforms)
+    # Apply platform motion to player (ride moving platforms).
+    # We snap the player slightly above the platform top to avoid epsilon
+    # issues with the trace-down ground check.
     pdelta = brush_game.platform_motion_for(player.position)
     if pdelta.length > 0.001
       player.position = player.position + pdelta
+      # Force player onto ground state (skip falling between frames)
+      player.on_ground = true
+      player.velocity = Quake::Math::Vec3.new(player.velocity.x, player.velocity.y, 0.0)
     end
   end
 

@@ -119,32 +119,55 @@ module Quake
         end
       end
 
+      DOOR_START_OPEN = 1
+
       def setup_door(ent, model)
         # Calculate move direction from angle
         dir = ent.forward_vector
-        # Move distance = size along movement axis + lip
         size = model.maxs - model.mins
         move_dist = dir.x.abs * size.x + dir.y.abs * size.y + dir.z.abs * size.z
         move_dist -= ent.lip
 
-        open_pos = ent.position + dir * move_dist
-        ent.instance_variable_set(:@open_pos, open_pos)
+        pos1 = ent.position                    # authored = "closed"
+        pos2 = ent.position + dir * move_dist  # offset = "open"
+
+        # DOOR_START_OPEN: door is authored at the open position. Swap so
+        # that pos1 = closed (down/hidden) and pos2 = open (visible).
+        spawnflags = (ent["spawnflags"] || "0").to_i
+        if (spawnflags & DOOR_START_OPEN) != 0
+          ent.position = pos2
+          ent.instance_variable_set(:@closed_pos, pos2)
+          ent.instance_variable_set(:@open_pos, pos1)
+        else
+          ent.instance_variable_set(:@closed_pos, pos1)
+          ent.instance_variable_set(:@open_pos, pos2)
+        end
       end
 
       def setup_platform(ent, model)
-        # In Quake, the map origin is the TOP position. Platforms start at
-        # the BOTTOM (origin moved down by height - 8) and rise when the
-        # player steps on them. See plats.qc func_plat.
+        # In Quake, the map origin is the TOP position.
+        # See plats.qc func_plat:
+        #   pos1 = top (authored origin)
+        #   pos2 = top - (height - 8)  // 8-unit lip stays visible
+        # Platforms WITHOUT a targetname start at the bottom and rise when
+        # the player steps on them. Platforms WITH a targetname start at
+        # the top and go down when triggered.
         size = model.maxs - model.mins
-        height = size.z - 8.0 # Quake uses 8 unit lip, not entity lip
+        height = size.z - 8.0
 
         top_pos = ent.position
         bottom_pos = Math::Vec3.new(top_pos.x, top_pos.y, top_pos.z - height)
 
-        # Move entity to bottom (rest position)
-        ent.position = bottom_pos
-        ent.instance_variable_set(:@closed_pos, bottom_pos) # idle = at bottom
-        ent.instance_variable_set(:@open_pos, top_pos)      # open = at top
+        if ent.targetname
+          # Targeted: start at top, button press lowers it
+          ent.instance_variable_set(:@closed_pos, top_pos)
+          ent.instance_variable_set(:@open_pos, bottom_pos)
+        else
+          # Normal: start at bottom, player steps on to ride up
+          ent.position = bottom_pos
+          ent.instance_variable_set(:@closed_pos, bottom_pos)
+          ent.instance_variable_set(:@open_pos, top_pos)
+        end
       end
 
       def setup_button(ent, model)
@@ -186,10 +209,21 @@ module Quake
       def update_platform(ent, dt, player_pos)
         case ent.state
         when STATE_IDLE
-          # Platforms wait at top until player stands on them
           model = @level.models[ent.model_index]
-          if model && on_top_of?(ent, model, player_pos)
+          triggered = ent.instance_variable_get(:@triggered)
+          on_top = model && on_top_of?(ent, model, player_pos)
+
+          # Targeted platforms only react to button triggers.
+          # Normal platforms also activate when player steps on them.
+          should_move = if ent.targetname
+                          triggered
+                        else
+                          triggered || on_top
+                        end
+
+          if should_move
             ent.state = STATE_OPENING
+            ent.instance_variable_set(:@triggered, false)
           end
         when STATE_OPENING
           move_toward(ent, ent.instance_variable_get(:@open_pos), dt)

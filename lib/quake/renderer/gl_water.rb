@@ -29,14 +29,21 @@ module Quake
         @time += dt
       end
 
-      def render(alpha: 0.5)
+      # Render water surfaces with turbulent sine-wave warp.
+      # alpha: 1.0 = fully opaque (GLQuake default r_wateralpha).
+      #        Values < 1.0 enable semi-transparent water.
+      def render(alpha: 1.0)
         return if @water_surfaces.empty?
 
-        GL.Enable(GL::BLEND)
-        GL.BlendFunc(GL::SRC_ALPHA, GL::ONE_MINUS_SRC_ALPHA)
-        # Backface culling is off (never enabled), so water is visible from
-        # both above and below -- no need to toggle it.
         GL.Enable(GL::TEXTURE_2D)
+
+        if alpha < 1.0
+          GL.Enable(GL::BLEND)
+          GL.BlendFunc(GL::SRC_ALPHA, GL::ONE_MINUS_SRC_ALPHA)
+          GL.TexEnvi(GL::TEXTURE_ENV, GL::TEXTURE_ENV_MODE, GL::MODULATE)
+        else
+          GL.TexEnvi(GL::TEXTURE_ENV, GL::TEXTURE_ENV_MODE, GL::REPLACE)
+        end
 
         @water_surfaces.each do |ws|
           @texture_manager.bind(ws[:miptex_index])
@@ -54,14 +61,17 @@ module Quake
               t /= 64.0
 
               GL.TexCoord2f(s, t)
-              GL.Color4f(1.0, 1.0, 1.0, alpha)
+              GL.Color4f(1.0, 1.0, 1.0, alpha) if alpha < 1.0
               GL.Vertex3f(v.x, v.y, v.z)
             end
             GL.End
           end
         end
 
-        GL.Disable(GL::BLEND)
+        if alpha < 1.0
+          GL.Disable(GL::BLEND)
+        end
+        GL.TexEnvi(GL::TEXTURE_ENV, GL::TEXTURE_ENV_MODE, GL::MODULATE)
         GL.Color4f(1.0, 1.0, 1.0, 1.0)
       end
 

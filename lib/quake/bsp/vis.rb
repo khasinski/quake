@@ -23,6 +23,9 @@ module Quake
 
         while dst < num_bytes
           byte = visibility.getbyte(src)
+          # Vis data ended before filling the bitvector. Remaining bytes
+          # are already zero (no additional visible leaves), which is safe.
+          break if byte.nil?
           src += 1
 
           if byte != 0
@@ -30,7 +33,7 @@ module Quake
             dst += 1
           else
             # RLE: next byte is count of zero bytes
-            count = visibility.getbyte(src)
+            count = visibility.getbyte(src) || 0
             src += 1
             dst += count # pvs already zeroed
           end

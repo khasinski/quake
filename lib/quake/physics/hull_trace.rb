@@ -79,6 +79,9 @@ module Quake
         # Trace against each brush entity's sub-model
         brush_entities&.each do |ent|
           next unless ent.brush_entity?
+          # Triggers are SOLID_TRIGGER in Quake: they detect overlap but
+          # don't block movement. They're handled by check_triggers.
+          next if ent.classname.start_with?("trigger_")
           model = level.models[ent.model_index]
           next unless model
 

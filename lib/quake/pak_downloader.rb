@@ -10,9 +10,8 @@ module Quake
   # The Quake shareware (episode 1) is freely redistributable; we fetch the
   # archive from archive.org and extract pak0.pak via the system `unzip`.
   class PakDownloader
-    SHAREWARE_URL = "https://archive.org/download/QuakeSharewareVersion1.06/quake106.zip"
-    SHAREWARE_ZIP_SIZE = 9_166_232 # approximate, for progress fallback
-    PAK_ENTRY_NAME = "resource/Q!ZIP/ID1/PAK0.PAK" # case-insensitive in unzip
+    SHAREWARE_URL = "https://archive.org/download/quakeshareware/QUAKE_SW.zip"
+    SHAREWARE_ZIP_SIZE = 18_079_976 # approximate, for progress fallback
     PAK_FILENAME = "pak0.pak"
 
     class DownloadError < StandardError; end

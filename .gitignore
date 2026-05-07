@@ -1,2 +1,8 @@
 data/
 ref/
+debug/
+.bundle/
+vendor/
+docker/
+*.gem
+.DS_Store

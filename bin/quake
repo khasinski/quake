@@ -1,7 +1,10 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
+STDOUT.sync = true
+
 require_relative "../lib/quake"
+require_relative "../lib/quake/pak_downloader"
 require_relative "../lib/quake/window"
 require_relative "../lib/quake/camera"
 require_relative "../lib/quake/renderer/gl_wireframe"
@@ -23,7 +26,12 @@ require_relative "../lib/quake/sound/events"
 require_relative "../lib/quake/game/engine"
 
 # Parse args
-basedir = ARGV.include?("-basedir") ? ARGV[ARGV.index("-basedir") + 1] : "data"
+if ARGV.include?("-v") || ARGV.include?("--version")
+  puts "quake-rb v#{Quake::VERSION}"
+  exit 0
+end
+
+basedir = ARGV.include?("-basedir") ? ARGV[ARGV.index("-basedir") + 1] : nil
 map_name = ARGV.include?("-map") ? ARGV[ARGV.index("-map") + 1] : "maps/e1m1.bsp"
 noclip = ARGV.include?("--noclip")
 
@@ -33,6 +41,13 @@ if ARGV.include?("--yjit")
 elsif ARGV.include?("--zjit")
   RubyVM::ZJIT.enable
   puts "ZJIT enabled"
+end
+
+begin
+  basedir = Quake::PakDownloader.ensure_pak_available(basedir)
+rescue Quake::PakDownloader::DownloadError => e
+  warn "Error: #{e.message}"
+  exit 1
 end
 
 pak_path = File.join(basedir, "id1", "pak0.pak")
@@ -69,6 +84,26 @@ while running
       if scancode == SDL::SCANCODE_N
         engine.player.noclip = !engine.player.noclip
         puts "Noclip: #{engine.player.noclip ? 'ON' : 'OFF'}"
+      end
+      if scancode == SDL::SCANCODE_L
+        p = engine.player.position
+        leaf_idx = Quake::Bsp::Vis.point_in_leaf(engine.level, p)
+        leaf = engine.level.leafs[leaf_idx]
+        contents = case leaf&.contents
+                   when -1 then "EMPTY"
+                   when -2 then "SOLID"
+                   when -3 then "WATER"
+                   when -4 then "SLIME"
+                   when -5 then "LAVA"
+                   else leaf&.contents.to_s
+                   end
+        ts = Time.now.strftime("%H%M%S")
+        shot = "debug/shots/live_#{ts}.png"
+        engine.screenshot(shot)
+        puts "[log] pos=(#{p.x.round(1)}, #{p.y.round(1)}, #{p.z.round(1)}) " \
+             "yaw=#{engine.player.yaw.round(1)} pitch=#{engine.player.pitch.round(1)} " \
+             "leaf=#{leaf_idx} contents=#{contents} water_level=#{engine.player.water_level} " \
+             "shot=#{shot}"
       end
 
       weapon_slot = case scancode

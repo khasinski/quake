@@ -36,11 +36,19 @@ module Quake
         return if @water_surfaces.empty?
 
         GL.Enable(GL::TEXTURE_2D)
+        # Quake BSP stores liquid surfaces as front/back face pairs on the
+        # same plane so the surface is visible from above and below. Without
+        # culling both copies rasterize at the same depth, z-fight, and (with
+        # alpha < 1) double-blend, producing flicker. Match TyrQuake:
+        # glCullFace(GL_FRONT) with default CCW front face.
+        GL.Enable(GL::CULL_FACE)
+        GL.CullFace(GL::FRONT)
 
         if alpha < 1.0
           GL.Enable(GL::BLEND)
           GL.BlendFunc(GL::SRC_ALPHA, GL::ONE_MINUS_SRC_ALPHA)
           GL.TexEnvi(GL::TEXTURE_ENV, GL::TEXTURE_ENV_MODE, GL::MODULATE)
+          GL.Color4f(1.0, 1.0, 1.0, alpha)
         else
           GL.TexEnvi(GL::TEXTURE_ENV, GL::TEXTURE_ENV_MODE, GL::REPLACE)
         end
@@ -61,18 +69,19 @@ module Quake
               t /= 64.0
 
               GL.TexCoord2f(s, t)
-              GL.Color4f(1.0, 1.0, 1.0, alpha) if alpha < 1.0
               GL.Vertex3f(v.x, v.y, v.z)
             end
             GL.End
           end
         end
 
+        GL.Disable(GL::CULL_FACE)
+
         if alpha < 1.0
           GL.Disable(GL::BLEND)
+          GL.Color4f(1.0, 1.0, 1.0, 1.0)
         end
         GL.TexEnvi(GL::TEXTURE_ENV, GL::TEXTURE_ENV_MODE, GL::MODULATE)
-        GL.Color4f(1.0, 1.0, 1.0, 1.0)
       end
 
       private

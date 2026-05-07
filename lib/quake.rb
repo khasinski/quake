@@ -3,6 +3,7 @@
 module Quake
 end
 
+require_relative "quake/version"
 require_relative "quake/math/vec3"
 require_relative "quake/pak/reader"
 require_relative "quake/bsp/types"

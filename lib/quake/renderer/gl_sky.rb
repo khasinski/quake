@@ -26,17 +26,28 @@ module Quake
         @time += dt
       end
 
-      def render(camera)
+      def render(camera, visible_face_set: nil)
         return if @sky_surfaces.empty? || @solid_tex.nil?
+
+        # Filter to PVS-visible sky surfaces only. Without this, distant
+        # sky polys (e.g. the level's outdoor exit area) draw even when the
+        # camera is enclosed in a cave - and underwater they alpha-blend
+        # through translucent water as bright cloud shapes.
+        visible_surfaces = if visible_face_set
+                             @sky_surfaces.select { |s| visible_face_set.include?(s[:face_index]) }
+                           else
+                             @sky_surfaces
+                           end
+        return if visible_surfaces.empty?
 
         # Render solid background layer
         GL.BindTexture(GL::TEXTURE_2D, @solid_tex)
         speed_scale = @time * 8.0
         speed_scale -= speed_scale.floor & ~127
 
-        @sky_surfaces.each do |surf|
+        visible_surfaces.each do |surf|
           GL.Begin(GL::TRIANGLE_FAN)
-          surf.vertices.each do |v|
+          surf[:vertices].each do |v|
             s, t = sky_texcoord(v, camera.position, speed_scale)
             GL.TexCoord2f(s, t)
             GL.Vertex3f(v.x, v.y, v.z)
@@ -51,9 +62,9 @@ module Quake
         speed_scale2 = @time * 16.0
         speed_scale2 -= speed_scale2.floor & ~127
 
-        @sky_surfaces.each do |surf|
+        visible_surfaces.each do |surf|
           GL.Begin(GL::TRIANGLE_FAN)
-          surf.vertices.each do |v|
+          surf[:vertices].each do |v|
             s, t = sky_texcoord(v, camera.position, speed_scale2)
             GL.TexCoord2f(s, t)
             GL.Vertex3f(v.x, v.y, v.z)
@@ -137,7 +148,7 @@ module Quake
       end
 
       def precompute_sky_surfaces
-        @level.faces.each do |face|
+        @level.faces.each_with_index do |face, face_index|
           texinfo = @level.texinfo[face.texinfo_index]
           next if texinfo.nil?
 
@@ -146,9 +157,7 @@ module Quake
           next unless tex.name.start_with?("sky")
 
           verts = Bsp::FaceVertices.extract(@level, face)
-          @sky_surfaces << Bsp::Surface.new(
-            vertices: verts, texcoords: nil, texinfo_index: face.texinfo_index
-          )
+          @sky_surfaces << { vertices: verts, face_index: face_index }
         end
         puts "Found #{@sky_surfaces.size} sky surfaces"
       end

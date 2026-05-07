@@ -42,14 +42,15 @@ module Quake
           render_without_lightmaps(surfaces_by_texture)
         end
 
-        GL.Disable(GL::TEXTURE_2D)
+        # Sky drawn before translucent water so translucent water can
+        # alpha-blend over sky-tinted background. PVS-cull keeps distant
+        # outdoor sky polys out, and TEXTURE_2D must stay enabled or sky
+        # polys render as untextured white shapes.
+        @sky&.render(camera, visible_face_set: @last_visible_face_set)
 
-        # Render sky (behind everything via depth)
-        @sky&.render(camera)
+        # Translucent water last so it alpha-blends over everything else.
+        @water&.render(alpha: 0.5)
 
-        # Render water last (transparent)
-        GL.Enable(GL::TEXTURE_2D)
-        @water&.render
         GL.Disable(GL::TEXTURE_2D)
       end
 
@@ -62,21 +63,27 @@ module Quake
 
       def visible_surfaces(camera)
         leaf_index = Bsp::Vis.point_in_leaf(@level, camera.position)
+        leaf = @level.leafs[leaf_index]
+        # FatPVS depends on point position, so recompute every frame when
+        # the camera leaf touches a liquid surface. Otherwise the cheap
+        # leaf-keyed cache is fine.
+        near_liquid = Bsp::Vis.near_liquid_portal?(@level, leaf)
 
-        # Cache: only recompute when leaf changes
-        if leaf_index != @last_leaf
-          @last_leaf = leaf_index
-          @visible_surface_cache = compute_visible_surfaces(leaf_index)
+        if near_liquid
+          compute_visible_surfaces(leaf_index, point: camera.position)
+        else
+          if leaf_index != @last_leaf
+            @last_leaf = leaf_index
+            @visible_surface_cache = compute_visible_surfaces(leaf_index)
+          end
+          @visible_surface_cache || @all_surfaces_by_texture
         end
-
-        @visible_surface_cache || @all_surfaces_by_texture
       end
 
-      def compute_visible_surfaces(leaf_index)
-        visible_face_set = Bsp::Vis.visible_faces(@level, leaf_index)
-
-        # If VIS data is missing (all visible), use all surfaces
-        return @all_surfaces_by_texture if visible_face_set.size == @level.leafs.size - 1
+      def compute_visible_surfaces(leaf_index, point: nil)
+        visible_face_set = Bsp::Vis.visible_faces(@level, leaf_index, point: point)
+        # Stash so the sky pass can cull against the same set.
+        @last_visible_face_set = visible_face_set
 
         filtered = Hash.new { |h, k| h[k] = [] }
 

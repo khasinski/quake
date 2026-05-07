@@ -6,9 +6,16 @@ A port of the [Quake (1996)](https://en.wikipedia.org/wiki/Quake_(video_game)) e
 
 ## Why
 
-Mostly as a counterpart to [doom](https://github.com/khasinski/doom) — to see how far you can take id Software's classic engines in plain Ruby, and to learn the BSP/PVS/lightmap pipeline by writing it from the spec rather than reading the C.
+Mostly as a counterpart to [doom](https://github.com/khasinski/doom) - to see how far you can take id Software's classic engines in plain Ruby, and to learn the BSP/PVS/lightmap pipeline.
 
 ## Quick start
+
+```sh
+gem install quake-rb
+quake
+```
+
+Or fetch the repository and run.
 
 ```sh
 bundle install

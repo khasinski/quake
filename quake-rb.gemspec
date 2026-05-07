@@ -11,7 +11,7 @@ Gem::Specification.new do |s|
   s.authors     = ["Chris Hasinski"]
   s.email       = ["krzysztof.hasinski@gmail.com"]
   s.homepage    = "https://github.com/khasinski/quake"
-  s.license     = "GPL-2.0"
+  s.license     = "GPL-2.0-only"
 
   s.files = Dir["lib/**/*", "bin/*", "README.md", "LICENSE"]
   s.executables = ["quake"]

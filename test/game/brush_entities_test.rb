@@ -210,6 +210,104 @@ class BrushEntitiesTest < Minitest::Test
     assert target.instance_variable_get(:@triggered)
   end
 
+  def test_secret_door_calculates_quake_destinations_from_angle_and_size
+    door = entity(
+      "classname" => "func_door_secret",
+      "model" => "*1",
+      "angle" => "0"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {}
+    )
+
+    assert brush.damage_brush_entity(door, 1.0, activator: door)
+
+    assert_vec3 Vec3.new(0.0, -16.0, 0.0), door.instance_variable_get(:@secret_dest1)
+    assert_vec3 Vec3.new(64.0, -16.0, 0.0), door.instance_variable_get(:@secret_dest2)
+  end
+
+  def test_secret_door_honors_quake_left_and_down_spawnflags
+    left = entity(
+      "classname" => "func_door_secret",
+      "model" => "*1",
+      "angle" => "0",
+      "spawnflags" => "2"
+    )
+    down = entity(
+      "classname" => "func_door_secret",
+      "model" => "*2",
+      "angle" => "0",
+      "spawnflags" => "4"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [left, down], level_with_models(2, size: Vec3.new(64.0, 16.0, 16.0)),
+      target_map([left, down])
+    )
+
+    assert brush.damage_brush_entity(left, 1.0, activator: left)
+    assert brush.damage_brush_entity(down, 1.0, activator: down)
+
+    assert_vec3 Vec3.new(0.0, 16.0, 0.0), left.instance_variable_get(:@secret_dest1)
+    assert_vec3 Vec3.new(0.0, 0.0, -16.0), down.instance_variable_get(:@secret_dest1)
+  end
+
+  def test_secret_door_moves_through_quake_stages_and_returns
+    door = entity(
+      "classname" => "func_door_secret",
+      "model" => "*1",
+      "angle" => "0",
+      "wait" => "0.5"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {}
+    )
+
+    assert brush.damage_brush_entity(door, 1.0, activator: door)
+    brush.update(0.32, Vec3::ORIGIN)
+    assert_equal :secret_pause1, door.state
+    assert_vec3 Vec3.new(0.0, -16.0, 0.0), door.position
+
+    brush.update(1.0, Vec3::ORIGIN)
+    assert_equal :opening, door.state
+    brush.update(1.28, Vec3::ORIGIN)
+    assert_equal :open, door.state
+    assert_vec3 Vec3.new(64.0, -16.0, 0.0), door.position
+
+    brush.update(0.5, Vec3::ORIGIN)
+    assert_equal :opening, door.state
+    brush.update(1.28, Vec3::ORIGIN)
+    assert_equal :secret_pause2, door.state
+    assert_vec3 Vec3.new(0.0, -16.0, 0.0), door.position
+
+    brush.update(1.0, Vec3::ORIGIN)
+    brush.update(0.32, Vec3::ORIGIN)
+    assert_equal :closed, door.state
+    assert_vec3 Vec3::ORIGIN, door.position
+    refute door.instance_variable_get(:@shot_disabled)
+  end
+
+  def test_secret_door_open_once_stays_at_second_destination
+    door = entity(
+      "classname" => "func_door_secret",
+      "model" => "*1",
+      "angle" => "0",
+      "spawnflags" => "1",
+      "wait" => "0.1"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {}
+    )
+
+    assert brush.damage_brush_entity(door, 1.0, activator: door)
+    brush.update(0.32, Vec3::ORIGIN)
+    brush.update(1.0, Vec3::ORIGIN)
+    brush.update(1.28, Vec3::ORIGIN)
+    brush.update(5.0, Vec3::ORIGIN)
+
+    assert_equal :open, door.state
+    assert_vec3 Vec3.new(64.0, -16.0, 0.0), door.position
+  end
+
   def test_key_door_requires_and_consumes_matching_key_before_opening
     door = entity(
       "classname" => "func_door",

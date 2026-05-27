@@ -29,6 +29,7 @@ module Quake
 
       # Update all brush entities. Returns entities that need rendering.
       def update(dt, player_pos, player_state: nil)
+        @time_step = dt
         @time += dt
         update_delayed_uses(dt)
 
@@ -690,10 +691,27 @@ module Quake
       end
 
       def update_secret_door(ent)
-        return unless ent.instance_variable_get(:@triggered)
+        if ent.instance_variable_get(:@triggered)
+          ent.instance_variable_set(:@triggered, false)
+          use_secret_door(ent, activator: ent)
+        end
 
-        ent.instance_variable_set(:@triggered, false)
-        use_secret_door(ent, activator: ent)
+        case ent.state
+        when STATE_OPENING
+          move_toward(ent, ent.instance_variable_get(:@open_pos), @time_step)
+          advance_secret_door(ent) if ent.instance_variable_get(:@move_fraction) >= 1.0
+        when :secret_pause1
+          ent.think_time -= @time_step
+          start_secret_move(ent, :move2, ent.instance_variable_get(:@secret_dest2)) if ent.think_time <= 0.0
+        when STATE_OPEN
+          return if (ent.spawnflags & 1) != 0
+
+          ent.think_time -= @time_step
+          start_secret_move(ent, :move3, ent.instance_variable_get(:@secret_dest1)) if ent.think_time <= 0.0
+        when :secret_pause2
+          ent.think_time -= @time_step
+          start_secret_move(ent, :move4, ent.instance_variable_get(:@oldorigin)) if ent.think_time <= 0.0
+        end
       end
 
       def use_secret_door(ent, activator:)
@@ -703,7 +721,74 @@ module Quake
         ent.message = nil
         use_targets(ent, activator: activator)
         ent.instance_variable_set(:@shot_disabled, true) unless (ent.spawnflags & SECRET_NO_SHOOT) != 0
+        calculate_secret_door_destinations(ent)
+        start_secret_move(ent, :move1, ent.instance_variable_get(:@secret_dest1))
+      end
+
+      def calculate_secret_door_destinations(ent)
+        return if ent.instance_variable_get(:@secret_dest1)
+
+        forward, right, up = secret_door_vectors(ent)
+        size = ent.instance_variable_get(:@secret_size)
+        width = ent["t_width"]&.to_f
+        width = nil if width&.zero?
+        width ||= if (ent.spawnflags & 4) != 0
+                    up.dot(size).abs
+                  else
+                    right.dot(size).abs
+                  end
+        length = ent["t_length"]&.to_f
+        length = nil if length&.zero?
+        length ||= forward.dot(size).abs
+
+        left_sign = (ent.spawnflags & 2) != 0 ? -1.0 : 1.0
+        dest1 = if (ent.spawnflags & 4) != 0
+                  ent.position - up * width
+                else
+                  ent.position + right * (width * left_sign)
+                end
+        ent.instance_variable_set(:@secret_dest1, dest1)
+        ent.instance_variable_set(:@secret_dest2, dest1 + forward * length)
+      end
+
+      def secret_door_vectors(ent)
+        yaw = if ent.angles != Math::Vec3::ORIGIN
+                ent.angles.y
+              else
+                ent.angle
+              end
+        rad = yaw * ::Math::PI / 180.0
+        forward = Math::Vec3.new(::Math.cos(rad), ::Math.sin(rad), 0.0)
+        right_rad = (yaw - 90.0) * ::Math::PI / 180.0
+        right = Math::Vec3.new(::Math.cos(right_rad), ::Math.sin(right_rad), 0.0)
+        [forward, right, Math::Vec3.new(0.0, 0.0, 1.0)]
+      end
+
+      def start_secret_move(ent, phase, target)
+        ent.instance_variable_set(:@secret_phase, phase)
+        ent.instance_variable_set(:@open_pos, target)
+        ent.instance_variable_set(:@move_fraction, 0.0)
         ent.state = STATE_OPENING
+      end
+
+      def advance_secret_door(ent)
+        case ent.instance_variable_get(:@secret_phase)
+        when :move1
+          ent.state = :secret_pause1
+          ent.think_time = 1.0
+        when :move2
+          ent.state = STATE_OPEN
+          ent.think_time = ent.wait
+        when :move3
+          ent.state = :secret_pause2
+          ent.think_time = 1.0
+        when :move4
+          ent.state = STATE_CLOSED
+          if secret_door_shootable?(ent)
+            ent.health = 10_000.0
+            ent.instance_variable_set(:@shot_disabled, false)
+          end
+        end
       end
 
       def secret_door?(ent)

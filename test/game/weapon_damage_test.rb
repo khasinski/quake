@@ -375,6 +375,45 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 50.0, target.health
   end
 
+  def test_underwater_lightning_consumes_all_cells_and_applies_quake_radius_damage
+    engine = build_engine
+    player_state = Quake::Game::PlayerState.new
+    player_state.give_weapon(:lightning_gun, ammo_type: :cells, ammo_amount: 4)
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "80 0 0",
+      "health" => "150"
+    )
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@entities, [target])
+    engine.player.water_level = 2
+
+    engine.send(:fire_weapon)
+
+    assert_equal 0, player_state.ammo[:cells]
+    assert_in_delta 50.05, target.health, 0.01
+    assert_in_delta 0.2, engine.instance_variable_get(:@attack_finished), 0.000001
+  end
+
+  def test_lightning_at_feet_water_level_uses_normal_beam
+    engine = build_engine
+    player_state = Quake::Game::PlayerState.new
+    player_state.give_weapon(:lightning_gun, ammo_type: :cells, ammo_amount: 4)
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "100 0 0",
+      "health" => "50"
+    )
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@entities, [target])
+    engine.player.water_level = 1
+
+    engine.send(:fire_weapon)
+
+    assert_equal 3, player_state.ammo[:cells]
+    assert_equal 20.0, target.health
+  end
+
   def test_grenade_launcher_spawns_quake_projectile
     engine = build_engine
 
@@ -431,6 +470,9 @@ class WeaponDamageTest < Minitest::Test
     engine.instance_variable_set(:@entities, [])
     engine.instance_variable_set(:@player, Quake::Physics::Player.new(position: Vec3::ORIGIN, yaw: 0.0))
     engine.instance_variable_set(:@particles, nil)
+    engine.instance_variable_set(:@sound_events, nil)
+    engine.instance_variable_set(:@viewmodel, nil)
+    engine.instance_variable_set(:@attack_finished, 0.0)
     engine.game_time = 0.0
     engine
   end

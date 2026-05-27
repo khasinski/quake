@@ -395,6 +395,11 @@ module Quake
       end
 
       def fire_weapon
+        if lightning_underwater_discharge?
+          fire_lightning_underwater_discharge
+          return
+        end
+
         event = @player_state.fire_current_weapon
         return unless event
 
@@ -415,6 +420,20 @@ module Quake
         else
           fire_bullets(event)
         end
+      end
+
+      def lightning_underwater_discharge?
+        @player_state.current_weapon == :lightning_gun &&
+          @player.water_level > 1 &&
+          @player_state.can_fire_current_weapon?
+      end
+
+      def fire_lightning_underwater_discharge
+        cells = @player_state.ammo[:cells]
+        @player_state.ammo[:cells] = 0
+        @attack_finished = @game_time + @player_state.current_weapon_cooldown
+        @viewmodel&.play_attack(PlayerState::WEAPON_FIRE.dig(:lightning_gun, :animation_frames))
+        apply_radius_damage(@player.position, 35.0 * cells)
       end
 
       def fire_axe(event)

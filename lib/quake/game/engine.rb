@@ -57,6 +57,7 @@ module Quake
         @air_finished = 12.0
         @drown_damage = 2.0
         @drown_pain_finished = 0.0
+        @quad_attack_sound_finished = 0.0
         @jump_flag = 0.0
         @game_time = 0.0
       end
@@ -512,6 +513,8 @@ module Quake
       end
 
       def fire_weapon
+        play_quad_attack_sound
+
         if lightning_underwater_discharge?
           fire_lightning_underwater_discharge
           return
@@ -537,6 +540,14 @@ module Quake
         else
           fire_bullets(event)
         end
+      end
+
+      def play_quad_attack_sound
+        return unless @player_state.powerup_active?(:quad, game_time: @game_time)
+        return unless (@quad_attack_sound_finished || 0.0) < @game_time
+
+        @quad_attack_sound_finished = @game_time + 1.0
+        @sound_events&.on_player(:quad_attack)
       end
 
       def lightning_underwater_discharge?

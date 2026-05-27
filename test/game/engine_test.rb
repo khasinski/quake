@@ -457,6 +457,26 @@ class EngineTest < Minitest::Test
     engine&.shutdown
   end
 
+  def test_quad_attack_sound_matches_quake_throttle
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player_state = Quake::Game::PlayerState.new
+    sound_events = FakeSoundEvents.new
+    player_state.add_powerup(:quad, game_time: 0.0)
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.game_time = 1.0
+
+    engine.send(:fire_weapon)
+    engine.game_time = 2.0
+    engine.send(:fire_weapon)
+    engine.game_time = 2.01
+    engine.send(:fire_weapon)
+
+    assert_equal [:quad_attack, :quad_attack], sound_events.player_events
+  end
+
   private
 
   def build_engine
@@ -483,11 +503,12 @@ class EngineTest < Minitest::Test
   end
 
   class FakeSoundEvents
-    attr_reader :ambient_entities, :trigger_push_players
+    attr_reader :ambient_entities, :trigger_push_players, :player_events
 
     def initialize
       @ambient_entities = []
       @trigger_push_players = 0
+      @player_events = []
     end
 
     def on_ambient_entity(entity)
@@ -497,5 +518,11 @@ class EngineTest < Minitest::Test
     def on_trigger_push_player
       @trigger_push_players += 1
     end
+
+    def on_player(event)
+      @player_events << event
+    end
+
+    def on_weapon_fire(_event); end
   end
 end

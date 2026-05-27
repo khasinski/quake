@@ -1956,6 +1956,19 @@ class BrushEntitiesTest < Minitest::Test
     end
   end
 
+  def test_trigger_changelevel_requires_quake_map_on_spawn
+    trigger = entity(
+      "classname" => "trigger_changelevel",
+      "model" => "*1"
+    )
+
+    assert_raises(RuntimeError) do
+      Quake::Game::BrushEntities.new(
+        [trigger], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)), {}
+      )
+    end
+  end
+
   def test_targeted_light_toggles_start_off_spawnflag_like_quake
     relay = entity(
       "classname" => "trigger_relay",

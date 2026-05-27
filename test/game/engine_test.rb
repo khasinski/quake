@@ -126,6 +126,34 @@ class EngineTest < Minitest::Test
     engine&.shutdown
   end
 
+  def test_trigger_teleport_uses_destination_mangle_not_angle_key_like_quake
+    engine = build_engine
+    skip "pak0.pak not found" unless engine
+
+    engine.load_map("maps/e1m1.bsp")
+    trigger = Quake::Entity.new(
+      "classname" => "trigger_teleport",
+      "target" => "tele_dest"
+    )
+    dest = Quake::Entity.new(
+      "classname" => "info_teleport_destination",
+      "targetname" => "tele_dest",
+      "origin" => "100 200 300",
+      "angle" => "90"
+    )
+    engine.entities << trigger
+    engine.entities << dest
+    engine.instance_variable_set(:@target_map, Quake::EntityParser.build_target_map(engine.entities))
+
+    engine.send(:handle_trigger, trigger)
+
+    assert_in_delta 0.0, engine.player.yaw
+    assert_in_delta 300.0, engine.player.velocity.x
+    assert_in_delta 0.0, engine.player.velocity.y
+  ensure
+    engine&.shutdown
+  end
+
   def test_trigger_teleport_ignores_dead_player_before_firing_targets_like_quake
     engine = build_engine
     skip "pak0.pak not found" unless engine

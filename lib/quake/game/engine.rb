@@ -405,8 +405,7 @@ module Quake
         old_pos = @player.position
         dest_pos = dest.position
         mangle = dest.instance_variable_get(:@mangle) || dest.angles
-        yaw = mangle.y.zero? ? dest.angle : mangle.y
-        teleport(dest_pos.x, dest_pos.y, dest_pos.z, yaw: yaw, pitch: 0.0)
+        teleport(dest_pos.x, dest_pos.y, dest_pos.z, yaw: mangle.y, pitch: 0.0)
 
         forward = @player.forward_flat
         @player.velocity = forward * 300.0

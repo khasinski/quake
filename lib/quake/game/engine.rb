@@ -398,10 +398,11 @@ module Quake
                @target_map[target]&.first
         raise "couldn't find target" unless dest
 
+        setup_teleport_destination(dest) if dest.classname == "info_teleport_destination"
         old_pos = @player.position
-        # QuakeC info_teleport_destination shifts origin up by 27 units at spawn.
-        dest_pos = Math::Vec3.new(dest.position.x, dest.position.y, dest.position.z + 27.0)
-        yaw = dest.angles.y.zero? ? dest.angle : dest.angles.y
+        dest_pos = dest.position
+        mangle = dest.instance_variable_get(:@mangle) || dest.angles
+        yaw = mangle.y.zero? ? dest.angle : mangle.y
         teleport(dest_pos.x, dest_pos.y, dest_pos.z, yaw: yaw, pitch: 0.0)
 
         forward = @player.forward_flat
@@ -651,8 +652,20 @@ module Quake
             setup_fireball_emitter(ent)
           when "info_null"
             ent.instance_variable_set(:@removed, true)
+          when "info_teleport_destination"
+            setup_teleport_destination(ent)
           end
         end
+      end
+
+      def setup_teleport_destination(ent)
+        return if ent.instance_variable_get(:@teleport_destination_setup)
+
+        ent.instance_variable_set(:@mangle, ent.angles)
+        ent.angles = Math::Vec3::ORIGIN
+        ent.properties["model"] = ""
+        ent.position += Math::Vec3.new(0.0, 0.0, 27.0)
+        ent.instance_variable_set(:@teleport_destination_setup, true)
       end
 
       def setup_ambient_sounds

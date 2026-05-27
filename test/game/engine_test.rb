@@ -78,6 +78,25 @@ class EngineTest < Minitest::Test
     assert_equal [ambient, start], sound_events.ambient_entities
   end
 
+  def test_setup_misc_entities_applies_quake_teleport_destination_spawn_state
+    engine = Quake::Game::Engine.allocate
+    dest = Quake::Entity.new(
+      "classname" => "info_teleport_destination",
+      "origin" => "100 200 300",
+      "angles" => "0 90 0",
+      "model" => "progs/old.mdl"
+    )
+    engine.instance_variable_set(:@entities, [dest])
+
+    engine.send(:setup_misc_entities)
+    engine.send(:setup_misc_entities)
+
+    assert_equal [100.0, 200.0, 327.0], [dest.position.x, dest.position.y, dest.position.z]
+    assert_equal Quake::Math::Vec3.new(0.0, 90.0, 0.0), dest.instance_variable_get(:@mangle)
+    assert_equal Quake::Math::Vec3::ORIGIN, dest.angles
+    assert_equal "", dest["model"]
+  end
+
   def test_trigger_teleport_moves_player_to_destination_with_quakec_offset_and_velocity
     engine = build_engine
     skip "pak0.pak not found" unless engine

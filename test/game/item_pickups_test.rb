@@ -344,6 +344,15 @@ class ItemPickupsTest < Minitest::Test
     assert_equal 4, @ps.serverflags
   end
 
+  def test_pickup_sigil_clears_classname_like_quake_rune_doors
+    ent = make_entity("item_sigil", Vec3.new(0.0, 0.0, 0.0), "spawnflags" => "4")
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+
+    assert_equal "", ent.classname
+  end
+
   def test_pickup_sigil_without_low_bits_still_pickups_like_quake
     ent = make_entity("item_sigil", Vec3.new(0.0, 0.0, 0.0), "spawnflags" => "16")
     pickups = Quake::Game::ItemPickups.new([ent])

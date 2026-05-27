@@ -166,7 +166,9 @@ module Quake
           ps.add_key(defn[:key])
 
         when :sigil
-          ps.add_sigil(ent.spawnflags)
+          picked = ps.add_sigil(ent.spawnflags)
+          ent.classname = "" if picked
+          picked
 
         when :backpack
           ps.add_backpack(ammo: backpack_ammo(ent), weapon: backpack_weapon(ent), water_level: water_level)

@@ -139,6 +139,37 @@ class ItemPickupsTest < Minitest::Test
     assert_equal 100, @ps.health # 90 + 15 capped at 100
   end
 
+  def test_pickup_powerup_sets_quake_finished_time
+    ent = make_entity("item_artifact_super_damage", Vec3.new(0.0, 0.0, 0.0))
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 12.5)
+
+    assert_equal 1, events.size
+    assert_equal :powerup, events[0][:type]
+    assert_equal 42.5, @ps.powerup_finished[:quad]
+    assert @ps.powerup_active?(:quad, game_time: 42.49)
+    refute @ps.powerup_active?(:quad, game_time: 42.5)
+  end
+
+  def test_all_powerup_pickups_use_quake_30_second_duration
+    powerups = {
+      "item_artifact_invulnerability" => :pentagram,
+      "item_artifact_envirosuit" => :biosuit,
+      "item_artifact_invisibility" => :ring
+    }
+
+    powerups.each do |classname, powerup|
+      ps = Quake::Game::PlayerState.new
+      ent = make_entity(classname, Vec3.new(0.0, 0.0, 0.0))
+      pickups = Quake::Game::ItemPickups.new([ent])
+
+      pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), ps, game_time: 4.0)
+
+      assert_equal 34.0, ps.powerup_finished[powerup]
+    end
+  end
+
   def test_non_item_entities_ignored
     door = make_entity("func_door", Vec3.new(0.0, 0.0, 0.0))
     player = make_entity("info_player_start", Vec3.new(0.0, 0.0, 0.0))

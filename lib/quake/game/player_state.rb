@@ -33,6 +33,13 @@ module Quake
         lightning_gun:    :cells
       }.freeze
 
+      POWERUP_DURATIONS = {
+        biosuit: 30.0,
+        pentagram: 30.0,
+        ring: 30.0,
+        quad: 30.0
+      }.freeze
+
       # QuakeC weapons.qc/player.qc weapon fire parameters.
       WEAPON_FIRE = {
         axe: {
@@ -138,7 +145,7 @@ module Quake
       )
 
       attr_accessor :health, :armor, :armor_type, :current_weapon
-      attr_reader :ammo, :weapons_owned
+      attr_reader :ammo, :weapons_owned, :powerup_finished
 
       def initialize
         @health = 100
@@ -147,6 +154,7 @@ module Quake
         @current_weapon = :shotgun
         @weapons_owned = Set.new([:axe, :shotgun])
         @ammo = { shells: 25, nails: 0, rockets: 0, cells: 0 }
+        @powerup_finished = {}
       end
 
       def current_ammo_type
@@ -296,6 +304,16 @@ module Quake
         @armor = [points, MAX_ARMOR].min
         @armor_type = type
         true
+      end
+
+      def add_powerup(powerup, game_time:)
+        duration = POWERUP_DURATIONS.fetch(powerup)
+        @powerup_finished[powerup] = game_time.to_f + duration
+        true
+      end
+
+      def powerup_active?(powerup, game_time:)
+        (@powerup_finished[powerup] || 0.0) > game_time.to_f
       end
 
       def take_damage(amount)

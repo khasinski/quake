@@ -65,7 +65,7 @@ module Quake
 
       # Check for pickups near player position. Returns array of pickup
       # event hashes (for sound/effect triggering).
-      def check_pickups(player_pos, player_state)
+      def check_pickups(player_pos, player_state, game_time: 0.0)
         events = []
 
         @item_entities.each do |ent|
@@ -81,7 +81,7 @@ module Quake
           defn = ITEMS[ent.classname]
           next unless defn
 
-          picked = try_pickup(player_state, defn, ent)
+          picked = try_pickup(player_state, defn, ent, game_time: game_time)
           if picked
             @picked_up.add(ent.object_id)
             events << { classname: ent.classname, type: defn[:type], entity: ent }
@@ -97,7 +97,7 @@ module Quake
 
       private
 
-      def try_pickup(ps, defn, ent)
+      def try_pickup(ps, defn, ent, game_time:)
         case defn[:type]
         when :health
           # Health items: check spawnflags for mega/rotten
@@ -127,8 +127,7 @@ module Quake
                          ammo_amount: defn[:ammo_amount])
 
         when :powerup
-          # Powerups always pick up (full implementation would add timed effects)
-          true
+          ps.add_powerup(defn[:powerup], game_time: game_time)
         else
           false
         end

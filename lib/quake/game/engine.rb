@@ -122,7 +122,7 @@ module Quake
         @player.update(dt, @level, @keys, brush_entities: solid_brush)
 
         # Item pickups
-        events = @item_pickups.check_pickups(@player.position, @player_state)
+        events = @item_pickups.check_pickups(@player.position, @player_state, game_time: @game_time)
         events.each do |evt|
           @sound_events&.on_pickup(evt)
           @particles&.pickup_effect(evt[:entity].position)

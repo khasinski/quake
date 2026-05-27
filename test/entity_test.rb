@@ -153,6 +153,10 @@ class EntityParserTest < Minitest::Test
     assert_equal "progs/w_g_key.mdl", Quake::Entity.new("classname" => "item_key2")["model"]
     assert_equal "progs/end3.mdl",
                  Quake::Entity.new("classname" => "item_sigil", "spawnflags" => "4")["model"]
+    assert_equal "maps/b_nail1.bsp",
+                 Quake::Entity.new("classname" => "item_weapon", "spawnflags" => "12")["model"]
+    assert_equal "maps/b_rock0.bsp",
+                 Quake::Entity.new("classname" => "item_weapon", "spawnflags" => "7")["model"]
   end
 
   def test_parses_real_bsp_entities

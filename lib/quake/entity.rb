@@ -164,6 +164,7 @@ module Quake
       when "item_key1" then "progs/w_s_key.mdl"
       when "item_key2" then "progs/w_g_key.mdl"
       when "item_sigil" then sigil_model
+      when "item_weapon" then legacy_weapon_ammo_model
       end
     end
 
@@ -176,6 +177,17 @@ module Quake
         "progs/end3.mdl"
       elsif (@spawnflags & 8) != 0
         "progs/end4.mdl"
+      end
+    end
+
+    def legacy_weapon_ammo_model
+      big = (@spawnflags & 8) != 0
+      if (@spawnflags & 2) != 0
+        big ? "maps/b_rock1.bsp" : "maps/b_rock0.bsp"
+      elsif (@spawnflags & 4) != 0
+        big ? "maps/b_nail1.bsp" : "maps/b_nail0.bsp"
+      elsif (@spawnflags & 1) != 0
+        big ? "maps/b_shell1.bsp" : "maps/b_shell0.bsp"
       end
     end
   end

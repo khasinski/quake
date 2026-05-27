@@ -82,6 +82,37 @@ class ItemPickupsTest < Minitest::Test
     assert_equal 12, @ps.ammo[:cells]
   end
 
+  def test_pickup_legacy_item_weapon_spikes_uses_quake_amounts
+    ent = make_entity("item_weapon", Vec3.new(0.0, 0.0, 0.0), "spawnflags" => "4")
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+
+    assert_equal 1, events.size
+    assert_equal :legacy_weapon_ammo, events[0][:type]
+    assert_equal 20, @ps.ammo[:nails]
+  end
+
+  def test_pickup_big_legacy_item_weapon_spikes_uses_quake_amounts
+    ent = make_entity("item_weapon", Vec3.new(0.0, 0.0, 0.0), "spawnflags" => "12")
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+
+    assert_equal 40, @ps.ammo[:nails]
+  end
+
+  def test_legacy_item_weapon_later_quake_flags_take_precedence
+    ent = make_entity("item_weapon", Vec3.new(0.0, 0.0, 0.0), "spawnflags" => "7")
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+
+    assert_equal 0, @ps.ammo[:nails]
+    assert_equal 5, @ps.ammo[:rockets]
+    assert_equal 25, @ps.ammo[:shells]
+  end
+
   def test_pickup_weapon
     ent = make_entity("weapon_nailgun", Vec3.new(0.0, 0.0, 0.0))
     pickups = Quake::Game::ItemPickups.new([ent])

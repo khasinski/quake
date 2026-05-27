@@ -24,6 +24,7 @@ module Quake
         "item_spikes" => { type: :ammo, ammo_type: :nails, amount: 25, big_amount: 50 },
         "item_rockets" => { type: :ammo, ammo_type: :rockets, amount: 5, big_amount: 10 },
         "item_cells" => { type: :ammo, ammo_type: :cells, amount: 6, big_amount: 12 },
+        "item_weapon" => { type: :legacy_weapon_ammo },
 
         # Weapons (give weapon + starting ammo)
         "weapon_supershotgun" => {
@@ -143,6 +144,10 @@ module Quake
           amount = ammo_amount(defn, ent)
           ps.add_ammo(defn[:ammo_type], amount)
 
+        when :legacy_weapon_ammo
+          ammo = legacy_weapon_ammo(ent)
+          ammo && ps.add_ammo(ammo[:type], ammo[:amount])
+
         when :weapon
           ps.give_weapon(defn[:weapon],
                          ammo_type: defn[:ammo_type],
@@ -170,6 +175,18 @@ module Quake
           defn.fetch(:big_amount, defn[:amount])
         else
           defn[:amount]
+        end
+      end
+
+      def legacy_weapon_ammo(ent)
+        flags = (ent["spawnflags"] || "0").to_i
+        big = (flags & 8) != 0
+        if (flags & 2) != 0
+          { type: :rockets, amount: big ? 10 : 5 }
+        elsif (flags & 4) != 0
+          { type: :nails, amount: big ? 40 : 20 }
+        elsif (flags & 1) != 0
+          { type: :shells, amount: big ? 40 : 20 }
         end
       end
 

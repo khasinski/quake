@@ -1135,6 +1135,31 @@ class BrushEntitiesTest < Minitest::Test
     assert victim.instance_variable_get(:@touch_disabled)
   end
 
+  def test_use_targets_toggles_func_wall_frame_like_quake
+    relay = entity(
+      "classname" => "trigger_relay",
+      "target" => "wall"
+    )
+    wall = entity(
+      "classname" => "func_wall",
+      "model" => "*1",
+      "targetname" => "wall"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [relay, wall], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([relay, wall])
+    )
+
+    brush.use_targets(relay, activator: relay)
+
+    assert_equal 1, wall.frame
+    refute wall.instance_variable_get(:@triggered)
+
+    brush.use_targets(relay, activator: relay)
+
+    assert_equal 0, wall.frame
+  end
+
   def test_trigger_counter_waits_for_default_two_uses
     counter = entity(
       "classname" => "trigger_counter",

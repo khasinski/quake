@@ -865,10 +865,19 @@ module Quake
             next
           end
 
+          if toggle_frame_bmodel?(ent)
+            ent.frame = 1 - ent.frame
+            next
+          end
+
           ent.instance_variable_set(:@triggered, true)
           # Reset movement fraction for re-triggering
           ent.instance_variable_set(:@move_fraction, 0.0)
         end
+      end
+
+      def toggle_frame_bmodel?(ent)
+        ["func_wall", "func_episodegate", "func_bossgate"].include?(ent.classname)
       end
 
       def use_counter(ent, activator:)

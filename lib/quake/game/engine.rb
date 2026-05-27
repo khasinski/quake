@@ -65,6 +65,7 @@ module Quake
         @drown_damage = 2.0
         @drown_pain_finished = 0.0
         @quad_attack_sound_finished = 0.0
+        @ring_idle_sound_finished = 0.0
         @powerup_warning_finished = {}
         @jump_flag = 0.0
         @game_time = 0.0
@@ -530,6 +531,7 @@ module Quake
       def check_powerup_warnings
         return if @player_state.health <= 0
 
+        play_ring_idle_sound
         @powerup_warning_finished ||= {}
         POWERUP_EXPIRING_EVENTS.each do |powerup, event|
           finished = @player_state.powerup_finished[powerup]
@@ -540,6 +542,14 @@ module Quake
           @powerup_warning_finished[powerup] = finished
           @sound_events&.on_player(event)
         end
+      end
+
+      def play_ring_idle_sound
+        return unless @player_state.powerup_finished[:ring]
+        return unless (@ring_idle_sound_finished || 0.0) < @game_time
+
+        @ring_idle_sound_finished = @game_time + (rand * 3.0) + 1.0
+        @sound_events&.on_player(:ring_idle)
       end
 
       def fire_weapon

@@ -34,6 +34,7 @@ class SoundEventsTest < Minitest::Test
     events.on_player(:pentagram_expiring)
     events.on_player(:biosuit_expiring)
     events.on_player(:quad_expiring)
+    events.on_player(:ring_idle)
   end
 
   def test_player_water_transition_sounds_match_quake
@@ -56,6 +57,7 @@ class SoundEventsTest < Minitest::Test
     events.on_player(:pentagram_expiring)
     events.on_player(:biosuit_expiring)
     events.on_player(:quad_expiring)
+    events.on_player(:ring_idle)
 
     assert_equal [
       "player/land.wav",
@@ -73,7 +75,8 @@ class SoundEventsTest < Minitest::Test
       "items/inv2.wav",
       "items/protect2.wav",
       "items/suit2.wav",
-      "items/damage2.wav"
+      "items/damage2.wav",
+      { path: "items/inv3.wav", volume: 64, loop_count: 0 }
     ], mixer.played
   end
 

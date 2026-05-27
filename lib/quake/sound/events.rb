@@ -42,7 +42,8 @@ module Quake
         ring_expiring: "items/inv2.wav",
         pentagram_expiring: "items/protect2.wav",
         biosuit_expiring: "items/suit2.wav",
-        quad_expiring: "items/damage2.wav"
+        quad_expiring: "items/damage2.wav",
+        ring_idle: ["items/inv3.wav", 0.5]
       }.freeze
 
       AMBIENT_SOUNDS = {
@@ -93,7 +94,14 @@ module Quake
       def on_player(action)
         return unless @mixer&.loaded?
         sound = PLAYER_SOUNDS[action]
-        @mixer.play(sound) if sound
+        return unless sound
+
+        if sound.is_a?(Array)
+          path, volume = sound
+          @mixer.play(path, volume: (volume * 128).to_i)
+        else
+          @mixer.play(sound)
+        end
       end
 
       def on_weapon_fire(event)

@@ -484,6 +484,7 @@ class EngineTest < Minitest::Test
     player_state.add_powerup(:quad, game_time: 0.0)
     engine.instance_variable_set(:@player_state, player_state)
     engine.instance_variable_set(:@sound_events, sound_events)
+    engine.instance_variable_set(:@ring_idle_sound_finished, 100.0)
 
     engine.game_time = 27.0
     engine.send(:check_powerup_warnings)
@@ -505,6 +506,7 @@ class EngineTest < Minitest::Test
     player_state.add_powerup(:quad, game_time: 0.0)
     engine.instance_variable_set(:@player_state, player_state)
     engine.instance_variable_set(:@sound_events, sound_events)
+    engine.instance_variable_set(:@ring_idle_sound_finished, 100.0)
     engine.game_time = 27.01
 
     engine.send(:check_powerup_warnings)
@@ -515,6 +517,24 @@ class EngineTest < Minitest::Test
       :biosuit_expiring,
       :quad_expiring
     ], sound_events.player_events
+  end
+
+  def test_ring_idle_sound_matches_quake_random_interval
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    sound_events = FakeSoundEvents.new
+    player_state.add_powerup(:ring, game_time: 0.0)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.game_time = 1.0
+
+    engine.stub(:rand, 0.5) { engine.send(:check_powerup_warnings) }
+    engine.game_time = 3.49
+    engine.stub(:rand, 0.0) { engine.send(:check_powerup_warnings) }
+    engine.game_time = 3.51
+    engine.stub(:rand, 0.0) { engine.send(:check_powerup_warnings) }
+
+    assert_equal [:ring_idle, :ring_idle], sound_events.player_events
   end
 
   private

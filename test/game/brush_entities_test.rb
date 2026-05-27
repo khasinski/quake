@@ -212,6 +212,28 @@ class BrushEntitiesTest < Minitest::Test
     assert door.instance_variable_get(:@secret_door)
   end
 
+  def test_secret_door_uses_quake_sounds_key_for_noises
+    latch = entity("classname" => "func_door_secret", "model" => "*1", "sounds" => "1")
+    air = entity("classname" => "func_door_secret", "model" => "*2", "sounds" => "2")
+    base = entity("classname" => "func_door_secret", "model" => "*3")
+    Quake::Game::BrushEntities.new(
+      [latch, air, base], level_with_models(3, size: Vec3.new(64.0, 16.0, 16.0)), {}
+    )
+
+    assert_equal ["doors/latch2.wav", "doors/winch2.wav", "doors/drclos4.wav"],
+                 [latch.instance_variable_get(:@noise1),
+                  latch.instance_variable_get(:@noise2),
+                  latch.instance_variable_get(:@noise3)]
+    assert_equal ["doors/airdoor2.wav", "doors/airdoor1.wav", "doors/airdoor2.wav"],
+                 [air.instance_variable_get(:@noise1),
+                  air.instance_variable_get(:@noise2),
+                  air.instance_variable_get(:@noise3)]
+    assert_equal ["doors/basesec2.wav", "doors/basesec1.wav", "doors/basesec2.wav"],
+                 [base.instance_variable_get(:@noise1),
+                  base.instance_variable_get(:@noise2),
+                  base.instance_variable_get(:@noise3)]
+  end
+
   def test_targetnamed_secret_door_is_not_shootable_without_quake_always_shoot_flag
     door = entity(
       "classname" => "func_door_secret",

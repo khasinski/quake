@@ -295,6 +295,7 @@ module Quake
 
       def setup_secret_door(ent, model)
         ent.sounds = 3 if ent.sounds.zero?
+        apply_secret_door_noise(ent)
         ent.speed = 50.0
         ent.wait = 5.0 unless ent["wait"] && ent.wait.nonzero?
         ent.instance_variable_set(:@dmg, (ent["dmg"] || "2").to_f)
@@ -306,6 +307,20 @@ module Quake
 
         ent.health = 10_000.0
         ent.instance_variable_set(:@max_health, 10_000.0)
+      end
+
+      def apply_secret_door_noise(ent)
+        noise1, noise2, noise3 = case ent.sounds
+                                 when 1
+                                   ["doors/latch2.wav", "doors/winch2.wav", "doors/drclos4.wav"]
+                                 when 2
+                                   ["doors/airdoor2.wav", "doors/airdoor1.wav", "doors/airdoor2.wav"]
+                                 else
+                                   ["doors/basesec2.wav", "doors/basesec1.wav", "doors/basesec2.wav"]
+                                 end
+        ent.instance_variable_set(:@noise1, noise1)
+        ent.instance_variable_set(:@noise2, noise2)
+        ent.instance_variable_set(:@noise3, noise3)
       end
 
       def setup_platform(ent, model)

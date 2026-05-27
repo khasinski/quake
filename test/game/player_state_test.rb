@@ -38,6 +38,34 @@ class PlayerStateTest < Minitest::Test
     assert_equal 250, @ps.health
   end
 
+  def test_megahealth_rot_starts_after_quake_delay
+    @ps.add_health(100, mega: true, game_time: 10.0)
+
+    @ps.update_megahealth(14.99)
+    assert_equal 200, @ps.health
+
+    @ps.update_megahealth(15.0)
+    assert_equal 199, @ps.health
+  end
+
+  def test_megahealth_rot_decays_once_per_second_to_max_health
+    @ps.add_health(100, mega: true, game_time: 0.0)
+
+    @ps.update_megahealth(9.2)
+
+    assert_equal 195, @ps.health
+    assert_equal 10.0, @ps.megahealth_rot_time
+  end
+
+  def test_megahealth_rot_stops_at_max_health
+    @ps.add_health(100, mega: true, game_time: 0.0)
+
+    @ps.update_megahealth(200.0)
+
+    assert_equal 100, @ps.health
+    assert_nil @ps.megahealth_rot_time
+  end
+
   def test_add_armor
     assert @ps.add_armor(100, 1)
     assert_equal 100, @ps.armor

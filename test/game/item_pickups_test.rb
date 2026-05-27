@@ -124,9 +124,10 @@ class ItemPickupsTest < Minitest::Test
     ent = make_entity("item_health", Vec3.new(0.0, 0.0, 0.0), "spawnflags" => "2")
     pickups = Quake::Game::ItemPickups.new([ent])
 
-    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 7.0)
     assert_equal 1, events.size
     assert_equal 200, @ps.health
+    assert_equal 12.0, @ps.megahealth_rot_time
   end
 
   def test_pickup_rotten_health

@@ -145,7 +145,7 @@ module Quake
       )
 
       attr_accessor :health, :armor, :armor_type, :current_weapon
-      attr_reader :ammo, :weapons_owned, :powerup_finished
+      attr_reader :ammo, :weapons_owned, :powerup_finished, :megahealth_rot_time
 
       def initialize
         @health = 100
@@ -155,6 +155,7 @@ module Quake
         @weapons_owned = Set.new([:axe, :shotgun])
         @ammo = { shells: 25, nails: 0, rockets: 0, cells: 0 }
         @powerup_finished = {}
+        @megahealth_rot_time = nil
       end
 
       def current_ammo_type
@@ -285,12 +286,24 @@ module Quake
       }.freeze
 
       # Add health, returns true if picked up
-      def add_health(amount, mega: false)
+      def add_health(amount, mega: false, game_time: nil)
         max = mega ? MAX_MEGA_HEALTH : MAX_HEALTH
         return false if @health >= max
 
         @health = [@health + amount, max].min
+        @megahealth_rot_time = game_time.to_f + 5.0 if mega && game_time
         true
+      end
+
+      def update_megahealth(game_time)
+        return unless @megahealth_rot_time
+        return if @health <= MAX_HEALTH
+        return if game_time < @megahealth_rot_time
+
+        ticks = ((game_time - @megahealth_rot_time).floor + 1).to_i
+        @health = [@health - ticks, MAX_HEALTH].max
+        @megahealth_rot_time += ticks
+        @megahealth_rot_time = nil if @health <= MAX_HEALTH
       end
 
       # Add armor, returns true if picked up

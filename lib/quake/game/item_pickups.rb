@@ -112,7 +112,7 @@ module Quake
               mega = true
             end
           end
-          ps.add_health(amount, mega: mega)
+          ps.add_health(amount, mega: mega, game_time: game_time)
 
         when :armor
           ps.add_armor(defn[:points], defn[:armor_type])

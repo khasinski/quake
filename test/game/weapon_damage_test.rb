@@ -292,6 +292,15 @@ class WeaponDamageTest < Minitest::Test
     assert_empty engine.instance_variable_get(:@projectiles)
   end
 
+  def test_rocket_splash_applies_quake_half_damage_to_attacker
+    engine = build_engine(level: blocked_level)
+
+    engine.send(:fire_rocket, rocket_event)
+    engine.send(:update_projectiles, 0.1)
+
+    assert_equal 52, engine.player_state.health
+  end
+
   def test_rocket_projectile_expires_after_quake_lifetime_without_exploding
     engine = build_engine
     target = Quake::Entity.new(
@@ -474,6 +483,16 @@ class WeaponDamageTest < Minitest::Test
 
     assert_in_delta 70.05, target.health, 0.01
     assert_empty engine.instance_variable_get(:@projectiles)
+  end
+
+  def test_grenade_splash_applies_quake_half_damage_to_attacker
+    engine = build_engine
+
+    engine.send(:fire_grenade, grenade_event)
+    engine.game_time = 2.5
+    engine.send(:update_projectiles, 0.0)
+
+    assert_equal 41, engine.player_state.health
   end
 
   def test_grenade_direct_touch_explodes_with_radius_damage

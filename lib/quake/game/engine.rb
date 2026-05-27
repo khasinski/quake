@@ -725,18 +725,27 @@ module Quake
 
       def apply_radius_damage(origin, damage, ignore: nil)
         radius = damage + 40.0
+        if @player && @player_state&.alive?
+          points = radius_damage_points(origin, @player.position, damage, radius)
+          @player_state.take_damage(player_damage(points * 0.5), game_time: @game_time) if points.positive?
+        end
+
         @entities.each do |ent|
           next unless ent.damageable?
           next if ent.brush_entity?
           next if ent.equal?(ignore)
 
-          center = ent.position + (ENTITY_HULL_MINS + ENTITY_HULL_MAXS) * 0.5
-          distance = (origin - center).length
-          next if distance > radius
-
-          points = damage - 0.5 * distance
+          points = radius_damage_points(origin, ent.position, damage, radius)
           ent.take_damage(player_damage(points)) if points.positive?
         end
+      end
+
+      def radius_damage_points(origin, position, damage, radius)
+        center = position + (ENTITY_HULL_MINS + ENTITY_HULL_MAXS) * 0.5
+        distance = (origin - center).length
+        return 0.0 if distance > radius
+
+        damage - 0.5 * distance
       end
 
       def player_damage(amount)

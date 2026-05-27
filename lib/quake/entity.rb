@@ -80,6 +80,8 @@ module Quake
 
     # Direction vector from the "angle" field (Quake convention)
     def forward_vector
+      return angles_forward_vector if @angles != Math::Vec3::ORIGIN
+
       case @angle.to_i
       when -1 # UP
         Math::Vec3.new(0.0, 0.0, 1.0)
@@ -92,6 +94,23 @@ module Quake
     end
 
     private
+
+    def angles_forward_vector
+      if @angles.x.zero? && @angles.y == -1.0 && @angles.z.zero?
+        return Math::Vec3.new(0.0, 0.0, 1.0)
+      end
+      if @angles.x.zero? && @angles.y == -2.0 && @angles.z.zero?
+        return Math::Vec3.new(0.0, 0.0, -1.0)
+      end
+
+      yaw = @angles.y * ::Math::PI / 180.0
+      pitch = @angles.x * ::Math::PI / 180.0
+      Math::Vec3.new(
+        ::Math.cos(pitch) * ::Math.cos(yaw),
+        ::Math.cos(pitch) * ::Math.sin(yaw),
+        -::Math.sin(pitch)
+      )
+    end
 
     def apply_spawn_defaults
       @properties["model"] ||= default_model

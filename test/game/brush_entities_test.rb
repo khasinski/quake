@@ -1162,6 +1162,32 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal [trigger], touched
   end
 
+  def test_angles_trigger_uses_quake_movedir_for_facing
+    trigger = entity(
+      "classname" => "trigger_once",
+      "model" => "*1",
+      "target" => "door1",
+      "angles" => "0 90 0"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [trigger], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger])
+    )
+
+    touched = []
+    brush.check_triggers(
+      Vec3.new(8.0, 8.0, 8.0),
+      player_forward: Vec3.new(0.0, -1.0, 0.0)
+    ) { |ent| touched << ent }
+    assert_empty touched
+
+    brush.check_triggers(
+      Vec3.new(8.0, 8.0, 8.0),
+      player_forward: Vec3.new(0.0, 1.0, 0.0)
+    ) { |ent| touched << ent }
+    assert_equal [trigger], touched
+  end
+
   def test_trigger_angle_zero_has_no_facing_restriction
     trigger = entity(
       "classname" => "trigger_once",
@@ -1640,6 +1666,31 @@ class BrushEntitiesTest < Minitest::Test
 
     assert_equal Vec3.new(320.0, 0.0, -90.0), monster.velocity
     assert_equal Quake::Game::BrushEntities::FL_MONSTER, monster.flags
+  end
+
+  def test_trigger_monsterjump_uses_quake_angles_movedir
+    trigger = entity(
+      "classname" => "trigger_monsterjump",
+      "model" => "*1",
+      "angles" => "0 90 0",
+      "speed" => "320",
+      "height" => "480"
+    )
+    monster = entity(
+      "classname" => "monster_army",
+      "flags" => (Quake::Game::BrushEntities::FL_MONSTER | Quake::Game::BrushEntities::FL_ONGROUND).to_s,
+      "velocity" => "1 2 3"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [trigger, monster], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger, monster])
+    )
+
+    assert brush.touch_trigger(trigger, activator: monster)
+
+    assert_in_delta 0.0, monster.velocity.x
+    assert_in_delta 320.0, monster.velocity.y
+    assert_in_delta 480.0, monster.velocity.z
   end
 
   def test_trigger_monsterjump_ignores_non_walking_monsters_like_quake

@@ -68,6 +68,26 @@ class EntityParserTest < Minitest::Test
     refute entities[1].brush_entity?
   end
 
+  def test_forward_vector_uses_quake_angles_yaw_when_present
+    ent = Quake::Entity.new(
+      "classname" => "trigger_push",
+      "angle" => "0",
+      "angles" => "0 90 0"
+    )
+
+    assert_in_delta 0.0, ent.forward_vector.x
+    assert_in_delta 1.0, ent.forward_vector.y
+    assert_in_delta 0.0, ent.forward_vector.z
+  end
+
+  def test_forward_vector_uses_quake_angles_up_down_constants
+    up = Quake::Entity.new("classname" => "trigger_push", "angles" => "0 -1 0")
+    down = Quake::Entity.new("classname" => "trigger_push", "angles" => "0 -2 0")
+
+    assert_equal Quake::Math::Vec3.new(0.0, 0.0, 1.0), up.forward_vector
+    assert_equal Quake::Math::Vec3.new(0.0, 0.0, -1.0), down.forward_vector
+  end
+
   def test_target_map
     entities = Quake::EntityParser.parse(<<~ENT)
       {

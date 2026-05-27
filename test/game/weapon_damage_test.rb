@@ -388,6 +388,50 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 18, projectile.damage
   end
 
+  def test_triggered_trap_spikeshooter_laser_uses_quake_velocity_and_damage
+    engine = build_engine
+    shooter = Quake::Entity.new(
+      "classname" => "trap_spikeshooter",
+      "spawnflags" => "2",
+      "angle" => "90"
+    )
+    shooter.instance_variable_set(:@triggered, true)
+    engine.instance_variable_set(:@entities, [shooter])
+
+    engine.send(:update_triggered_misc_entities)
+    projectile = engine.instance_variable_get(:@projectiles).first
+
+    assert_equal :laser, projectile.kind
+    assert_in_delta 0.0, projectile.velocity.x
+    assert_in_delta 600.0, projectile.velocity.y
+    assert_equal 15, projectile.damage
+  end
+
+  def test_laser_projectile_damages_entity_with_quake_damage
+    engine = build_engine
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "100 0 0",
+      "health" => "30"
+    )
+    engine.instance_variable_set(:@entities, [target])
+    projectile = Quake::Game::Engine::Projectile.new(
+      kind: :laser,
+      position: Vec3::ORIGIN,
+      velocity: Vec3.new(600.0, 0.0, 0.0),
+      damage: 15,
+      damage_variance: nil,
+      radius_damage: nil,
+      explode_at: 5.0
+    )
+    engine.instance_variable_set(:@projectiles, [projectile])
+
+    engine.send(:update_projectiles, 0.2)
+
+    assert_equal 15.0, target.health
+    assert_empty engine.instance_variable_get(:@projectiles)
+  end
+
   def test_trap_shooter_fires_after_quake_wait_and_repeats
     engine = build_engine
     shooter = Quake::Entity.new(

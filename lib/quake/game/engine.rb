@@ -656,12 +656,13 @@ module Quake
 
       def fire_spikeshooter(ent)
         @projectiles ||= []
+        laser = (ent.spawnflags & 2) != 0
         superspike = (ent.spawnflags & 1) != 0
         @projectiles << Projectile.new(
-          kind: superspike ? :super_spike : :spike,
+          kind: laser ? :laser : (superspike ? :super_spike : :spike),
           position: ent.position,
-          velocity: ent.forward_vector * 500.0,
-          damage: superspike ? 18 : 9,
+          velocity: ent.forward_vector * (laser ? 600.0 : 500.0),
+          damage: laser ? 15 : (superspike ? 18 : 9),
           damage_variance: nil,
           radius_damage: nil,
           explode_at: @game_time + SPIKE_LIFETIME
@@ -738,7 +739,7 @@ module Quake
             if projectile.kind == :rocket
               explode_projectile(projectile, trace.end_pos)
               next
-            elsif spike_projectile?(projectile)
+            elsif spike_projectile?(projectile) || laser_projectile?(projectile)
               @particles&.gunshot(trace.end_pos, count: 1)
               next
             else
@@ -763,7 +764,7 @@ module Quake
       def touch_projectile(projectile, position, ent)
         if projectile.kind == :rocket
           explode_projectile(projectile, position, direct_hit: ent)
-        elsif spike_projectile?(projectile)
+        elsif spike_projectile?(projectile) || laser_projectile?(projectile)
           damage_entity(ent, player_damage(projectile.damage))
           @particles&.blood(position, count: projectile.damage)
         else
@@ -773,6 +774,10 @@ module Quake
 
       def spike_projectile?(projectile)
         projectile.kind == :spike || projectile.kind == :super_spike
+      end
+
+      def laser_projectile?(projectile)
+        projectile.kind == :laser
       end
 
       def explode_projectile(projectile, position, direct_hit: nil)

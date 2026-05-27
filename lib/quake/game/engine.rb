@@ -557,7 +557,16 @@ module Quake
           @sound_events&.on_player(:pentagram_protect)
         end
 
-        @player_state.take_damage(amount, game_time: @game_time)
+        result = @player_state.take_damage(amount, game_time: @game_time)
+        play_environment_pain_sound if result[:take].positive?
+        result
+      end
+
+      def play_environment_pain_sound
+        case @player&.water_type
+        when Physics::CONTENTS_LAVA, Physics::CONTENTS_SLIME
+          @sound_events&.on_player(rand > 0.5 ? :burn1 : :burn2)
+        end
       end
 
       def check_powerup_warnings

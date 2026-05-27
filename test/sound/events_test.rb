@@ -28,6 +28,8 @@ class SoundEventsTest < Minitest::Test
     events.on_player(:water_exit)
     events.on_player(:lava_enter)
     events.on_player(:slime_enter)
+    events.on_player(:burn1)
+    events.on_player(:burn2)
     events.on_player(:gasp)
     events.on_player(:gasp_deep)
     events.on_player(:drown1)
@@ -56,6 +58,8 @@ class SoundEventsTest < Minitest::Test
     events.on_player(:water_exit)
     events.on_player(:lava_enter)
     events.on_player(:slime_enter)
+    events.on_player(:burn1)
+    events.on_player(:burn2)
     events.on_player(:gasp)
     events.on_player(:gasp_deep)
     events.on_player(:drown1)
@@ -80,6 +84,8 @@ class SoundEventsTest < Minitest::Test
       "misc/outwater.wav",
       "player/inlava.wav",
       "player/slimbrn2.wav",
+      "player/lburn1.wav",
+      "player/lburn2.wav",
       "player/gasp1.wav",
       "player/gasp2.wav",
       "player/drown1.wav",

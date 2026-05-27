@@ -37,6 +37,8 @@ module Quake
         water_exit: "misc/outwater.wav",
         lava_enter: "player/inlava.wav",
         slime_enter: "player/slimbrn2.wav",
+        burn1: "player/lburn1.wav",
+        burn2: "player/lburn2.wav",
         gasp: "player/gasp1.wav",
         gasp_deep: "player/gasp2.wav",
         drown1: "player/drown1.wav",

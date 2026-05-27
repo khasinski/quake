@@ -187,6 +187,8 @@ class EnvironmentDamageTest < Minitest::Test
     slime_events = FakeSoundEvents.new
     lava.instance_variable_set(:@sound_events, lava_events)
     slime.instance_variable_set(:@sound_events, slime_events)
+    lava.instance_variable_set(:@environment_damage_time, 1.0)
+    slime.instance_variable_set(:@environment_damage_time, 1.0)
 
     lava.player.water_level = 1
     lava.player.water_type = Quake::Physics::CONTENTS_LAVA
@@ -198,6 +200,27 @@ class EnvironmentDamageTest < Minitest::Test
 
     assert_equal [:lava_enter], lava_events.player_events
     assert_equal [:slime_enter], slime_events.player_events
+  end
+
+  def test_lava_and_slime_damage_play_quake_burn_pain_sounds
+    lava = build_engine
+    slime = build_engine
+    lava_events = FakeSoundEvents.new
+    slime_events = FakeSoundEvents.new
+    lava.instance_variable_set(:@sound_events, lava_events)
+    slime.instance_variable_set(:@sound_events, slime_events)
+    lava.player.water_level = 1
+    lava.player.water_type = Quake::Physics::CONTENTS_LAVA
+    slime.player.water_level = 1
+    slime.player.water_type = Quake::Physics::CONTENTS_SLIME
+    lava.game_time = 1.0
+    slime.game_time = 1.0
+
+    lava.stub(:rand, 0.6) { lava.send(:apply_environment_damage) }
+    slime.stub(:rand, 0.4) { slime.send(:apply_environment_damage) }
+
+    assert_equal [:lava_enter, :burn1], lava_events.player_events
+    assert_equal [:slime_enter, :burn2], slime_events.player_events
   end
 
   private

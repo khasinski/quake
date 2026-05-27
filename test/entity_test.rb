@@ -256,6 +256,12 @@ class EntityParserTest < Minitest::Test
                  Quake::Entity.new("classname" => "item_weapon", "spawnflags" => "7")["model"]
   end
 
+  def test_armor_spawn_defaults_supply_quake_skins
+    assert_equal 0, Quake::Entity.new("classname" => "item_armor1").skin
+    assert_equal 1, Quake::Entity.new("classname" => "item_armor2").skin
+    assert_equal 2, Quake::Entity.new("classname" => "item_armorInv").skin
+  end
+
   def test_light_spawn_defaults_supply_quake_models_and_frame
     assert_equal "progs/s_light.spr", Quake::Entity.new("classname" => "light_globe")["model"]
     assert_equal "progs/flame.mdl", Quake::Entity.new("classname" => "light_torch_small_walltorch")["model"]

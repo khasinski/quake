@@ -9,7 +9,7 @@ module Quake
                   :model_index, :think_time, :state, :move_dir,
                   :target, :targetname, :speed, :wait, :lip, :health,
                   :height, :sounds, :message, :count, :spawnflags, :killtarget,
-                  :frame, :flags, :velocity, :style, :lightstyle
+                  :frame, :skin, :flags, :velocity, :style, :lightstyle
 
     def initialize(properties = {})
       @properties = properties.dup
@@ -49,6 +49,7 @@ module Quake
       @message = @properties["message"]
       @count = quake_int("count", default_count, zero_defaults_for: ["trigger_counter"])
       @frame = quake_int("frame", default_frame)
+      @skin = quake_int("skin", default_skin)
       @flags = quake_int("flags", "0")
       @style = quake_int("style", default_style, zero_defaults_for: ["light_fluorospark"])
 
@@ -228,6 +229,14 @@ module Quake
     def default_frame
       case @classname
       when "light_flame_large_yellow" then "1"
+      else "0"
+      end
+    end
+
+    def default_skin
+      case @classname
+      when "item_armor2" then "1"
+      when "item_armorInv" then "2"
       else "0"
       end
     end

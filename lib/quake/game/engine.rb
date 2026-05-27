@@ -197,7 +197,8 @@ module Quake
             frame_index: frame,
             lerp: lerp,
             position: ent.position,
-            yaw: ent.angle
+            yaw: ent.angle,
+            skin_index: ent.skin
           )
         end
 

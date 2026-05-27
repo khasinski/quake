@@ -435,25 +435,20 @@ module Quake
         true
       end
 
-      # Give weapon, returns true if picked up (always true for new weapons)
+      # Give weapon, returns true if Quake weapon_touch accepts the pickup.
       def give_weapon(weapon, ammo_type: nil, ammo_amount: 0, water_level: 0)
         had_weapon = @weapons_owned.include?(weapon)
         @weapons_owned.add(weapon)
 
-        ammo_picked = false
-        if ammo_type && ammo_amount > 0
-          ammo_picked = add_ammo(ammo_type, ammo_amount)
-        end
+        add_ammo(ammo_type, ammo_amount) if ammo_type && ammo_amount > 0
 
         if !had_weapon
           if weapon_pickup_rank(weapon) < weapon_pickup_rank(@current_weapon) &&
              !(weapon == :lightning_gun && water_level > 1)
             @current_weapon = weapon
           end
-          true
-        else
-          ammo_picked
         end
+        true
       end
 
       def weapon_pickup_rank(weapon)

@@ -163,10 +163,11 @@ class PlayerStateTest < Minitest::Test
     assert_equal 60, @ps.ammo[:nails]
   end
 
-  def test_give_weapon_already_owned_ammo_full
+  def test_give_weapon_already_owned_ammo_full_still_pickups_like_quake
     @ps.give_weapon(:nailgun, ammo_type: :nails, ammo_amount: 200)
-    # Already owned + ammo full = can't pick up
-    refute @ps.give_weapon(:nailgun, ammo_type: :nails, ammo_amount: 30)
+
+    assert @ps.give_weapon(:nailgun, ammo_type: :nails, ammo_amount: 30)
+    assert_equal 200, @ps.ammo[:nails]
   end
 
   def test_weapon_cycling

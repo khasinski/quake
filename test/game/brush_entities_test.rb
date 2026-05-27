@@ -109,6 +109,33 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal 1, button.frame
   end
 
+  def test_button_use_reopens_while_returning_like_quake_button_fire
+    relay = entity("classname" => "trigger_relay", "target" => "button1")
+    button = entity(
+      "classname" => "func_button",
+      "model" => "*1",
+      "targetname" => "button1",
+      "angle" => "0",
+      "speed" => "60",
+      "wait" => "0.1"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [relay, button], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)),
+      target_map([relay, button])
+    )
+
+    brush.use_targets(relay, activator: relay)
+    brush.update(1.0, Vec3.new(128.0, 128.0, 128.0))
+    brush.update(0.1, Vec3.new(128.0, 128.0, 128.0))
+
+    assert_equal :closing, button.state
+
+    brush.use_targets(relay, activator: relay)
+
+    assert_equal :opening, button.state
+    assert_equal 0.0, button.instance_variable_get(:@move_fraction)
+  end
+
   def test_health_button_does_not_fire_by_touch_like_quake
     button = entity(
       "classname" => "func_button",

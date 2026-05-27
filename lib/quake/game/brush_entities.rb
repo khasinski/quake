@@ -1206,6 +1206,11 @@ module Quake
             next
           end
 
+          if ent.classname == "func_button"
+            use_button(ent, activator: activator)
+            next
+          end
+
           ent.instance_variable_set(:@triggered, true)
           ent.instance_variable_set(:@trigger_activator, activator)
           # Reset movement fraction for re-triggering
@@ -1229,6 +1234,15 @@ module Quake
           ent.lightstyle = "a"
           ent.spawnflags += 1
         end
+      end
+
+      def use_button(ent, activator:)
+        return if [STATE_OPENING, STATE_OPEN].include?(ent.state)
+
+        ent.instance_variable_set(:@button_activator, activator)
+        ent.instance_variable_set(:@triggered, false)
+        ent.instance_variable_set(:@move_fraction, 0.0)
+        ent.state = STATE_OPENING
       end
 
       def use_counter(ent, activator:)

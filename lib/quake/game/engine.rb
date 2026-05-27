@@ -400,7 +400,7 @@ module Quake
           return
         end
 
-        event = @player_state.fire_current_weapon
+        event = @player_state.fire_current_weapon(water_level: @player.water_level)
         return unless event
 
         @attack_finished = @game_time + @player_state.current_weapon_cooldown

@@ -197,23 +197,26 @@ module Quake
       end
 
       def can_fire_current_weapon?
-        fire = WEAPON_FIRE[@current_weapon]
+        _weapon, fire = effective_fire_definition
         return false unless fire
 
         ammo_type = fire[:ammo_type]
         ammo_type.nil? || @ammo[ammo_type] >= fire[:ammo_cost]
       end
 
-      def fire_current_weapon
-        fire = WEAPON_FIRE[@current_weapon]
+      def fire_current_weapon(water_level: 0)
+        weapon, fire = effective_fire_definition
         return nil unless fire
-        return nil unless can_fire_current_weapon?
+        unless can_fire_current_weapon?
+          @current_weapon = best_weapon(water_level: water_level)
+          return nil
+        end
 
         ammo_type = fire[:ammo_type]
         @ammo[ammo_type] -= fire[:ammo_cost] if ammo_type
 
         FireResult.new(
-          weapon: @current_weapon,
+          weapon: weapon,
           sound: fire[:sound],
           pellets: fire[:pellets],
           range: fire[:range],
@@ -226,6 +229,16 @@ module Quake
           animation_frames: fire[:animation_frames],
           kind: fire[:kind]
         )
+      end
+
+      def best_weapon(water_level: 0)
+        return :lightning_gun if water_level <= 1 && @weapons_owned.include?(:lightning_gun) && @ammo[:cells] >= 1
+        return :super_nailgun if @weapons_owned.include?(:super_nailgun) && @ammo[:nails] >= 2
+        return :super_shotgun if @weapons_owned.include?(:super_shotgun) && @ammo[:shells] >= 2
+        return :nailgun if @weapons_owned.include?(:nailgun) && @ammo[:nails] >= 1
+        return :shotgun if @weapons_owned.include?(:shotgun) && @ammo[:shells] >= 1
+
+        :axe
       end
 
       def current_weapon_cooldown
@@ -285,6 +298,18 @@ module Quake
         take = (amount - save).ceil
         @health -= take
         { take: take, save: save }
+      end
+
+      def effective_fire_definition
+        if @current_weapon == :super_shotgun && @ammo[:shells] == 1
+          return [:shotgun, WEAPON_FIRE[:shotgun]]
+        end
+
+        if @current_weapon == :super_nailgun && @ammo[:nails] == 1
+          return [:nailgun, WEAPON_FIRE[:nailgun]]
+        end
+
+        [@current_weapon, WEAPON_FIRE[@current_weapon]]
       end
 
       # Add ammo, returns true if picked up

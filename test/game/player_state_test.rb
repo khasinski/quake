@@ -153,6 +153,7 @@ class PlayerStateTest < Minitest::Test
     refute @ps.can_fire_current_weapon?
     assert_nil @ps.fire_current_weapon
     assert_equal 0, @ps.ammo[:shells]
+    assert_equal :axe, @ps.current_weapon
   end
 
   def test_fire_super_shotgun_matches_quakec_parameters
@@ -167,6 +168,20 @@ class PlayerStateTest < Minitest::Test
     assert_equal 0.08, event.spread_y
     assert_equal :big, event.kick
     assert_equal 23, @ps.ammo[:shells]
+    assert_equal 0.7, @ps.current_weapon_cooldown
+  end
+
+  def test_fire_super_shotgun_with_one_shell_falls_back_to_regular_shotgun
+    @ps.give_weapon(:super_shotgun, ammo_type: :shells, ammo_amount: 0)
+    @ps.ammo[:shells] = 1
+
+    event = @ps.fire_current_weapon
+
+    assert_equal :shotgun, event.weapon
+    assert_equal "weapons/guncock.wav", event.sound
+    assert_equal 6, event.pellets
+    assert_equal 0, @ps.ammo[:shells]
+    assert_equal :super_shotgun, @ps.current_weapon
     assert_equal 0.7, @ps.current_weapon_cooldown
   end
 
@@ -204,12 +219,16 @@ class PlayerStateTest < Minitest::Test
     assert_equal 0.2, @ps.current_weapon_cooldown
   end
 
-  def test_fire_super_nailgun_requires_two_nails
+  def test_fire_super_nailgun_with_one_nail_falls_back_to_regular_spike
     @ps.give_weapon(:super_nailgun, ammo_type: :nails, ammo_amount: 1)
 
-    refute @ps.can_fire_current_weapon?
-    assert_nil @ps.fire_current_weapon
-    assert_equal 1, @ps.ammo[:nails]
+    event = @ps.fire_current_weapon
+
+    assert_equal :nailgun, event.weapon
+    assert_equal "weapons/rocket1i.wav", event.sound
+    assert_equal 9, event.damage
+    assert_equal 0, @ps.ammo[:nails]
+    assert_equal :super_nailgun, @ps.current_weapon
   end
 
   def test_fire_rocket_launcher_matches_quakec_parameters
@@ -262,6 +281,29 @@ class PlayerStateTest < Minitest::Test
     refute @ps.can_fire_current_weapon?
     assert_nil @ps.fire_current_weapon
     assert_equal 0, @ps.ammo[:cells]
+  end
+
+  def test_empty_weapon_fire_switches_to_quakec_best_weapon
+    @ps.give_weapon(:lightning_gun, ammo_type: :cells, ammo_amount: 0)
+    @ps.give_weapon(:super_nailgun, ammo_type: :nails, ammo_amount: 2)
+    @ps.current_weapon = :lightning_gun
+
+    assert_nil @ps.fire_current_weapon
+
+    assert_equal :super_nailgun, @ps.current_weapon
+  end
+
+  def test_best_weapon_matches_quakec_priority_and_skips_lightning_underwater
+    @ps.give_weapon(:super_shotgun, ammo_type: :shells, ammo_amount: 0)
+    @ps.give_weapon(:nailgun, ammo_type: :nails, ammo_amount: 0)
+    @ps.give_weapon(:super_nailgun, ammo_type: :nails, ammo_amount: 0)
+    @ps.give_weapon(:rocket_launcher, ammo_type: :rockets, ammo_amount: 10)
+    @ps.give_weapon(:lightning_gun, ammo_type: :cells, ammo_amount: 1)
+    @ps.ammo[:shells] = 25
+    @ps.ammo[:nails] = 2
+
+    assert_equal :lightning_gun, @ps.best_weapon(water_level: 1)
+    assert_equal :super_nailgun, @ps.best_weapon(water_level: 2)
   end
 
   def test_fire_grenade_launcher_matches_quakec_parameters

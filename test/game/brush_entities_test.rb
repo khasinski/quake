@@ -234,6 +234,101 @@ class BrushEntitiesTest < Minitest::Test
     assert_vec3 Vec3.new(0.0, 0.0, 72.0), plat.instance_variable_get(:@open_pos)
   end
 
+  def test_train_spawns_at_first_path_corner_and_starts_if_untargeted
+    train = entity(
+      "classname" => "func_train",
+      "model" => "*1",
+      "target" => "corner1"
+    )
+    corner1 = entity(
+      "classname" => "path_corner",
+      "targetname" => "corner1",
+      "target" => "corner2",
+      "origin" => "100 0 0"
+    )
+    corner2 = entity(
+      "classname" => "path_corner",
+      "targetname" => "corner2",
+      "target" => "corner1",
+      "origin" => "200 0 0"
+    )
+
+    Quake::Game::BrushEntities.new(
+      [train, corner1, corner2], level_with_model(size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([train, corner1, corner2])
+    )
+
+    assert_vec3 Vec3.new(100.0, 0.0, 0.0), train.position
+    assert_equal "corner1", train.target
+    assert_equal :opening, train.state
+    assert_vec3 Vec3.new(200.0, 0.0, 0.0), train.instance_variable_get(:@open_pos)
+  end
+
+  def test_targeted_train_waits_until_triggered
+    train = entity(
+      "classname" => "func_train",
+      "model" => "*1",
+      "target" => "corner1",
+      "targetname" => "train1"
+    )
+    corner1 = entity(
+      "classname" => "path_corner",
+      "targetname" => "corner1",
+      "target" => "corner2",
+      "origin" => "100 0 0"
+    )
+    corner2 = entity(
+      "classname" => "path_corner",
+      "targetname" => "corner2",
+      "target" => "corner1",
+      "origin" => "200 0 0"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [train, corner1, corner2], level_with_model(size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([train, corner1, corner2])
+    )
+
+    brush.update(0.1, Vec3::ORIGIN)
+    assert_equal :idle, train.state
+
+    train.instance_variable_set(:@triggered, true)
+    brush.update(0.1, Vec3::ORIGIN)
+
+    assert_equal :opening, train.state
+    assert_vec3 Vec3.new(200.0, 0.0, 0.0), train.instance_variable_get(:@open_pos)
+  end
+
+  def test_train_uses_path_corner_wait_before_next_move
+    train = entity(
+      "classname" => "func_train",
+      "model" => "*1",
+      "target" => "corner1",
+      "speed" => "100"
+    )
+    corner1 = entity(
+      "classname" => "path_corner",
+      "targetname" => "corner1",
+      "target" => "corner2",
+      "origin" => "0 0 0"
+    )
+    corner2 = entity(
+      "classname" => "path_corner",
+      "targetname" => "corner2",
+      "target" => "corner1",
+      "origin" => "100 0 0",
+      "wait" => "2"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [train, corner1, corner2], level_with_model(size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([train, corner1, corner2])
+    )
+
+    brush.update(1.0, Vec3::ORIGIN)
+
+    assert_equal :open, train.state
+    assert_equal 2.0, train.think_time
+  end
+
   def test_trigger_once_fires_targets_and_disables_touch
     trigger = entity(
       "classname" => "trigger_once",

@@ -162,6 +162,8 @@ module Quake
           setup_platform(ent, model)
         when "func_button"
           setup_button(ent, model)
+        when "func_train"
+          setup_train(ent, model)
         end
       end
 
@@ -233,6 +235,15 @@ module Quake
         move_dist -= ent.lip
 
         ent.instance_variable_set(:@open_pos, ent.position + dir * move_dist)
+      end
+
+      def setup_train(ent, model)
+        first = @target_map[ent.target]&.first
+        return unless first
+
+        ent.position = first.position - model.mins
+        ent.target = first.target
+        start_train_next(ent) unless ent.targetname
       end
 
       def update_door(ent, dt, player_pos, player_state)
@@ -334,13 +345,36 @@ module Quake
       end
 
       def update_train(ent, dt)
-        # Trains follow path_corner entities - basic movement only
+        if ent.state == STATE_IDLE && ent.instance_variable_get(:@triggered)
+          ent.instance_variable_set(:@triggered, false)
+          start_train_next(ent)
+        end
+
+        if ent.state == STATE_OPEN
+          ent.think_time -= dt
+          start_train_next(ent) if ent.think_time <= 0
+          return
+        end
+
         return unless ent.state == STATE_OPENING
 
         move_toward(ent, ent.instance_variable_get(:@open_pos), dt)
         if ent.instance_variable_get(:@move_fraction) >= 1.0
-          ent.state = STATE_IDLE
+          ent.state = STATE_OPEN
+          ent.think_time = ent.wait
         end
+      end
+
+      def start_train_next(ent)
+        target = @target_map[ent.target]&.first
+        return unless target
+
+        ent.target = target.target
+        ent.wait = target.wait.positive? ? target.wait : 0.0
+        model = @level.models[ent.model_index]
+        ent.instance_variable_set(:@open_pos, target.position - model.mins)
+        ent.instance_variable_set(:@move_fraction, 0.0)
+        ent.state = STATE_OPENING
       end
 
       def move_toward(ent, target, dt)

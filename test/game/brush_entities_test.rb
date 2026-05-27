@@ -938,6 +938,28 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal "2", train["dmg"]
   end
 
+  def test_func_train_requires_quake_path_corner_next_target
+    train = entity(
+      "classname" => "func_train",
+      "model" => "*1",
+      "target" => "corner1"
+    )
+    corner1 = entity(
+      "classname" => "path_corner",
+      "targetname" => "corner1",
+      "origin" => "100 0 0"
+    )
+
+    error = assert_raises(RuntimeError) do
+      Quake::Game::BrushEntities.new(
+        [train, corner1], level_with_model(size: Vec3.new(16.0, 16.0, 16.0)),
+        target_map([train, corner1])
+      )
+    end
+
+    assert_equal "train_next: no next target", error.message
+  end
+
   def test_targeted_train_waits_until_triggered
     train = entity(
       "classname" => "func_train",

@@ -677,10 +677,14 @@ module Quake
       end
 
       def start_train_next(ent)
+        raise "train_next: no next target" if ent.target.nil? || ent.target.empty?
+
         target = @target_map[ent.target]&.first
         return unless target
 
         ent.target = target.target
+        raise "train_next: no next target" if ent.target.nil? || ent.target.empty?
+
         ent.wait = target.wait.positive? ? target.wait : 0.0
         mins = ent.instance_variable_get(:@train_mins) || Math::Vec3::ORIGIN
         ent.instance_variable_set(:@open_pos, target.position - mins)

@@ -25,6 +25,24 @@ class WeaponDamageTest < Minitest::Test
     assert target.removed?
   end
 
+  def test_shotgun_blood_effect_matches_quake_multi_finish_count_and_position
+    engine = build_engine
+    particles = FakeParticles.new
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "100 0 0",
+      "health" => "20"
+    )
+    engine.instance_variable_set(:@particles, particles)
+    engine.instance_variable_set(:@entities, [target])
+
+    engine.send(:fire_bullets, fire_event(pellets: 2, spread_x: 0.0, spread_y: 0.0))
+
+    assert_equal 1, particles.bloods.size
+    assert_equal 2, particles.bloods.first.fetch(:count)
+    assert_vec3_in_delta Vec3.new(80.0, 0.0, 15.2), particles.bloods.first.fetch(:position)
+  end
+
   def test_world_trace_blocks_entity_damage
     engine = build_engine(level: blocked_level)
     target = Quake::Entity.new(

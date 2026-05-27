@@ -1005,6 +1005,8 @@ module Quake
         up = @player.up
         solid_brush = @entities.select(&:brush_entity?)
         multi_damage = Hash.new(0.0)
+        blood_position = nil
+        blood_count = 0
 
         event.pellets.times do
           dir = @player.forward +
@@ -1018,7 +1020,8 @@ module Quake
           if entity_hit
             ent, hit_pos = entity_hit
             multi_damage[ent] += player_damage(event.damage)
-            @particles&.blood(hit_pos, count: 5)
+            blood_position = hit_pos - dir * 4.0
+            blood_count += 1
             next
           end
 
@@ -1031,6 +1034,7 @@ module Quake
         multi_damage.each do |ent, damage|
           damage_entity(ent, damage)
         end
+        @particles&.blood(blood_position, count: blood_count) if blood_count.positive?
       end
 
       def update_projectiles(dt)

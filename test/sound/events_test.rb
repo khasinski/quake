@@ -50,6 +50,17 @@ class SoundEventsTest < Minitest::Test
     assert_equal ["weapons/guncock.wav"], mixer.played
   end
 
+  def test_trigger_secret_plays_quake_selected_noise
+    mixer = FakeMixer.new
+    events = Quake::Sound::Events.new(mixer)
+    entity = Struct.new(:classname).new("trigger_secret")
+    entity.instance_variable_set(:@noise, "misc/secret.wav")
+
+    events.on_trigger_secret(entity)
+
+    assert_equal ["misc/secret.wav"], mixer.played
+  end
+
   def test_ambient_entity_uses_quake_sound_volume_and_looping
     mixer = FakeMixer.new
     events = Quake::Sound::Events.new(mixer)

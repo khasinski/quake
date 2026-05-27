@@ -77,6 +77,13 @@ module Quake
         @mixer.play(event.sound) if event&.sound
       end
 
+      def on_trigger_secret(entity)
+        return unless @mixer&.loaded?
+
+        sound = entity.instance_variable_get(:@noise)
+        @mixer.play(sound) if sound
+      end
+
       def on_ambient_entity(entity)
         return unless @mixer&.loaded?
 

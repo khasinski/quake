@@ -102,7 +102,7 @@ module Quake
         # Persistent player state across level loads
         @player_state ||= PlayerState.new
         @item_pickups = ItemPickups.new(@entities)
-        @brush_game = BrushEntities.new(@entities, @level, @target_map)
+        @brush_game = BrushEntities.new(@entities, @level, @target_map, sound_events: @sound_events)
 
         # Player + camera (reset position to start)
         @player = Physics::Player.new(position: @player_start, yaw: @player_yaw)

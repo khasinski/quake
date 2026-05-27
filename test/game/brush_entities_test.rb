@@ -881,6 +881,63 @@ class BrushEntitiesTest < Minitest::Test
     assert_empty touched
   end
 
+  def test_trigger_secret_sets_quake_defaults_and_counts_total
+    trigger = entity(
+      "classname" => "trigger_secret",
+      "model" => "*1"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [trigger], level_with_model(size: Vec3.new(16.0, 16.0, 16.0)), {}
+    )
+
+    assert_equal 1, brush.total_secrets
+    assert_equal(-1.0, trigger.wait)
+    assert_equal "You found a secret area!", trigger.message
+    assert_equal 1, trigger.sounds
+    assert_equal "misc/secret.wav", trigger.instance_variable_get(:@noise)
+  end
+
+  def test_trigger_secret_touch_counts_found_fires_targets_and_removes
+    trigger = entity(
+      "classname" => "trigger_secret",
+      "model" => "*1",
+      "target" => "door1"
+    )
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*2",
+      "targetname" => "door1"
+    )
+    sound_events = SecretSoundEvents.new
+    brush = Quake::Game::BrushEntities.new(
+      [trigger, door], level_with_models(2, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger, door]),
+      sound_events: sound_events
+    )
+
+    assert brush.touch_trigger(trigger, activator: trigger)
+
+    assert_equal 1, brush.found_secrets
+    assert_equal [trigger], sound_events.secret_entities
+    assert door.instance_variable_get(:@triggered)
+    assert trigger.instance_variable_get(:@touch_disabled)
+    assert trigger.instance_variable_get(:@removed)
+  end
+
+  def test_trigger_secret_sounds_two_uses_quake_talk_sound
+    trigger = entity(
+      "classname" => "trigger_secret",
+      "model" => "*1",
+      "sounds" => "2"
+    )
+
+    Quake::Game::BrushEntities.new(
+      [trigger], level_with_model(size: Vec3.new(16.0, 16.0, 16.0)), {}
+    )
+
+    assert_equal "misc/talk.wav", trigger.instance_variable_get(:@noise)
+  end
+
   def test_trigger_onlyregistered_does_not_fire_targets_when_unregistered
     trigger = entity(
       "classname" => "trigger_onlyregistered",
@@ -1162,5 +1219,17 @@ class BrushEntitiesTest < Minitest::Test
     assert_in_delta expected.x, actual.x
     assert_in_delta expected.y, actual.y
     assert_in_delta expected.z, actual.z
+  end
+
+  class SecretSoundEvents
+    attr_reader :secret_entities
+
+    def initialize
+      @secret_entities = []
+    end
+
+    def on_trigger_secret(entity)
+      @secret_entities << entity
+    end
   end
 end

@@ -12,12 +12,17 @@ module Quake
       STATE_CLOSING  = :closing
       STATE_CLOSED   = :closed
 
-      def initialize(entities, level, target_map, registered: false)
+      attr_reader :total_secrets, :found_secrets
+
+      def initialize(entities, level, target_map, registered: false, sound_events: nil)
         @entities = entities
         @level = level
         @target_map = target_map
         @registered = registered
+        @sound_events = sound_events
         @time = 0.0
+        @total_secrets = 0
+        @found_secrets = 0
         @brush_entities = entities.select(&:brush_entity?)
         @delayed_uses = []
 
@@ -148,11 +153,13 @@ module Quake
 
       def touch_trigger(ent, activator: nil)
         case ent.classname
-        when "trigger_once", "trigger_secret"
+        when "trigger_once"
           use_targets(ent, activator: activator)
           ent.instance_variable_set(:@touch_disabled, true)
           ent.instance_variable_set(:@removed, true)
           true
+        when "trigger_secret"
+          touch_secret_trigger(ent, activator: activator)
         when "trigger_multiple"
           use_targets(ent, activator: activator)
           if ent.wait.negative?
@@ -206,6 +213,8 @@ module Quake
         case ent.classname
         when "trigger_setskill"
           remove_entity(ent)
+        when "trigger_secret"
+          setup_secret_trigger(ent)
         when "func_door"
           setup_door(ent, model)
         when "func_door_secret"
@@ -225,6 +234,19 @@ module Quake
       DOOR_TOGGLE = 32
       SECRET_NO_SHOOT = 8
       SECRET_YES_SHOOT = 16
+
+      def setup_secret_trigger(ent)
+        @total_secrets += 1
+        ent.wait = -1.0
+        ent.message ||= "You found a secret area!"
+        ent.sounds = 1 if ent.sounds.zero?
+        case ent.sounds
+        when 1
+          ent.instance_variable_set(:@noise, "misc/secret.wav")
+        when 2
+          ent.instance_variable_set(:@noise, "misc/talk.wav")
+        end
+      end
 
       def setup_door(ent, model)
         # Calculate move direction from angle
@@ -600,6 +622,15 @@ module Quake
         ent.message = ""
         use_targets(ent, activator: activator)
         remove_entity(ent)
+        true
+      end
+
+      def touch_secret_trigger(ent, activator:)
+        @found_secrets += 1
+        @sound_events&.on_trigger_secret(ent)
+        use_targets(ent, activator: activator)
+        ent.instance_variable_set(:@touch_disabled, true)
+        ent.instance_variable_set(:@removed, true)
         true
       end
 

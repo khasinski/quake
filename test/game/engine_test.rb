@@ -65,6 +65,19 @@ class EngineTest < Minitest::Test
     assert target.instance_variable_get(:@triggered)
   end
 
+  def test_setup_ambient_sounds_forwards_map_entities_to_sound_events
+    engine = Quake::Game::Engine.allocate
+    ambient = Quake::Entity.new("classname" => "ambient_drone")
+    start = Quake::Entity.new("classname" => "info_player_start")
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@entities, [ambient, start])
+    engine.instance_variable_set(:@sound_events, sound_events)
+
+    engine.send(:setup_ambient_sounds)
+
+    assert_equal [ambient, start], sound_events.ambient_entities
+  end
+
   def test_trigger_teleport_moves_player_to_destination_with_quakec_offset_and_velocity
     engine = build_engine
     skip "pak0.pak not found" unless engine
@@ -326,5 +339,17 @@ class EngineTest < Minitest::Test
     end
 
     def aspect_ratio = @width.to_f / @height
+  end
+
+  class FakeSoundEvents
+    attr_reader :ambient_entities
+
+    def initialize
+      @ambient_entities = []
+    end
+
+    def on_ambient_entity(entity)
+      @ambient_entities << entity
+    end
   end
 end

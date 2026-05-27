@@ -77,6 +77,7 @@ module Quake
         @drown_pain_finished = 0.0
         @jump_flag = 0.0
         setup_misc_entities
+        setup_ambient_sounds
 
         # Find player start
         player_ent = @entities.find { |e| e.classname == "info_player_start" }
@@ -650,6 +651,10 @@ module Quake
             setup_fireball_emitter(ent)
           end
         end
+      end
+
+      def setup_ambient_sounds
+        @entities.each { |ent| @sound_events&.on_ambient_entity(ent) }
       end
 
       def update_trap_shooter(ent)

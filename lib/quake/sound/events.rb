@@ -32,6 +32,18 @@ module Quake
         water_exit: "player/inlava.wav"
       }.freeze
 
+      AMBIENT_SOUNDS = {
+        "ambient_suck_wind" => ["ambience/suck1.wav", 1.0],
+        "ambient_drone" => ["ambience/drone6.wav", 0.5],
+        "ambient_flouro_buzz" => ["ambience/buzz1.wav", 1.0],
+        "ambient_drip" => ["ambience/drip1.wav", 0.5],
+        "ambient_comp_hum" => ["ambience/comp1.wav", 1.0],
+        "ambient_thunder" => ["ambience/thunder1.wav", 0.5],
+        "ambient_light_buzz" => ["ambience/fl_hum1.wav", 0.5],
+        "ambient_swamp1" => ["ambience/swamp1.wav", 0.5],
+        "ambient_swamp2" => ["ambience/swamp2.wav", 0.5]
+      }.freeze
+
       def initialize(mixer)
         @mixer = mixer
       end
@@ -57,6 +69,16 @@ module Quake
       def on_weapon_fire(event)
         return unless @mixer&.loaded?
         @mixer.play(event.sound) if event&.sound
+      end
+
+      def on_ambient_entity(entity)
+        return unless @mixer&.loaded?
+
+        sound = AMBIENT_SOUNDS[entity.classname]
+        return unless sound
+
+        path, volume = sound
+        @mixer.play(path, volume: (volume * 128).to_i, loop_count: -1)
       end
     end
   end

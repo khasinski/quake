@@ -50,6 +50,40 @@ class SoundEventsTest < Minitest::Test
     assert_equal ["weapons/guncock.wav"], mixer.played
   end
 
+  def test_ambient_entity_uses_quake_sound_volume_and_looping
+    mixer = FakeMixer.new
+    events = Quake::Sound::Events.new(mixer)
+    entity = Struct.new(:classname).new("ambient_suck_wind")
+
+    events.on_ambient_entity(entity)
+
+    assert_equal [
+      { path: "ambience/suck1.wav", volume: 128, loop_count: -1 }
+    ], mixer.played
+  end
+
+  def test_ambient_entity_maps_quake_half_volume_sounds
+    mixer = FakeMixer.new
+    events = Quake::Sound::Events.new(mixer)
+    entity = Struct.new(:classname).new("ambient_drone")
+
+    events.on_ambient_entity(entity)
+
+    assert_equal [
+      { path: "ambience/drone6.wav", volume: 64, loop_count: -1 }
+    ], mixer.played
+  end
+
+  def test_unknown_ambient_entity_does_not_play
+    mixer = FakeMixer.new
+    events = Quake::Sound::Events.new(mixer)
+    entity = Struct.new(:classname).new("info_player_start")
+
+    events.on_ambient_entity(entity)
+
+    assert_empty mixer.played
+  end
+
   def test_pickup_sounds_defined
     assert Quake::Sound::Events::PICKUP_SOUNDS[:health]
     assert Quake::Sound::Events::PICKUP_SOUNDS[:weapon]
@@ -67,8 +101,12 @@ class SoundEventsTest < Minitest::Test
 
     def loaded? = true
 
-    def play(path)
-      @played << path
+    def play(path, volume: 128, loop_count: 0)
+      if volume == 128 && loop_count.zero?
+        @played << path
+      else
+        @played << { path: path, volume: volume, loop_count: loop_count }
+      end
     end
   end
 end

@@ -302,6 +302,10 @@ module Quake
       end
 
       def setup_multi_trigger(ent)
+        if ent.health.positive? && (ent.spawnflags & 1) != 0
+          raise "health and notouch don't make sense"
+        end
+
         case ent.sounds
         when 1
           ent.instance_variable_set(:@noise, "misc/secret.wav")

@@ -1789,6 +1789,23 @@ class BrushEntitiesTest < Minitest::Test
     refute door.instance_variable_get(:@triggered)
   end
 
+  def test_health_notouch_trigger_multiple_raises_quake_spawn_error
+    trigger = entity(
+      "classname" => "trigger_multiple",
+      "model" => "*1",
+      "health" => "10",
+      "spawnflags" => "1"
+    )
+
+    error = assert_raises(RuntimeError) do
+      Quake::Game::BrushEntities.new(
+        [trigger], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)), {}
+      )
+    end
+
+    assert_equal "health and notouch don't make sense", error.message
+  end
+
   def test_health_trigger_multiple_fires_when_killed_and_restores_after_wait
     trigger = entity(
       "classname" => "trigger_multiple",

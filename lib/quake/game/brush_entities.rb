@@ -178,6 +178,8 @@ module Quake
           touch_onlyregistered(ent, activator: activator)
         when "trigger_monsterjump"
           touch_monsterjump(ent, activator)
+        when "trigger_push"
+          touch_push(ent, activator)
         else
           false
         end
@@ -664,6 +666,16 @@ module Quake
           ent.height
         )
         true
+      end
+
+      def touch_push(ent, activator)
+        pushed = false
+        if activator&.classname == "grenade" || activator&.health&.positive?
+          activator.velocity = ent.forward_vector * ent.speed * 10.0
+          pushed = true
+        end
+        remove_entity(ent) if (ent.spawnflags & 1) != 0
+        pushed
       end
 
       def touch_secret_trigger(ent, activator:)

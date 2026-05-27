@@ -1090,6 +1090,66 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal Vec3.new(7.0, 8.0, 9.0), swimming_monster.velocity
   end
 
+  def test_trigger_push_pushes_grenade_without_health_like_quake
+    trigger = entity(
+      "classname" => "trigger_push",
+      "model" => "*1",
+      "angle" => "90",
+      "speed" => "500"
+    )
+    grenade = entity("classname" => "grenade")
+    brush = Quake::Game::BrushEntities.new(
+      [trigger, grenade], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger, grenade])
+    )
+
+    assert brush.touch_trigger(trigger, activator: grenade)
+
+    assert_in_delta 0.0, grenade.velocity.x
+    assert_in_delta 5000.0, grenade.velocity.y
+    assert_in_delta 0.0, grenade.velocity.z
+  end
+
+  def test_trigger_push_pushes_living_entity_and_removes_push_once_like_quake
+    trigger = entity(
+      "classname" => "trigger_push",
+      "model" => "*1",
+      "angle" => "0",
+      "speed" => "300",
+      "spawnflags" => "1"
+    )
+    monster = entity("classname" => "monster_army", "health" => "30")
+    brush = Quake::Game::BrushEntities.new(
+      [trigger, monster], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger, monster])
+    )
+
+    assert brush.touch_trigger(trigger, activator: monster)
+
+    assert_equal Vec3.new(3000.0, 0.0, 0.0), monster.velocity
+    assert trigger.removed?
+    assert trigger.instance_variable_get(:@touch_disabled)
+  end
+
+  def test_trigger_push_ignores_dead_non_grenade_entity_like_quake
+    trigger = entity(
+      "classname" => "trigger_push",
+      "model" => "*1",
+      "angle" => "0",
+      "speed" => "300"
+    )
+    corpse = entity("classname" => "monster_army", "health" => "0", "velocity" => "1 2 3")
+    brush = Quake::Game::BrushEntities.new(
+      [trigger, corpse], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger, corpse])
+    )
+
+    refute brush.touch_trigger(trigger, activator: corpse)
+
+    assert_equal Vec3.new(1.0, 2.0, 3.0), corpse.velocity
+    refute trigger.removed?
+  end
+
   def test_health_trigger_multiple_is_not_fired_by_touch
     trigger = entity(
       "classname" => "trigger_multiple",

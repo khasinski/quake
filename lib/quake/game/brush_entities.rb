@@ -806,6 +806,8 @@ module Quake
       end
 
       def touch_secret_trigger(ent, activator:)
+        return false unless activator&.classname == "player"
+
         @found_secrets += 1
         @sound_events&.on_trigger_secret(ent)
         use_targets(ent, activator: activator)

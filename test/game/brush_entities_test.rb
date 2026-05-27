@@ -1162,19 +1162,45 @@ class BrushEntitiesTest < Minitest::Test
       "targetname" => "door1"
     )
     sound_events = SecretSoundEvents.new
+    player = entity("classname" => "player")
     brush = Quake::Game::BrushEntities.new(
       [trigger, door], level_with_models(2, size: Vec3.new(16.0, 16.0, 16.0)),
       target_map([trigger, door]),
       sound_events: sound_events
     )
 
-    assert brush.touch_trigger(trigger, activator: trigger)
+    assert brush.touch_trigger(trigger, activator: player)
 
     assert_equal 1, brush.found_secrets
     assert_equal [trigger], sound_events.secret_entities
     assert door.instance_variable_get(:@triggered)
     assert trigger.instance_variable_get(:@touch_disabled)
     assert trigger.instance_variable_get(:@removed)
+  end
+
+  def test_trigger_secret_ignores_non_player_activator_like_quake
+    trigger = entity(
+      "classname" => "trigger_secret",
+      "model" => "*1",
+      "target" => "door1"
+    )
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*2",
+      "targetname" => "door1"
+    )
+    monster = entity("classname" => "monster_army", "health" => "30")
+    brush = Quake::Game::BrushEntities.new(
+      [trigger, door, monster], level_with_models(2, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger, door, monster])
+    )
+
+    refute brush.touch_trigger(trigger, activator: monster)
+
+    assert_equal 0, brush.found_secrets
+    refute door.instance_variable_get(:@triggered)
+    refute trigger.instance_variable_get(:@touch_disabled)
+    refute trigger.instance_variable_get(:@removed)
   end
 
   def test_trigger_secret_sounds_two_uses_quake_talk_sound

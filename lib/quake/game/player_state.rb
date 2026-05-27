@@ -198,7 +198,8 @@ module Quake
 
       # Select weapon by slot number (1-8)
       def select_weapon(slot)
-        slot = slot.clamp(1, WEAPONS.size)
+        return unless (1..WEAPONS.size).cover?(slot)
+
         weapon = WEAPONS[slot - 1]
         @current_weapon = weapon if selectable_weapon?(weapon)
       end

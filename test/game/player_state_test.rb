@@ -199,6 +199,17 @@ class PlayerStateTest < Minitest::Test
     assert_equal :shotgun, @ps.current_weapon # unchanged
   end
 
+  def test_select_weapon_ignores_out_of_range_impulses_like_quake
+    @ps.give_weapon(:lightning_gun, ammo_type: :cells, ammo_amount: 1)
+    @ps.current_weapon = :shotgun
+
+    @ps.select_weapon(9)
+    assert_equal :shotgun, @ps.current_weapon
+
+    @ps.select_weapon(0)
+    assert_equal :shotgun, @ps.current_weapon
+  end
+
   def test_select_weapon_rejects_owned_weapon_without_quakec_required_ammo
     @ps.give_weapon(:super_shotgun, ammo_type: :shells, ammo_amount: 0)
     @ps.ammo[:shells] = 1

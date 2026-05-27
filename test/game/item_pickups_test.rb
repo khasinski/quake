@@ -58,6 +58,28 @@ class ItemPickupsTest < Minitest::Test
     assert_equal 45, @ps.ammo[:shells] # 25 starting + 20
   end
 
+  def test_pickup_ammo_switches_to_quake_best_weapon_when_current_was_best
+    @ps.give_weapon(:super_nailgun, ammo_type: :nails, ammo_amount: 0)
+    @ps.current_weapon = :shotgun
+    ent = make_entity("item_spikes", Vec3.new(0.0, 0.0, 0.0))
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+
+    assert_equal :super_nailgun, @ps.current_weapon
+  end
+
+  def test_pickup_ammo_preserves_manual_lower_weapon_selection
+    @ps.give_weapon(:super_nailgun, ammo_type: :nails, ammo_amount: 0)
+    @ps.current_weapon = :axe
+    ent = make_entity("item_spikes", Vec3.new(0.0, 0.0, 0.0))
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+
+    assert_equal :axe, @ps.current_weapon
+  end
+
   def test_pickup_big_shells_uses_quake_spawnflag_amount
     ent = make_entity("item_shells", Vec3.new(0.0, 0.0, 0.0), "spawnflags" => "1")
     pickups = Quake::Game::ItemPickups.new([ent])

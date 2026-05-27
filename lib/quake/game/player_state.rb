@@ -401,12 +401,14 @@ module Quake
       end
 
       # Add ammo, returns true if picked up
-      def add_ammo(type, amount)
+      def add_ammo(type, amount, auto_switch: false, water_level: 0)
         cap = AMMO_CAPS[type]
         return false unless cap
         return false if @ammo[type] >= cap
 
+        old_best = best_weapon(water_level: water_level) if auto_switch
         @ammo[type] = [@ammo[type] + amount, cap].min
+        @current_weapon = best_weapon(water_level: water_level) if auto_switch && @current_weapon == old_best
         true
       end
 

@@ -142,11 +142,11 @@ module Quake
 
         when :ammo
           amount = ammo_amount(defn, ent)
-          ps.add_ammo(defn[:ammo_type], amount)
+          ps.add_ammo(defn[:ammo_type], amount, auto_switch: true)
 
         when :legacy_weapon_ammo
           ammo = legacy_weapon_ammo(ent)
-          ammo && ps.add_ammo(ammo[:type], ammo[:amount])
+          ammo && ps.add_ammo(ammo[:type], ammo[:amount], auto_switch: true)
 
         when :weapon
           ps.give_weapon(defn[:weapon],

@@ -118,6 +118,24 @@ class PlayerStateTest < Minitest::Test
     refute @ps.add_ammo(:shells, 20)
   end
 
+  def test_add_ammo_auto_switches_only_when_using_quake_best_weapon
+    @ps.give_weapon(:super_nailgun, ammo_type: :nails, ammo_amount: 0)
+    @ps.current_weapon = :shotgun
+
+    assert @ps.add_ammo(:nails, 25, auto_switch: true)
+
+    assert_equal :super_nailgun, @ps.current_weapon
+  end
+
+  def test_add_ammo_auto_switch_preserves_manual_lower_weapon_selection
+    @ps.give_weapon(:super_nailgun, ammo_type: :nails, ammo_amount: 0)
+    @ps.current_weapon = :axe
+
+    assert @ps.add_ammo(:nails, 25, auto_switch: true)
+
+    assert_equal :axe, @ps.current_weapon
+  end
+
   def test_give_weapon_new
     assert @ps.give_weapon(:nailgun, ammo_type: :nails, ammo_amount: 30)
     assert_includes @ps.weapons_owned, :nailgun

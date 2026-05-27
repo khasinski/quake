@@ -59,13 +59,15 @@ System requirements:
 - MDL alias models with frame interpolation
 - Particle effects + viewmodel + HUD
 - Player physics: walk, crouch, jump, friction, water levels, platform riding
-- Item pickups, weapon switching, shareware audio mixer
+- Item pickups, weapon switching, Quake-style player weapon firing, shareware audio mixer
+- Common QuakeC trigger behavior at engine level, including target firing,
+  killtarget, counters, hurt/push/teleport triggers, and changelevel requests
 
 ## What doesn't (yet)
 
 - Multiplayer / netcode
 - QuakeC server program — game logic is faked at engine level
-- Episode/level transitions (`trigger_changelevel` is a no-op)
+- Full savegame/spawn parameter preservation across episode/level transitions
 - Mirrors, particle warp, dynamic lights
 - Sky cube / skybox replacement
 - Demo playback
@@ -132,7 +134,7 @@ bundle exec bin/quake --yjit
 
 ## Status
 
-This is a hobby project. It can comfortably walk you through `e1m1` and shoot the rotating shotgun, but the QuakeC server program is not implemented, so monsters don't fight back and triggers don't change levels. The renderer is the most complete part — everything in the "What works" list above is in `lib/quake/renderer/`.
+This is a hobby project. It can comfortably walk you through `e1m1`, fire Quake-style player weapons, pick up items, and use a growing subset of QuakeC brush/trigger behavior. The QuakeC server program is still not implemented, so game logic is ported incrementally at engine level and monsters don't fight back yet.
 
 ## License
 

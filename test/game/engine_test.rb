@@ -184,6 +184,43 @@ class EngineTest < Minitest::Test
     engine&.shutdown
   end
 
+  def test_trigger_teleport_telefrags_damageable_entity_at_destination_like_quake
+    engine = Quake::Game::Engine.allocate
+    engine.instance_variable_set(:@player, Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN))
+    engine.instance_variable_set(:@player_state, Quake::Game::PlayerState.new)
+    engine.instance_variable_set(:@camera, Quake::Camera.new)
+    engine.game_time = 1.0
+    trigger = Quake::Entity.new(
+      "classname" => "trigger_teleport",
+      "target" => "tele_dest"
+    )
+    dest = Quake::Entity.new(
+      "classname" => "info_teleport_destination",
+      "targetname" => "tele_dest",
+      "origin" => "100 200 300",
+      "angles" => "0 90 0"
+    )
+    victim = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "100 200 327",
+      "health" => "30"
+    )
+    bystander = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "200 200 327",
+      "health" => "30"
+    )
+    engine.instance_variable_set(:@entities, [trigger, dest, victim, bystander])
+    engine.instance_variable_set(:@target_map, Quake::EntityParser.build_target_map(engine.entities))
+
+    engine.send(:teleport_trigger, trigger)
+
+    assert victim.removed?
+    assert_equal(-99.0, victim.health)
+    refute bystander.removed?
+    assert_equal 30.0, bystander.health
+  end
+
   def test_trigger_teleport_ignores_dead_player_before_firing_targets_like_quake
     engine = build_engine
     skip "pak0.pak not found" unless engine

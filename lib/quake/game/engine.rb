@@ -424,6 +424,7 @@ module Quake
         old_pos = @player.position
         dest_pos = dest.position
         mangle = dest.instance_variable_get(:@mangle) || dest.angles
+        apply_telefrag_damage(dest_pos)
         teleport(dest_pos.x, dest_pos.y, dest_pos.z, yaw: mangle.y, pitch: 0.0)
 
         forward = @player.forward_flat
@@ -431,6 +432,21 @@ module Quake
         @player.on_ground = false
         @particles&.teleport_splash(old_pos)
         @particles&.teleport_splash(dest_pos)
+      end
+
+      def apply_telefrag_damage(origin)
+        mins = origin + ENTITY_HULL_MINS - Math::Vec3.new(1.0, 1.0, 1.0)
+        maxs = origin + ENTITY_HULL_MAXS + Math::Vec3.new(1.0, 1.0, 1.0)
+
+        @entities.each do |ent|
+          next unless ent.damageable?
+
+          ent_mins, ent_maxs = damageable_bounds(ent)
+          next unless ent_mins && ent_maxs
+          next unless aabb_intersect?(mins, maxs, ent_mins, ent_maxs)
+
+          damage_entity(ent, 50_000.0)
+        end
       end
 
       def hurt_trigger(trigger)
@@ -1253,6 +1269,12 @@ module Quake
         end
 
         t_min
+      end
+
+      def aabb_intersect?(mins_a, maxs_a, mins_b, maxs_b)
+        mins_a.x <= maxs_b.x && maxs_a.x >= mins_b.x &&
+          mins_a.y <= maxs_b.y && maxs_a.y >= mins_b.y &&
+          mins_a.z <= maxs_b.z && maxs_a.z >= mins_b.z
       end
     end
   end

@@ -167,6 +167,7 @@ module Quake
       when "monster_demon1" then "300"
       when "monster_zombie" then "60"
       when "monster_fish" then "25"
+      when "misc_explobox", "misc_explobox2" then "20"
       else "0"
       end
     end
@@ -196,6 +197,8 @@ module Quake
       when "item_key2" then "progs/w_g_key.mdl"
       when "item_sigil" then sigil_model
       when "item_weapon" then legacy_weapon_ammo_model
+      when "misc_explobox" then "maps/b_explob.bsp"
+      when "misc_explobox2" then "maps/b_exbox2.bsp"
       end
     end
 

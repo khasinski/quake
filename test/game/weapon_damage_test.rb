@@ -54,6 +54,25 @@ class WeaponDamageTest < Minitest::Test
     refute target.removed?
   end
 
+  def test_explobox_death_applies_quake_radius_damage
+    engine = build_engine
+    box = Quake::Entity.new(
+      "classname" => "misc_explobox",
+      "origin" => "80 -16 -16"
+    )
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "120 0 0",
+      "health" => "200"
+    )
+    engine.instance_variable_set(:@entities, [box, target])
+
+    engine.send(:fire_bullets, fire_event(pellets: 5, spread_x: 0.0, spread_y: 0.0))
+
+    assert box.removed?
+    assert target.health < 200.0
+  end
+
   def test_bullets_kill_shootable_trigger_and_fire_targets_like_quake
     engine = build_engine(level: open_level_with_trigger_model)
     trigger = Quake::Entity.new(

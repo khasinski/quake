@@ -817,7 +817,10 @@ module Quake
       def damage_entity(ent, amount)
         return true if ent.brush_entity? && @brush_game&.damage_brush_entity(ent, amount, activator: @player)
 
-        ent.take_damage(amount)
+        was_alive = ent.damageable?
+        taken = ent.take_damage(amount)
+        explode_box(ent) if was_alive && taken.positive? && ent.removed? && explobox?(ent)
+        taken
       end
 
       def trace_damageable_entity(src, dir, max_dist, ignore: [])
@@ -852,6 +855,9 @@ module Quake
           return nil unless model
 
           [ent.position + model.mins, ent.position + model.maxs]
+        elsif explobox?(ent)
+          height = ent.classname == "misc_explobox2" ? 32.0 : 64.0
+          [ent.position, ent.position + Math::Vec3.new(32.0, 32.0, height)]
         else
           [ent.position + ENTITY_HULL_MINS, ent.position + ENTITY_HULL_MAXS]
         end
@@ -868,6 +874,15 @@ module Quake
 
       def damageable_brush_entity?(ent)
         ent.classname.start_with?("trigger_") || ent.classname == "func_button" || ent.classname == "func_door"
+      end
+
+      def explobox?(ent)
+        ent.classname == "misc_explobox" || ent.classname == "misc_explobox2"
+      end
+
+      def explode_box(ent)
+        apply_radius_damage(ent.position, 160.0, ignore: ent)
+        @particles&.explosion(ent.position + Math::Vec3.new(0.0, 0.0, 32.0))
       end
 
       def ray_aabb(origin, dir, mins, maxs)

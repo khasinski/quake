@@ -197,6 +197,19 @@ class EntityParserTest < Minitest::Test
     assert_equal 25.0, dog.health
   end
 
+  def test_explobox_spawn_defaults_supply_quake_model_and_health
+    large = Quake::Entity.new("classname" => "misc_explobox")
+    small = Quake::Entity.new("classname" => "misc_explobox2")
+
+    assert_equal "maps/b_explob.bsp", large["model"]
+    assert_equal 20.0, large.health
+    assert large.damageable?
+
+    assert_equal "maps/b_exbox2.bsp", small["model"]
+    assert_equal 20.0, small.health
+    assert small.damageable?
+  end
+
   def test_pickup_spawn_defaults_supply_quake_models
     assert_equal "progs/g_nail.mdl", Quake::Entity.new("classname" => "weapon_nailgun")["model"]
     assert_equal "progs/armor.mdl", Quake::Entity.new("classname" => "item_armor2")["model"]

@@ -285,6 +285,7 @@ module Quake
       GRAVITY = 800.0
       GRENADE_FUSE = 2.5
       ROCKET_LIFETIME = 5.0
+      SPIKE_LIFETIME = 6.0
       Projectile = Data.define(
         :kind, :position, :velocity, :damage, :damage_variance, :radius_damage, :explode_at
       )
@@ -438,27 +439,17 @@ module Quake
       end
 
       def fire_spike(event)
-        return unless @level
-
+        @projectiles ||= []
         offset = spike_lateral_offset(event.weapon)
-        src = @player.position + Math::Vec3.new(0.0, 0.0, 16.0) + @player.right * offset
-        dir = @player.forward
-        solid_brush = @entities.select(&:brush_entity?)
-        trace = Physics::HullTrace.trace_world_and_entities(
-          @level, src, src + dir * event.range, solid_brush, hull_num: 0
+        @projectiles << Projectile.new(
+          kind: event.weapon == :super_nailgun ? :super_spike : :spike,
+          position: @player.position + Math::Vec3.new(0.0, 0.0, 16.0) + @player.right * offset,
+          velocity: @player.forward * 1000.0,
+          damage: event.damage,
+          damage_variance: event.damage_variance,
+          radius_damage: event.radius_damage,
+          explode_at: @game_time + SPIKE_LIFETIME
         )
-        entity_hit = trace_damageable_entity(src, dir, event.range * trace.fraction)
-        if entity_hit
-          ent, hit_pos = entity_hit
-          ent.take_damage(event.damage)
-          @particles&.blood(hit_pos, count: event.damage)
-          return
-        end
-
-        return if trace.fraction >= 1.0
-
-        impact = trace.end_pos - dir * 4.0
-        @particles&.gunshot(impact, count: 1)
       end
 
       def fire_rocket(event)
@@ -574,13 +565,16 @@ module Quake
           entity_hit = trace_damageable_entity(projectile.position, dir, distance * trace.fraction)
           if entity_hit
             ent, hit_pos = entity_hit
-            explode_projectile(projectile, hit_pos, direct_hit: ent)
+            touch_projectile(projectile, hit_pos, ent)
             next
           end
 
           if trace.fraction < 1.0 && trace.plane_normal
             if projectile.kind == :rocket
               explode_projectile(projectile, trace.end_pos)
+              next
+            elsif spike_projectile?(projectile)
+              @particles&.gunshot(trace.end_pos, count: 1)
               next
             else
               velocity = bounce_velocity(velocity, trace.plane_normal)
@@ -599,6 +593,21 @@ module Quake
           )
         end
         @projectiles = next_projectiles
+      end
+
+      def touch_projectile(projectile, position, ent)
+        if projectile.kind == :rocket
+          explode_projectile(projectile, position, direct_hit: ent)
+        elsif spike_projectile?(projectile)
+          ent.take_damage(projectile.damage)
+          @particles&.blood(position, count: projectile.damage)
+        else
+          explode_projectile(projectile, position)
+        end
+      end
+
+      def spike_projectile?(projectile)
+        projectile.kind == :spike || projectile.kind == :super_spike
       end
 
       def explode_projectile(projectile, position, direct_hit: nil)

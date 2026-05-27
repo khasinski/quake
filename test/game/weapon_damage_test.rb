@@ -82,7 +82,22 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 30.0, target.health
   end
 
-  def test_nailgun_spike_damages_entity_with_quake_damage
+  def test_nailgun_spike_spawns_quake_projectile
+    engine = build_engine
+
+    engine.send(:fire_spike, spike_event(:nailgun))
+    projectile = engine.instance_variable_get(:@projectiles).first
+
+    assert_equal :spike, projectile.kind
+    assert_vec3_in_delta Vec3.new(0.0, -4.0, 16.0), projectile.position
+    assert_equal Vec3.new(1000.0, 0.0, 0.0), projectile.velocity
+    assert_equal 9, projectile.damage
+    assert_nil projectile.damage_variance
+    assert_nil projectile.radius_damage
+    assert_equal 6.0, projectile.explode_at
+  end
+
+  def test_nailgun_spike_projectile_damages_entity_with_quake_damage
     engine = build_engine
     target = Quake::Entity.new(
       "classname" => "monster_army",
@@ -92,12 +107,27 @@ class WeaponDamageTest < Minitest::Test
     engine.instance_variable_set(:@entities, [target])
 
     engine.send(:fire_spike, spike_event(:nailgun))
+    engine.send(:update_projectiles, 0.1)
 
     assert_equal 21.0, target.health
     refute target.removed?
+    assert_empty engine.instance_variable_get(:@projectiles)
   end
 
-  def test_super_nailgun_spike_damages_entity_with_quake_damage
+  def test_super_nailgun_spike_spawns_quake_projectile
+    engine = build_engine
+
+    engine.send(:fire_spike, spike_event(:super_nailgun))
+    projectile = engine.instance_variable_get(:@projectiles).first
+
+    assert_equal :super_spike, projectile.kind
+    assert_equal Vec3.new(0.0, 0.0, 16.0), projectile.position
+    assert_equal Vec3.new(1000.0, 0.0, 0.0), projectile.velocity
+    assert_equal 18, projectile.damage
+    assert_equal 6.0, projectile.explode_at
+  end
+
+  def test_super_nailgun_spike_projectile_damages_entity_with_quake_damage
     engine = build_engine
     target = Quake::Entity.new(
       "classname" => "monster_army",
@@ -107,12 +137,14 @@ class WeaponDamageTest < Minitest::Test
     engine.instance_variable_set(:@entities, [target])
 
     engine.send(:fire_spike, spike_event(:super_nailgun))
+    engine.send(:update_projectiles, 0.1)
 
     assert_equal 12.0, target.health
     refute target.removed?
+    assert_empty engine.instance_variable_get(:@projectiles)
   end
 
-  def test_spike_world_trace_blocks_entity_damage
+  def test_spike_projectile_world_trace_blocks_entity_damage
     engine = build_engine(level: blocked_level)
     target = Quake::Entity.new(
       "classname" => "monster_army",
@@ -122,8 +154,27 @@ class WeaponDamageTest < Minitest::Test
     engine.instance_variable_set(:@entities, [target])
 
     engine.send(:fire_spike, spike_event(:nailgun))
+    engine.send(:update_projectiles, 0.1)
 
     assert_equal 30.0, target.health
+    assert_empty engine.instance_variable_get(:@projectiles)
+  end
+
+  def test_spike_projectile_expires_after_quake_lifetime_without_damage
+    engine = build_engine
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "100 0 0",
+      "health" => "30"
+    )
+    engine.instance_variable_set(:@entities, [target])
+
+    engine.send(:fire_spike, spike_event(:nailgun))
+    engine.game_time = 6.0
+    engine.send(:update_projectiles, 0.0)
+
+    assert_equal 30.0, target.health
+    assert_empty engine.instance_variable_get(:@projectiles)
   end
 
   def test_nailgun_spike_alternates_quake_lateral_offsets
@@ -328,6 +379,12 @@ class WeaponDamageTest < Minitest::Test
     engine.instance_variable_set(:@particles, nil)
     engine.game_time = 0.0
     engine
+  end
+
+  def assert_vec3_in_delta(expected, actual, delta = 0.000001)
+    assert_in_delta expected.x, actual.x, delta
+    assert_in_delta expected.y, actual.y, delta
+    assert_in_delta expected.z, actual.z, delta
   end
 
   def fire_event(pellets:, spread_x:, spread_y:)

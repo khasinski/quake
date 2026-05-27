@@ -170,6 +170,48 @@ class PlayerStateTest < Minitest::Test
     assert_equal 0.7, @ps.current_weapon_cooldown
   end
 
+  def test_fire_nailgun_matches_quakec_parameters
+    @ps.give_weapon(:nailgun, ammo_type: :nails, ammo_amount: 30)
+
+    event = @ps.fire_current_weapon
+
+    assert_equal :nailgun, event.weapon
+    assert_equal :spike, event.kind
+    assert_equal "weapons/rocket1i.wav", event.sound
+    assert_equal 1000.0, event.range
+    assert_equal 9, event.damage
+    assert_equal :small, event.kick
+    assert_equal [1, 2, 3, 4, 5, 6, 7, 8], event.animation_frames.to_a
+    assert_nil event.pellets
+    assert_equal 29, @ps.ammo[:nails]
+    assert_equal 0.2, @ps.current_weapon_cooldown
+  end
+
+  def test_fire_super_nailgun_matches_quakec_parameters
+    @ps.give_weapon(:super_nailgun, ammo_type: :nails, ammo_amount: 30)
+
+    event = @ps.fire_current_weapon
+
+    assert_equal :super_nailgun, event.weapon
+    assert_equal :spike, event.kind
+    assert_equal "weapons/spike2.wav", event.sound
+    assert_equal 1000.0, event.range
+    assert_equal 18, event.damage
+    assert_equal :small, event.kick
+    assert_equal [1, 2, 3, 4, 5, 6, 7, 8], event.animation_frames.to_a
+    assert_nil event.pellets
+    assert_equal 28, @ps.ammo[:nails]
+    assert_equal 0.2, @ps.current_weapon_cooldown
+  end
+
+  def test_fire_super_nailgun_requires_two_nails
+    @ps.give_weapon(:super_nailgun, ammo_type: :nails, ammo_amount: 1)
+
+    refute @ps.can_fire_current_weapon?
+    assert_nil @ps.fire_current_weapon
+    assert_equal 1, @ps.ammo[:nails]
+  end
+
   def test_take_damage_without_armor
     result = @ps.take_damage(5)
 

@@ -394,6 +394,8 @@ module Quake
         case event.kind
         when :axe
           fire_axe(event)
+        when :spike
+          fire_spike(event)
         else
           fire_bullets(event)
         end
@@ -418,6 +420,30 @@ module Quake
 
         impact = trace.end_pos - dir * 4.0
         @particles&.gunshot(impact, count: 3)
+      end
+
+      def fire_spike(event)
+        return unless @level
+
+        offset = spike_lateral_offset(event.weapon)
+        src = @player.position + Math::Vec3.new(0.0, 0.0, 16.0) + @player.right * offset
+        dir = @player.forward
+        solid_brush = @entities.select(&:brush_entity?)
+        trace = Physics::HullTrace.trace_world_and_entities(
+          @level, src, src + dir * event.range, solid_brush, hull_num: 0
+        )
+        entity_hit = trace_damageable_entity(src, dir, event.range * trace.fraction)
+        if entity_hit
+          ent, hit_pos = entity_hit
+          ent.take_damage(event.damage)
+          @particles&.blood(hit_pos, count: event.damage)
+          return
+        end
+
+        return if trace.fraction >= 1.0
+
+        impact = trace.end_pos - dir * 4.0
+        @particles&.gunshot(impact, count: 1)
       end
 
       def fire_bullets(event)
@@ -457,6 +483,15 @@ module Quake
         multi_damage.each do |ent, damage|
           ent.take_damage(damage)
         end
+      end
+
+      def spike_lateral_offset(weapon)
+        return 0.0 if weapon == :super_nailgun
+
+        @spike_lateral_offset ||= 4.0
+        offset = @spike_lateral_offset
+        @spike_lateral_offset = -@spike_lateral_offset
+        offset
       end
 
       def crandom

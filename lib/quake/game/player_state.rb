@@ -33,7 +33,7 @@ module Quake
         lightning_gun:    :cells
       }.freeze
 
-      # QuakeC weapons.qc: W_Attack/W_FireShotgun.
+      # QuakeC weapons.qc/player.qc weapon fire parameters.
       WEAPON_FIRE = {
         axe: {
           cooldown: 0.5,
@@ -72,6 +72,28 @@ module Quake
           kick: :big,
           animation_frames: 1..6,
           kind: :bullets
+        },
+        nailgun: {
+          cooldown: 0.2,
+          ammo_type: :nails,
+          ammo_cost: 1,
+          sound: "weapons/rocket1i.wav",
+          range: 1000.0,
+          damage: 9,
+          kick: :small,
+          animation_frames: 1..8,
+          kind: :spike
+        },
+        super_nailgun: {
+          cooldown: 0.2,
+          ammo_type: :nails,
+          ammo_cost: 2,
+          sound: "weapons/spike2.wav",
+          range: 1000.0,
+          damage: 18,
+          kick: :small,
+          animation_frames: 1..8,
+          kind: :spike
         }
       }.freeze
 

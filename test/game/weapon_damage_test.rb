@@ -82,6 +82,64 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 30.0, target.health
   end
 
+  def test_nailgun_spike_damages_entity_with_quake_damage
+    engine = build_engine
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "100 0 0",
+      "health" => "30"
+    )
+    engine.instance_variable_set(:@entities, [target])
+
+    engine.send(:fire_spike, spike_event(:nailgun))
+
+    assert_equal 21.0, target.health
+    refute target.removed?
+  end
+
+  def test_super_nailgun_spike_damages_entity_with_quake_damage
+    engine = build_engine
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "100 0 0",
+      "health" => "30"
+    )
+    engine.instance_variable_set(:@entities, [target])
+
+    engine.send(:fire_spike, spike_event(:super_nailgun))
+
+    assert_equal 12.0, target.health
+    refute target.removed?
+  end
+
+  def test_spike_world_trace_blocks_entity_damage
+    engine = build_engine(level: blocked_level)
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "100 0 0",
+      "health" => "30"
+    )
+    engine.instance_variable_set(:@entities, [target])
+
+    engine.send(:fire_spike, spike_event(:nailgun))
+
+    assert_equal 30.0, target.health
+  end
+
+  def test_nailgun_spike_alternates_quake_lateral_offsets
+    engine = build_engine
+
+    assert_equal 4.0, engine.send(:spike_lateral_offset, :nailgun)
+    assert_equal(-4.0, engine.send(:spike_lateral_offset, :nailgun))
+    assert_equal 4.0, engine.send(:spike_lateral_offset, :nailgun)
+  end
+
+  def test_super_nailgun_spike_uses_center_origin
+    engine = build_engine
+
+    assert_equal 0.0, engine.send(:spike_lateral_offset, :super_nailgun)
+  end
+
   private
 
   def build_engine(level: open_level)
@@ -120,6 +178,22 @@ class WeaponDamageTest < Minitest::Test
       kick: nil,
       animation_frames: 1..4,
       kind: :axe
+    )
+  end
+
+  def spike_event(weapon)
+    damage = weapon == :super_nailgun ? 18 : 9
+    Quake::Game::PlayerState::FireResult.new(
+      weapon: weapon,
+      sound: weapon == :super_nailgun ? "weapons/spike2.wav" : "weapons/rocket1i.wav",
+      pellets: nil,
+      range: 1000.0,
+      spread_x: nil,
+      spread_y: nil,
+      damage: damage,
+      kick: :small,
+      animation_frames: 1..8,
+      kind: :spike
     )
   end
 

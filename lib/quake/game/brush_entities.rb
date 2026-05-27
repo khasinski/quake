@@ -467,6 +467,8 @@ module Quake
       end
 
       def setup_train(ent, model)
+        raise "func_train without a target" if ent.target.nil? || ent.target.empty?
+
         apply_train_noise(ent)
         ent.instance_variable_set(:@train_mins, model.mins)
         ent.classname = "train"
@@ -480,6 +482,8 @@ module Quake
       end
 
       def setup_teleport_train(ent)
+        raise "func_train without a target" if ent.target.nil? || ent.target.empty?
+
         ent.instance_variable_set(:@noise, "misc/null.wav")
         ent.instance_variable_set(:@noise1, "misc/null.wav")
         ent.instance_variable_set(:@avelocity, Math::Vec3.new(100.0, 200.0, 300.0))

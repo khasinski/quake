@@ -895,6 +895,21 @@ class BrushEntitiesTest < Minitest::Test
                  [ratchet.instance_variable_get(:@noise), ratchet.instance_variable_get(:@noise1)]
   end
 
+  def test_func_train_requires_quake_target_on_spawn
+    train = entity(
+      "classname" => "func_train",
+      "model" => "*1"
+    )
+
+    error = assert_raises(RuntimeError) do
+      Quake::Game::BrushEntities.new(
+        [train], level_with_model(size: Vec3.new(16.0, 16.0, 16.0)), {}
+      )
+    end
+
+    assert_equal "func_train without a target", error.message
+  end
+
   def test_targeted_train_waits_until_triggered
     train = entity(
       "classname" => "func_train",
@@ -1059,6 +1074,18 @@ class BrushEntitiesTest < Minitest::Test
 
     assert_vec3 Vec3.new(200.0, 0.0, 0.0), train.position
     assert_equal :open, train.state
+  end
+
+  def test_misc_teleporttrain_requires_quake_target_on_spawn
+    train = entity("classname" => "misc_teleporttrain")
+
+    error = assert_raises(RuntimeError) do
+      Quake::Game::BrushEntities.new(
+        [train], level_with_model(size: Vec3.new(16.0, 16.0, 16.0)), {}
+      )
+    end
+
+    assert_equal "func_train without a target", error.message
   end
 
   def test_targeted_misc_teleporttrain_waits_for_trigger_like_quake

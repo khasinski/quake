@@ -657,6 +657,8 @@ module Quake
             setup_fireball_emitter(ent)
           when "misc_noisemaker"
             setup_noisemaker(ent)
+          when "item_key1", "item_key2"
+            setup_key_item(ent)
           when "info_null", "air_bubbles", "noclass"
             ent.instance_variable_set(:@removed, true)
           when "light"
@@ -670,6 +672,39 @@ module Quake
           when "info_teleport_destination"
             setup_teleport_destination(ent)
           end
+        end
+      end
+
+      def setup_key_item(ent)
+        worldtype = current_worldtype
+        model = case [ent.classname, worldtype]
+                when ["item_key1", 1] then "progs/m_s_key.mdl"
+                when ["item_key1", 2] then "progs/b_s_key.mdl"
+                when ["item_key2", 1] then "progs/m_g_key.mdl"
+                when ["item_key2", 2] then "progs/b_g_key.mdl"
+                else medieval_key_model(ent)
+                end
+        ent.properties["model"] = model
+        ent.instance_variable_set(:@noise, key_sound(worldtype))
+      end
+
+      def medieval_key_model(ent)
+        ent.classname == "item_key2" ? "progs/w_g_key.mdl" : "progs/w_s_key.mdl"
+      end
+
+      def current_worldtype
+        world = @entities.find { |ent| ent.classname == "worldspawn" }
+        (world&.[]("worldtype") || "0").to_i
+      end
+
+      def key_sound(worldtype)
+        case worldtype
+        when 1
+          "misc/runekey.wav"
+        when 2
+          "misc/basekey.wav"
+        else
+          "misc/medkey.wav"
         end
       end
 

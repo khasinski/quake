@@ -261,12 +261,14 @@ class ItemPickupsTest < Minitest::Test
   def test_pickup_quake_keys
     silver = make_entity("item_key1", Vec3.new(0.0, 0.0, 0.0))
     gold = make_entity("item_key2", Vec3.new(8.0, 0.0, 0.0))
+    gold.instance_variable_set(:@noise, "misc/basekey.wav")
     pickups = Quake::Game::ItemPickups.new([silver, gold])
 
     events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
 
     assert_equal 2, events.size
     assert_equal [:key, :key], events.map { |event| event[:type] }
+    assert_equal ["misc/medkey.wav", "misc/basekey.wav"], events.map { |event| event[:sound] }
     assert @ps.has_key?(:silver)
     assert @ps.has_key?(:gold)
   end

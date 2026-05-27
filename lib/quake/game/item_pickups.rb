@@ -207,7 +207,9 @@ module Quake
           "weapons/pkup.wav"
         when :powerup
           powerup_sound(defn[:powerup])
-        when :key, :sigil
+        when :key
+          ent.instance_variable_get(:@noise) || "misc/medkey.wav"
+        when :sigil
           "misc/runekey.wav"
         end
       end

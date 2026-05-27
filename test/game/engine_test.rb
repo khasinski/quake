@@ -97,6 +97,36 @@ class EngineTest < Minitest::Test
     assert_equal "", dest["model"]
   end
 
+  def test_setup_misc_entities_applies_quake_base_key_models_and_sound
+    engine = Quake::Game::Engine.allocate
+    world = Quake::Entity.new("classname" => "worldspawn", "worldtype" => "2")
+    silver = Quake::Entity.new("classname" => "item_key1")
+    gold = Quake::Entity.new("classname" => "item_key2")
+    engine.instance_variable_set(:@entities, [world, silver, gold])
+
+    engine.send(:setup_misc_entities)
+
+    assert_equal "progs/b_s_key.mdl", silver["model"]
+    assert_equal "progs/b_g_key.mdl", gold["model"]
+    assert_equal "misc/basekey.wav", silver.instance_variable_get(:@noise)
+    assert_equal "misc/basekey.wav", gold.instance_variable_get(:@noise)
+  end
+
+  def test_setup_misc_entities_applies_quake_metal_key_models_and_sound
+    engine = Quake::Game::Engine.allocate
+    world = Quake::Entity.new("classname" => "worldspawn", "worldtype" => "1")
+    silver = Quake::Entity.new("classname" => "item_key1")
+    gold = Quake::Entity.new("classname" => "item_key2")
+    engine.instance_variable_set(:@entities, [world, silver, gold])
+
+    engine.send(:setup_misc_entities)
+
+    assert_equal "progs/m_s_key.mdl", silver["model"]
+    assert_equal "progs/m_g_key.mdl", gold["model"]
+    assert_equal "misc/runekey.wav", silver.instance_variable_get(:@noise)
+    assert_equal "misc/runekey.wav", gold.instance_variable_get(:@noise)
+  end
+
   def test_trigger_teleport_moves_player_to_destination_with_quakec_offset_and_velocity
     engine = build_engine
     skip "pak0.pak not found" unless engine

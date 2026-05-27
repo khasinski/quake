@@ -147,6 +147,30 @@ class BrushEntitiesTest < Minitest::Test
     assert_vec3 Vec3.new(56.0, 0.0, 0.0), door.instance_variable_get(:@open_pos)
   end
 
+  def test_door_uses_quake_sounds_key_for_move_noises
+    silent = entity("classname" => "func_door", "model" => "*1")
+    stone = entity("classname" => "func_door", "model" => "*2", "sounds" => "1")
+    base = entity("classname" => "func_door", "model" => "*3", "sounds" => "2")
+    stone_chain = entity("classname" => "func_door", "model" => "*4", "sounds" => "3")
+    base_chain = entity("classname" => "func_door", "model" => "*5", "sounds" => "4")
+    Quake::Game::BrushEntities.new(
+      [silent, stone, base, stone_chain, base_chain],
+      level_with_models(5, size: Vec3.new(64.0, 16.0, 16.0)),
+      {}
+    )
+
+    assert_equal ["misc/null.wav", "misc/null.wav"],
+                 [silent.instance_variable_get(:@noise1), silent.instance_variable_get(:@noise2)]
+    assert_equal ["doors/drclos4.wav", "doors/doormv1.wav"],
+                 [stone.instance_variable_get(:@noise1), stone.instance_variable_get(:@noise2)]
+    assert_equal ["doors/hydro2.wav", "doors/hydro1.wav"],
+                 [base.instance_variable_get(:@noise1), base.instance_variable_get(:@noise2)]
+    assert_equal ["doors/stndr2.wav", "doors/stndr1.wav"],
+                 [stone_chain.instance_variable_get(:@noise1), stone_chain.instance_variable_get(:@noise2)]
+    assert_equal ["doors/ddoor2.wav", "doors/ddoor1.wav"],
+                 [base_chain.instance_variable_get(:@noise1), base_chain.instance_variable_get(:@noise2)]
+  end
+
   def test_health_door_does_not_open_by_touch_like_quake
     door = entity(
       "classname" => "func_door",

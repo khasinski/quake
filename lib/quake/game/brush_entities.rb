@@ -283,6 +283,7 @@ module Quake
           ent.instance_variable_set(:@open_pos, pos2)
         end
         ent.instance_variable_set(:@max_health, ent.health) if ent.health.positive?
+        apply_door_noise(ent)
 
         if (spawnflags & DOOR_SILVER_KEY) != 0
           ent.instance_variable_set(:@required_key, :silver)
@@ -291,6 +292,23 @@ module Quake
           ent.instance_variable_set(:@required_key, :gold)
           ent.wait = -1.0
         end
+      end
+
+      def apply_door_noise(ent)
+        noise1, noise2 = case ent.sounds
+                         when 1
+                           ["doors/drclos4.wav", "doors/doormv1.wav"]
+                         when 2
+                           ["doors/hydro2.wav", "doors/hydro1.wav"]
+                         when 3
+                           ["doors/stndr2.wav", "doors/stndr1.wav"]
+                         when 4
+                           ["doors/ddoor2.wav", "doors/ddoor1.wav"]
+                         else
+                           ["misc/null.wav", "misc/null.wav"]
+                         end
+        ent.instance_variable_set(:@noise1, noise1)
+        ent.instance_variable_set(:@noise2, noise2)
       end
 
       def setup_secret_door(ent, model)

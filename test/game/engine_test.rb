@@ -109,6 +109,43 @@ class EngineTest < Minitest::Test
     engine&.shutdown
   end
 
+  def test_trigger_push_applies_quakec_velocity_scale
+    engine = build_engine
+    skip "pak0.pak not found" unless engine
+
+    engine.load_map("maps/e1m1.bsp")
+    trigger = Quake::Entity.new(
+      "classname" => "trigger_push",
+      "angle" => "90"
+    )
+
+    engine.send(:handle_trigger, trigger)
+
+    assert_in_delta 0.0, engine.player.velocity.x
+    assert_in_delta 10_000.0, engine.player.velocity.y
+    assert_in_delta 0.0, engine.player.velocity.z
+    refute engine.player.on_ground
+  ensure
+    engine&.shutdown
+  end
+
+  def test_trigger_push_spawnflag_removes_once_trigger
+    engine = build_engine
+    skip "pak0.pak not found" unless engine
+
+    engine.load_map("maps/e1m1.bsp")
+    trigger = Quake::Entity.new(
+      "classname" => "trigger_push",
+      "spawnflags" => "1"
+    )
+
+    engine.send(:handle_trigger, trigger)
+
+    assert trigger.instance_variable_get(:@removed)
+  ensure
+    engine&.shutdown
+  end
+
   private
 
   def build_engine

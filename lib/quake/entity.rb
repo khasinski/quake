@@ -78,6 +78,7 @@ module Quake
       when "func_plat" then "150"
       when "func_button" then "40"
       when "func_train" then "100"
+      when "trigger_push" then "1000"
       else "100"
       end
     end

@@ -314,6 +314,8 @@ module Quake
           teleport_trigger(trigger)
         when "trigger_hurt"
           hurt_trigger(trigger)
+        when "trigger_push"
+          push_trigger(trigger)
         else
           @brush_game.touch_trigger(trigger, activator: trigger)
         end
@@ -368,6 +370,12 @@ module Quake
         dmg = (trigger["dmg"] || "5").to_f
         @player_state.take_damage(dmg)
         trigger.think_time = 1.0
+      end
+
+      def push_trigger(trigger)
+        @player.velocity = trigger.forward_vector * trigger.speed * 10.0
+        @player.on_ground = false
+        trigger.instance_variable_set(:@removed, true) if (trigger.spawnflags & 1) != 0
       end
 
       def fire_weapon

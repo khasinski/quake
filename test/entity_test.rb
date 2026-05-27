@@ -97,6 +97,12 @@ class EntityParserTest < Minitest::Test
     assert_in_delta(-1.0, ent_down.forward_vector.z)
   end
 
+  def test_trigger_push_default_speed_matches_quakec
+    ent = Quake::Entity.new("classname" => "trigger_push")
+
+    assert_equal 1000.0, ent.speed
+  end
+
   def test_parses_real_bsp_entities
     pak_path = File.join(__dir__, "../data/id1/pak0.pak")
     skip "pak0.pak not found" unless File.exist?(pak_path)

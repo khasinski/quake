@@ -301,7 +301,7 @@ module Quake
           # Check if player is near or if targeted
           near_player = near_entity?(ent, player_pos, 128.0)
           triggered = ent.instance_variable_get(:@triggered)
-          if triggered || (!shootable_door?(ent) && near_player && unlock_door?(ent, player_state))
+          if triggered || (touch_activated_door?(ent) && near_player && unlock_door?(ent, player_state))
             ent.state = STATE_OPENING
             ent.instance_variable_set(:@triggered, false)
           end
@@ -607,6 +607,10 @@ module Quake
 
       def toggle_door?(ent)
         ent.classname == "func_door" && (ent.spawnflags & DOOR_TOGGLE) != 0
+      end
+
+      def touch_activated_door?(ent)
+        ent.classname == "func_door" && !ent.targetname && !shootable_door?(ent)
       end
 
       def damage_button(ent, amount)

@@ -45,7 +45,7 @@ class BrushEntitiesTest < Minitest::Test
 
     brush.update(1.0, Vec3.new(32.0, 8.0, 8.0))
 
-    assert door.instance_variable_get(:@triggered)
+    assert_equal :opening, door.state
     assert_equal :open, button.state
   end
 
@@ -100,6 +100,26 @@ class BrushEntitiesTest < Minitest::Test
     brush.update(1.0, Vec3.new(32.0, 8.0, 8.0))
 
     assert_equal :idle, door.state
+  end
+
+  def test_targetnamed_door_does_not_open_by_touch_like_quake
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "targetname" => "door1"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {}
+    )
+
+    brush.update(1.0, Vec3.new(32.0, 8.0, 8.0))
+
+    assert_equal :idle, door.state
+
+    door.instance_variable_set(:@triggered, true)
+    brush.update(0.1, Vec3.new(256.0, 256.0, 256.0))
+
+    assert_equal :opening, door.state
   end
 
   def test_key_door_sets_quake_wait_and_required_key
@@ -716,7 +736,7 @@ class BrushEntitiesTest < Minitest::Test
 
     brush.update(0.01, Vec3::ORIGIN)
 
-    assert door.instance_variable_get(:@triggered)
+    assert_equal :opening, door.state
   end
 
   def test_use_targets_honors_quake_delay_before_killtarget

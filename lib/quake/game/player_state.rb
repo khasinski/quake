@@ -412,12 +412,16 @@ module Quake
         true
       end
 
-      def add_backpack(ammo:, weapon: nil)
+      def add_backpack(ammo:, weapon: nil, water_level: 0)
         ammo.each do |type, amount|
           add_ammo(type, amount) if amount.positive?
         end
 
-        give_weapon(weapon) if weapon
+        if weapon
+          current = @current_weapon
+          give_weapon(weapon)
+          @current_weapon = current if weapon == :lightning_gun && water_level > 1
+        end
         true
       end
 

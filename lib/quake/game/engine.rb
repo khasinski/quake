@@ -156,7 +156,9 @@ module Quake
         @player_state.update_powerups(@game_time)
 
         # Item pickups
-        events = @item_pickups.check_pickups(@player.position, @player_state, game_time: @game_time)
+        events = @item_pickups.check_pickups(
+          @player.position, @player_state, game_time: @game_time, water_level: @player.water_level
+        )
         events.each do |evt|
           process_item_pickup_targets(evt)
           @sound_events&.on_pickup(evt)

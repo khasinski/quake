@@ -86,7 +86,7 @@ module Quake
 
       # Check for pickups near player position. Returns array of pickup
       # event hashes (for sound/effect triggering).
-      def check_pickups(player_pos, player_state, game_time: 0.0)
+      def check_pickups(player_pos, player_state, game_time: 0.0, water_level: 0)
         return [] unless player_state.alive?
 
         events = []
@@ -104,7 +104,7 @@ module Quake
           defn = ITEMS[ent.classname]
           next unless defn
 
-          picked = try_pickup(player_state, defn, ent, game_time: game_time)
+          picked = try_pickup(player_state, defn, ent, game_time: game_time, water_level: water_level)
           if picked
             @picked_up.add(ent.object_id)
             events << {
@@ -125,7 +125,7 @@ module Quake
 
       private
 
-      def try_pickup(ps, defn, ent, game_time:)
+      def try_pickup(ps, defn, ent, game_time:, water_level:)
         case defn[:type]
         when :health
           # Health items: check spawnflags for mega/rotten
@@ -168,7 +168,7 @@ module Quake
           ps.add_sigil(ent.spawnflags)
 
         when :backpack
-          ps.add_backpack(ammo: backpack_ammo(ent), weapon: backpack_weapon(ent))
+          ps.add_backpack(ammo: backpack_ammo(ent), weapon: backpack_weapon(ent), water_level: water_level)
         else
           false
         end

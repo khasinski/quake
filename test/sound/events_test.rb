@@ -23,6 +23,10 @@ class SoundEventsTest < Minitest::Test
     events.on_player(:water_exit)
     events.on_player(:lava_enter)
     events.on_player(:slime_enter)
+    events.on_player(:gasp)
+    events.on_player(:gasp_deep)
+    events.on_player(:drown1)
+    events.on_player(:drown2)
   end
 
   def test_player_water_transition_sounds_match_quake
@@ -33,12 +37,20 @@ class SoundEventsTest < Minitest::Test
     events.on_player(:water_exit)
     events.on_player(:lava_enter)
     events.on_player(:slime_enter)
+    events.on_player(:gasp)
+    events.on_player(:gasp_deep)
+    events.on_player(:drown1)
+    events.on_player(:drown2)
 
     assert_equal [
       "player/inh2o.wav",
       "misc/outwater.wav",
       "player/inlava.wav",
-      "player/slimbrn2.wav"
+      "player/slimbrn2.wav",
+      "player/gasp1.wav",
+      "player/gasp2.wav",
+      "player/drown1.wav",
+      "player/drown2.wav"
     ], mixer.played
   end
 

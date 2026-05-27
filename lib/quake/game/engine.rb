@@ -491,6 +491,11 @@ module Quake
         end
 
         if @player.water_level != 3
+          if @air_finished < @game_time
+            @sound_events&.on_player(:gasp_deep)
+          elsif @air_finished < @game_time + 9.0
+            @sound_events&.on_player(:gasp)
+          end
           @air_finished = @game_time + 12.0
           @drown_damage = 2.0
           return
@@ -502,6 +507,7 @@ module Quake
         @drown_damage += 2.0
         @drown_damage = 10.0 if @drown_damage > 15.0
         @player_state.take_damage(@drown_damage, game_time: @game_time)
+        @sound_events&.on_player(rand > 0.5 ? :drown1 : :drown2)
         @drown_pain_finished = @game_time + 1.0
       end
 

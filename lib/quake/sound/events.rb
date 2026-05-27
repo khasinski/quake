@@ -31,7 +31,11 @@ module Quake
         water_enter: "player/inh2o.wav",
         water_exit: "misc/outwater.wav",
         lava_enter: "player/inlava.wav",
-        slime_enter: "player/slimbrn2.wav"
+        slime_enter: "player/slimbrn2.wav",
+        gasp: "player/gasp1.wav",
+        gasp_deep: "player/gasp2.wav",
+        drown1: "player/drown1.wav",
+        drown2: "player/drown2.wav"
       }.freeze
 
       AMBIENT_SOUNDS = {

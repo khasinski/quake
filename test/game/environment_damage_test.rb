@@ -109,6 +109,47 @@ class EnvironmentDamageTest < Minitest::Test
     assert_equal 90, engine.player_state.health
   end
 
+  def test_drowning_damage_plays_quake_drowning_pain_sound
+    engine = build_engine
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.player.water_level = 3
+    engine.instance_variable_set(:@air_finished, 0.0)
+    engine.game_time = 1.0
+
+    engine.stub(:rand, 0.6) { engine.send(:apply_environment_damage) }
+
+    assert_equal [:drown1], sound_events.player_events
+  end
+
+  def test_surfacing_after_low_air_plays_quake_gasp_sound
+    engine = build_engine
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.player.water_level = 2
+    engine.instance_variable_set(:@air_finished, 5.0)
+    engine.game_time = 1.0
+
+    engine.send(:apply_environment_damage)
+
+    assert_equal [:gasp], sound_events.player_events
+    assert_equal 13.0, engine.instance_variable_get(:@air_finished)
+  end
+
+  def test_surfacing_after_drowning_plays_quake_deep_gasp_sound
+    engine = build_engine
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.player.water_level = 2
+    engine.instance_variable_set(:@air_finished, 0.0)
+    engine.game_time = 1.0
+
+    engine.send(:apply_environment_damage)
+
+    assert_equal [:gasp_deep], sound_events.player_events
+    assert_equal 13.0, engine.instance_variable_get(:@air_finished)
+  end
+
   def test_biosuit_refreshes_air_and_blocks_drowning
     engine = build_engine
     engine.player_state.add_powerup(:biosuit, game_time: 0.0)

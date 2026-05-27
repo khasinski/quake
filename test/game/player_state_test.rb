@@ -95,7 +95,7 @@ class PlayerStateTest < Minitest::Test
   end
 
   def test_weapon_cycling
-    @ps.give_weapon(:nailgun)
+    @ps.give_weapon(:nailgun, ammo_type: :nails, ammo_amount: 1)
     @ps.current_weapon = :shotgun
     @ps.next_weapon
     assert_equal :nailgun, @ps.current_weapon
@@ -103,8 +103,18 @@ class PlayerStateTest < Minitest::Test
     assert_equal :axe, @ps.current_weapon
   end
 
+  def test_weapon_cycling_skips_weapons_without_quakec_required_ammo
+    @ps.give_weapon(:nailgun, ammo_type: :nails, ammo_amount: 0)
+    @ps.give_weapon(:super_nailgun, ammo_type: :nails, ammo_amount: 0)
+    @ps.current_weapon = :shotgun
+
+    @ps.next_weapon
+
+    assert_equal :axe, @ps.current_weapon
+  end
+
   def test_select_weapon
-    @ps.give_weapon(:rocket_launcher)
+    @ps.give_weapon(:rocket_launcher, ammo_type: :rockets, ammo_amount: 1)
     @ps.select_weapon(7)
     assert_equal :rocket_launcher, @ps.current_weapon
   end
@@ -112,6 +122,25 @@ class PlayerStateTest < Minitest::Test
   def test_select_weapon_not_owned
     @ps.select_weapon(7) # rocket launcher, not owned
     assert_equal :shotgun, @ps.current_weapon # unchanged
+  end
+
+  def test_select_weapon_rejects_owned_weapon_without_quakec_required_ammo
+    @ps.give_weapon(:super_shotgun, ammo_type: :shells, ammo_amount: 0)
+    @ps.ammo[:shells] = 1
+    @ps.current_weapon = :shotgun
+
+    @ps.select_weapon(3)
+
+    assert_equal :shotgun, @ps.current_weapon
+  end
+
+  def test_select_weapon_allows_axe_without_ammo
+    @ps.ammo[:shells] = 0
+    @ps.current_weapon = :shotgun
+
+    @ps.select_weapon(1)
+
+    assert_equal :axe, @ps.current_weapon
   end
 
   def test_fire_shotgun_matches_quakec_parameters

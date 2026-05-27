@@ -167,7 +167,7 @@ module Quake
         idx = WEAPONS.index(@current_weapon) || 0
         WEAPONS.size.times do
           idx = (idx + 1) % WEAPONS.size
-          if @weapons_owned.include?(WEAPONS[idx])
+          if selectable_weapon?(WEAPONS[idx])
             @current_weapon = WEAPONS[idx]
             return
           end
@@ -178,7 +178,7 @@ module Quake
         idx = WEAPONS.index(@current_weapon) || 0
         WEAPONS.size.times do
           idx = (idx - 1) % WEAPONS.size
-          if @weapons_owned.include?(WEAPONS[idx])
+          if selectable_weapon?(WEAPONS[idx])
             @current_weapon = WEAPONS[idx]
             return
           end
@@ -189,7 +189,7 @@ module Quake
       def select_weapon(slot)
         slot = slot.clamp(1, WEAPONS.size)
         weapon = WEAPONS[slot - 1]
-        @current_weapon = weapon if @weapons_owned.include?(weapon)
+        @current_weapon = weapon if selectable_weapon?(weapon)
       end
 
       def alive?
@@ -310,6 +310,16 @@ module Quake
         end
 
         [@current_weapon, WEAPON_FIRE[@current_weapon]]
+      end
+
+      def selectable_weapon?(weapon)
+        return false unless @weapons_owned.include?(weapon)
+
+        fire = WEAPON_FIRE[weapon]
+        return false unless fire
+
+        ammo_type = fire[:ammo_type]
+        ammo_type.nil? || @ammo[ammo_type] >= fire[:ammo_cost]
       end
 
       # Add ammo, returns true if picked up

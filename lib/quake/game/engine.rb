@@ -398,6 +398,8 @@ module Quake
           fire_spike(event)
         when :rocket
           fire_rocket(event)
+        when :lightning
+          fire_lightning(event)
         else
           fire_bullets(event)
         end
@@ -469,6 +471,24 @@ module Quake
 
         apply_radius_damage(impact, event.radius_damage, ignore: direct_hit)
         @particles&.explosion(impact)
+      end
+
+      def fire_lightning(event)
+        return unless @level
+
+        src = @player.position + Math::Vec3.new(0.0, 0.0, 16.0)
+        dir = @player.forward
+        solid_brush = @entities.select(&:brush_entity?)
+        trace = Physics::HullTrace.trace_world_and_entities(
+          @level, src, src + dir * event.range, solid_brush, hull_num: 0
+        )
+        max_dist = event.range * trace.fraction
+        entity_hit = trace_damageable_entity(@player.position, dir, max_dist + 4.0)
+        return unless entity_hit
+
+        ent, hit_pos = entity_hit
+        ent.take_damage(event.damage)
+        @particles&.blood(hit_pos, count: event.damage)
       end
 
       def fire_bullets(event)

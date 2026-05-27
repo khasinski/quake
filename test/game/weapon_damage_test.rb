@@ -190,6 +190,48 @@ class WeaponDamageTest < Minitest::Test
     assert_in_delta 46.17, splash.health, 0.01
   end
 
+  def test_lightning_damages_entity_with_quake_damage
+    engine = build_engine
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "100 0 0",
+      "health" => "50"
+    )
+    engine.instance_variable_set(:@entities, [target])
+
+    engine.send(:fire_lightning, lightning_event)
+
+    assert_equal 20.0, target.health
+  end
+
+  def test_lightning_range_is_limited_to_600_units
+    engine = build_engine
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "700 0 0",
+      "health" => "50"
+    )
+    engine.instance_variable_set(:@entities, [target])
+
+    engine.send(:fire_lightning, lightning_event)
+
+    assert_equal 50.0, target.health
+  end
+
+  def test_lightning_world_trace_blocks_entity_damage
+    engine = build_engine(level: blocked_level)
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "100 0 0",
+      "health" => "50"
+    )
+    engine.instance_variable_set(:@entities, [target])
+
+    engine.send(:fire_lightning, lightning_event)
+
+    assert_equal 50.0, target.health
+  end
+
   private
 
   def build_engine(level: open_level)
@@ -267,6 +309,23 @@ class WeaponDamageTest < Minitest::Test
       kick: :small,
       animation_frames: 1..6,
       kind: :rocket
+    )
+  end
+
+  def lightning_event
+    Quake::Game::PlayerState::FireResult.new(
+      weapon: :lightning_gun,
+      sound: "weapons/lhit.wav",
+      pellets: nil,
+      range: 600.0,
+      spread_x: nil,
+      spread_y: nil,
+      damage: 30,
+      damage_variance: nil,
+      radius_damage: nil,
+      kick: :small,
+      animation_frames: 1..4,
+      kind: :lightning
     )
   end
 

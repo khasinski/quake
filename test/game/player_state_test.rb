@@ -239,6 +239,31 @@ class PlayerStateTest < Minitest::Test
     assert_equal 0, @ps.ammo[:rockets]
   end
 
+  def test_fire_lightning_gun_matches_quakec_parameters
+    @ps.give_weapon(:lightning_gun, ammo_type: :cells, ammo_amount: 10)
+
+    event = @ps.fire_current_weapon
+
+    assert_equal :lightning_gun, event.weapon
+    assert_equal :lightning, event.kind
+    assert_equal "weapons/lhit.wav", event.sound
+    assert_equal 600.0, event.range
+    assert_equal 30, event.damage
+    assert_equal :small, event.kick
+    assert_equal [1, 2, 3, 4], event.animation_frames.to_a
+    assert_nil event.pellets
+    assert_equal 9, @ps.ammo[:cells]
+    assert_equal 0.2, @ps.current_weapon_cooldown
+  end
+
+  def test_fire_lightning_gun_requires_cells
+    @ps.give_weapon(:lightning_gun, ammo_type: :cells, ammo_amount: 0)
+
+    refute @ps.can_fire_current_weapon?
+    assert_nil @ps.fire_current_weapon
+    assert_equal 0, @ps.ammo[:cells]
+  end
+
   def test_take_damage_without_armor
     result = @ps.take_damage(5)
 

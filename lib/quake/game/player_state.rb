@@ -107,6 +107,17 @@ module Quake
           kick: :small,
           animation_frames: 1..6,
           kind: :rocket
+        },
+        lightning_gun: {
+          cooldown: 0.2,
+          ammo_type: :cells,
+          ammo_cost: 1,
+          sound: "weapons/lhit.wav",
+          range: 600.0,
+          damage: 30,
+          kick: :small,
+          animation_frames: 1..4,
+          kind: :lightning
         }
       }.freeze
 

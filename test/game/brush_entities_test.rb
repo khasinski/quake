@@ -1242,6 +1242,57 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal 0, wall.frame
   end
 
+  def test_targeted_light_toggles_start_off_spawnflag_like_quake
+    relay = entity(
+      "classname" => "trigger_relay",
+      "target" => "light1"
+    )
+    light = entity(
+      "classname" => "light",
+      "targetname" => "light1",
+      "style" => "32",
+      "spawnflags" => "1"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [relay, light], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([relay, light])
+    )
+    light.lightstyle = "a"
+
+    brush.use_targets(relay, activator: relay)
+
+    assert_equal 0, light.spawnflags
+    assert_equal "m", light.lightstyle
+    refute light.instance_variable_get(:@triggered)
+
+    brush.use_targets(relay, activator: relay)
+
+    assert_equal 1, light.spawnflags
+    assert_equal "a", light.lightstyle
+  end
+
+  def test_targeted_light_below_style_32_does_not_toggle_like_quake
+    relay = entity(
+      "classname" => "trigger_relay",
+      "target" => "light1"
+    )
+    light = entity(
+      "classname" => "light",
+      "targetname" => "light1",
+      "style" => "10"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [relay, light], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([relay, light])
+    )
+
+    brush.use_targets(relay, activator: relay)
+
+    assert_equal 0, light.spawnflags
+    assert_nil light.lightstyle
+    assert light.instance_variable_get(:@triggered)
+  end
+
   def test_episode_gate_removed_until_matching_quake_serverflag_is_set
     open_gate = entity(
       "classname" => "func_episodegate",

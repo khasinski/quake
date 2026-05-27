@@ -657,11 +657,23 @@ module Quake
           when "info_null", "air_bubbles"
             ent.instance_variable_set(:@removed, true)
           when "light"
-            ent.instance_variable_set(:@removed, true) unless ent.targetname
+            if ent.targetname
+              setup_toggle_light(ent)
+            else
+              ent.instance_variable_set(:@removed, true)
+            end
+          when "light_fluoro"
+            setup_toggle_light(ent)
           when "info_teleport_destination"
             setup_teleport_destination(ent)
           end
         end
+      end
+
+      def setup_toggle_light(ent)
+        return if ent.style < 32
+
+        ent.lightstyle = (ent.spawnflags & 1) != 0 ? "a" : "m"
       end
 
       def setup_teleport_destination(ent)

@@ -498,6 +498,33 @@ class WeaponDamageTest < Minitest::Test
     refute targeted.removed?
   end
 
+  def test_targeted_toggle_lights_initialize_quake_lightstyle
+    engine = build_engine
+    off = Quake::Entity.new(
+      "classname" => "light",
+      "targetname" => "toggle_light",
+      "style" => "32",
+      "spawnflags" => "1"
+    )
+    on = Quake::Entity.new(
+      "classname" => "light_fluoro",
+      "targetname" => "toggle_hum",
+      "style" => "33"
+    )
+    static_style = Quake::Entity.new(
+      "classname" => "light",
+      "targetname" => "static_light",
+      "style" => "10"
+    )
+    engine.instance_variable_set(:@entities, [off, on, static_style])
+
+    engine.send(:setup_misc_entities)
+
+    assert_equal "a", off.lightstyle
+    assert_equal "m", on.lightstyle
+    assert_nil static_style.lightstyle
+  end
+
   def test_air_bubbles_removes_itself_on_spawn_like_quake
     engine = build_engine
     bubbles = Quake::Entity.new("classname" => "air_bubbles")

@@ -911,6 +911,11 @@ module Quake
             next
           end
 
+          if toggle_light?(ent)
+            toggle_light(ent)
+            next
+          end
+
           ent.instance_variable_set(:@triggered, true)
           # Reset movement fraction for re-triggering
           ent.instance_variable_set(:@move_fraction, 0.0)
@@ -919,6 +924,20 @@ module Quake
 
       def toggle_frame_bmodel?(ent)
         ["func_wall", "func_episodegate", "func_bossgate"].include?(ent.classname)
+      end
+
+      def toggle_light?(ent)
+        ["light", "light_fluoro"].include?(ent.classname) && ent.style >= 32
+      end
+
+      def toggle_light(ent)
+        if (ent.spawnflags & 1) != 0
+          ent.lightstyle = "m"
+          ent.spawnflags -= 1
+        else
+          ent.lightstyle = "a"
+          ent.spawnflags += 1
+        end
       end
 
       def use_counter(ent, activator:)

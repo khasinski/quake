@@ -9,7 +9,7 @@ module Quake
                   :model_index, :think_time, :state, :move_dir,
                   :target, :targetname, :speed, :wait, :lip, :health,
                   :height, :sounds, :message, :count, :spawnflags, :killtarget,
-                  :frame, :flags, :velocity, :style
+                  :frame, :flags, :velocity, :style, :lightstyle
 
     def initialize(properties = {})
       @properties = properties.dup

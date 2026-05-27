@@ -46,6 +46,35 @@ class EngineTest < Minitest::Test
     engine&.shutdown
   end
 
+  def test_trigger_teleport_moves_player_to_destination_with_quakec_offset_and_velocity
+    engine = build_engine
+    skip "pak0.pak not found" unless engine
+
+    engine.load_map("maps/e1m1.bsp")
+    trigger = Quake::Entity.new(
+      "classname" => "trigger_teleport",
+      "target" => "tele_dest"
+    )
+    dest = Quake::Entity.new(
+      "classname" => "info_teleport_destination",
+      "targetname" => "tele_dest",
+      "origin" => "100 200 300",
+      "angles" => "0 90 0"
+    )
+    engine.entities << trigger
+    engine.entities << dest
+    engine.instance_variable_set(:@target_map, Quake::EntityParser.build_target_map(engine.entities))
+
+    engine.send(:handle_trigger, trigger)
+
+    assert_equal [100.0, 200.0, 327.0], engine.dump_state[:player][:position]
+    assert_in_delta 90.0, engine.player.yaw
+    assert_in_delta 300.0, engine.player.velocity.y
+    refute engine.player.on_ground
+  ensure
+    engine&.shutdown
+  end
+
   private
 
   def build_engine

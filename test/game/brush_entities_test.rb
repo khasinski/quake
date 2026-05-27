@@ -81,6 +81,96 @@ class BrushEntitiesTest < Minitest::Test
     assert_vec3 Vec3.new(0.0, 0.0, 72.0), plat.instance_variable_get(:@open_pos)
   end
 
+  def test_trigger_once_fires_targets_and_disables_touch
+    trigger = entity(
+      "classname" => "trigger_once",
+      "model" => "*1",
+      "target" => "door1"
+    )
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*2",
+      "targetname" => "door1"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [trigger, door], level_with_models(2, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger, door])
+    )
+
+    assert brush.touch_trigger(trigger, activator: trigger)
+
+    assert trigger.instance_variable_get(:@touch_disabled)
+    assert door.instance_variable_get(:@triggered)
+  end
+
+  def test_trigger_multiple_uses_quakec_default_wait
+    trigger = entity(
+      "classname" => "trigger_multiple",
+      "model" => "*1"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [trigger], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger])
+    )
+
+    assert brush.touch_trigger(trigger, activator: trigger)
+
+    assert_in_delta 0.2, trigger.think_time
+    refute trigger.instance_variable_get(:@touch_disabled)
+  end
+
+  def test_use_targets_honors_killtarget
+    trigger = entity(
+      "classname" => "trigger_relay",
+      "killtarget" => "remove_me"
+    )
+    victim = entity(
+      "classname" => "trigger_once",
+      "model" => "*1",
+      "targetname" => "remove_me"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [trigger, victim], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger, victim])
+    )
+
+    brush.use_targets(trigger, activator: trigger)
+
+    assert victim.instance_variable_get(:@removed)
+    assert victim.instance_variable_get(:@touch_disabled)
+  end
+
+  def test_trigger_counter_waits_for_default_two_uses
+    counter = entity(
+      "classname" => "trigger_counter",
+      "targetname" => "counter",
+      "target" => "door1"
+    )
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "targetname" => "door1"
+    )
+    relay = entity(
+      "classname" => "trigger_relay",
+      "target" => "counter"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [counter, door, relay], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([counter, door, relay])
+    )
+
+    assert_equal 2, counter.count
+
+    brush.use_targets(relay, activator: relay)
+    refute door.instance_variable_get(:@triggered)
+    assert_equal 1, counter.count
+
+    brush.use_targets(relay, activator: relay)
+    assert door.instance_variable_get(:@triggered)
+    assert counter.instance_variable_get(:@touch_disabled)
+  end
+
   private
 
   def entity(properties)
@@ -88,17 +178,24 @@ class BrushEntitiesTest < Minitest::Test
   end
 
   def level_with_model(size:)
+    level_with_models(1, size: size)
+  end
+
+  def level_with_models(count, size:)
     mins = Vec3.new(0.0, 0.0, 0.0)
     maxs = size
-    model = Model.new(
-      mins: mins,
-      maxs: maxs,
-      origin: Vec3::ORIGIN,
-      head_nodes: [0, 0, 0, 0],
-      vis_leafs: 0,
-      first_face: 0,
-      num_faces: 0
-    )
+    models = [nil]
+    count.times do
+      models << Model.new(
+        mins: mins,
+        maxs: maxs,
+        origin: Vec3::ORIGIN,
+        head_nodes: [0, 0, 0, 0],
+        vis_leafs: 0,
+        first_face: 0,
+        num_faces: 0
+      )
+    end
     Quake::Bsp::Level.new(
       vertices: [],
       edges: [],
@@ -109,13 +206,17 @@ class BrushEntitiesTest < Minitest::Test
       leafs: [],
       clipnodes: [],
       texinfo: [],
-      models: [nil, model],
+      models: models,
       marksurfaces: [],
       entities: "",
       visibility: "",
       lighting: "",
       textures: []
     )
+  end
+
+  def target_map(entities)
+    Quake::EntityParser.build_target_map(entities)
   end
 
   def assert_vec3(expected, actual)

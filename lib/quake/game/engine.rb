@@ -307,7 +307,13 @@ module Quake
       def handle_trigger(trigger)
         case trigger.classname
         when "trigger_changelevel"
+          @brush_game.use_targets(trigger, activator: trigger)
           queue_changelevel(trigger)
+        when "trigger_teleport"
+          @brush_game.use_targets(trigger, activator: trigger)
+          teleport_trigger(trigger)
+        else
+          @brush_game.touch_trigger(trigger, activator: trigger)
         end
       end
 
@@ -333,6 +339,27 @@ module Quake
         # spawns the next server.  PlayerState is intentionally persistent in
         # load_map, while player/camera are reset to the new info_player_start.
         load_map(next_map)
+      end
+
+      def teleport_trigger(trigger)
+        target = trigger.target
+        raise "trigger_teleport doesn't have target" if target.nil? || target.empty?
+
+        dest = @target_map[target]&.find { |ent| ent.classname == "info_teleport_destination" } ||
+               @target_map[target]&.first
+        raise "couldn't find target" unless dest
+
+        old_pos = @player.position
+        # QuakeC info_teleport_destination shifts origin up by 27 units at spawn.
+        dest_pos = Math::Vec3.new(dest.position.x, dest.position.y, dest.position.z + 27.0)
+        yaw = dest.angles.y.zero? ? dest.angle : dest.angles.y
+        teleport(dest_pos.x, dest_pos.y, dest_pos.z, yaw: yaw, pitch: 0.0)
+
+        forward = @player.forward_flat
+        @player.velocity = forward * 300.0
+        @player.on_ground = false
+        @particles&.teleport_splash(old_pos)
+        @particles&.teleport_splash(dest_pos)
       end
 
       def fire_weapon

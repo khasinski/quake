@@ -32,6 +32,8 @@ module Quake
         end
 
         @brush_entities.each do |ent|
+          update_trigger_cooldown(ent, dt)
+
           case ent.classname
           when "func_door"
             update_door(ent, dt, player_pos)
@@ -92,7 +94,9 @@ module Quake
         @entities.each do |ent|
           next unless ent.classname.start_with?("trigger_")
           next unless ent.brush_entity?
+          next if ent.instance_variable_get(:@removed)
           next if ent.instance_variable_get(:@touch_disabled)
+          next if trigger_cooldown_active?(ent)
 
           model = @level.models[ent.model_index]
           next unless model
@@ -108,9 +112,30 @@ module Quake
              player_pos.y <= origin.y + maxs.y + player_radius &&
              player_pos.z >= origin.z + mins.z - player_radius &&
              player_pos.z <= origin.z + maxs.z + player_radius
-            fire_targets(ent.target) if ent.target
             yield ent if block_given?
           end
+        end
+      end
+
+      # QuakeC SUB_UseTargets, limited to local entity state transitions.
+      # The engine owns side effects like changelevel and teleport movement.
+      def use_targets(source, activator: nil)
+        remove_killtargets(source.killtarget) if source.killtarget
+        fire_targets(source.target, activator: activator || source) if source.target
+      end
+
+      def touch_trigger(ent, activator: nil)
+        case ent.classname
+        when "trigger_once", "trigger_secret"
+          use_targets(ent, activator: activator)
+          ent.instance_variable_set(:@touch_disabled, true)
+          true
+        when "trigger_multiple"
+          use_targets(ent, activator: activator)
+          ent.think_time = ent.wait.positive? ? ent.wait : 0.2
+          true
+        else
+          false
         end
       end
 
@@ -268,7 +293,7 @@ module Quake
           if near_entity?(ent, player_pos, 64.0) || ent.instance_variable_get(:@triggered)
             ent.state = STATE_OPENING
             ent.instance_variable_set(:@triggered, false)
-            fire_targets(ent.target)
+            use_targets(ent, activator: ent)
           end
         when STATE_OPENING
           move_toward(ent, ent.instance_variable_get(:@open_pos), dt)
@@ -347,15 +372,56 @@ module Quake
           player_pos.y <= ent.position.y + model.maxs.y
       end
 
-      def fire_targets(target_name)
+      def update_trigger_cooldown(ent, dt)
+        return unless ent.classname == "trigger_multiple"
+        return unless ent.think_time.positive?
+
+        ent.think_time = [ent.think_time - dt, 0.0].max
+      end
+
+      def trigger_cooldown_active?(ent)
+        ent.classname == "trigger_multiple" && ent.think_time.positive?
+      end
+
+      def remove_killtargets(target_name)
+        @entities.each do |ent|
+          next unless ent.targetname == target_name
+
+          ent.instance_variable_set(:@removed, true)
+          ent.instance_variable_set(:@touch_disabled, true)
+        end
+      end
+
+      def fire_targets(target_name, activator:)
         return unless target_name
 
         targets = @target_map[target_name]
         targets.each do |ent|
+          next if ent.instance_variable_get(:@removed)
+
+          if ent.classname == "trigger_counter"
+            use_counter(ent, activator: activator)
+            next
+          end
+
+          if ent.classname == "trigger_relay"
+            use_targets(ent, activator: activator)
+            next
+          end
+
           ent.instance_variable_set(:@triggered, true)
           # Reset movement fraction for re-triggering
           ent.instance_variable_set(:@move_fraction, 0.0)
         end
+      end
+
+      def use_counter(ent, activator:)
+        ent.count -= 1
+        return if ent.count.negative?
+        return unless ent.count.zero?
+
+        ent.instance_variable_set(:@touch_disabled, true)
+        use_targets(ent, activator: activator)
       end
     end
   end

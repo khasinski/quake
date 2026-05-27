@@ -8,7 +8,7 @@ module Quake
     attr_accessor :properties, :position, :angle, :angles, :classname,
                   :model_index, :think_time, :state, :move_dir,
                   :target, :targetname, :speed, :wait, :lip, :health,
-                  :sounds, :message
+                  :sounds, :message, :count, :spawnflags, :killtarget
 
     def initialize(properties = {})
       @properties = properties
@@ -28,6 +28,7 @@ module Quake
       # Targeting
       @target = properties["target"]
       @targetname = properties["targetname"]
+      @killtarget = properties["killtarget"]
 
       # Movement/behavior
       @speed = (properties["speed"] || default_speed).to_f
@@ -36,6 +37,8 @@ module Quake
       @health = (properties["health"] || "0").to_f
       @sounds = (properties["sounds"] || "0").to_i
       @message = properties["message"]
+      @count = (properties["count"] || default_count).to_i
+      @spawnflags = (properties["spawnflags"] || "0").to_i
 
       # Runtime state
       @state = :idle
@@ -82,6 +85,8 @@ module Quake
     def default_wait
       case @classname
       when "func_button" then "1"
+      when "trigger_multiple" then "0.2"
+      when "trigger_once", "trigger_secret", "trigger_counter" then "-1"
       else "3"
       end
     end
@@ -90,6 +95,13 @@ module Quake
       case @classname
       when "func_button" then "4"
       else "8"
+      end
+    end
+
+    def default_count
+      case @classname
+      when "trigger_counter" then "2"
+      else "0"
       end
     end
   end

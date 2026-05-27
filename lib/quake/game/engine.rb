@@ -906,15 +906,11 @@ module Quake
 
       def setup_key_item(ent)
         worldtype = current_worldtype
-        model = case [ent.classname, worldtype]
-                when ["item_key1", 1] then "progs/m_s_key.mdl"
-                when ["item_key1", 2] then "progs/b_s_key.mdl"
-                when ["item_key2", 1] then "progs/m_g_key.mdl"
-                when ["item_key2", 2] then "progs/b_g_key.mdl"
-                else medieval_key_model(ent)
-                end
-        ent.properties["model"] = model
+        key = key_spawn_fields(ent.classname, worldtype)
+        ent.properties["model"] = key[:model]
         ent.instance_variable_set(:@noise, key_sound(worldtype))
+        ent.instance_variable_set(:@netname, key[:netname])
+        ent.instance_variable_set(:@items, key[:items])
       end
 
       def setup_sigil_item(ent)
@@ -924,7 +920,47 @@ module Quake
       end
 
       def setup_powerup_item(ent)
-        ent.instance_variable_set(:@noise, powerup_sound(ent.classname))
+        powerup = powerup_spawn_fields(ent.classname)
+        ent.instance_variable_set(:@noise, powerup[:noise])
+        ent.instance_variable_set(:@netname, powerup[:netname])
+        ent.instance_variable_set(:@items, powerup[:items])
+        ent.instance_variable_set(:@effects, powerup[:effects]) if powerup[:effects]
+      end
+
+      def key_spawn_fields(classname, worldtype)
+        case [classname, worldtype]
+        when ["item_key1", 1]
+          { model: "progs/m_s_key.mdl", netname: "silver runekey", items: 131_072 }
+        when ["item_key1", 2]
+          { model: "progs/b_s_key.mdl", netname: "silver keycard", items: 131_072 }
+        when ["item_key2", 1]
+          { model: "progs/m_g_key.mdl", netname: "gold runekey", items: 262_144 }
+        when ["item_key2", 2]
+          { model: "progs/b_g_key.mdl", netname: "gold keycard", items: 262_144 }
+        else
+          medieval_key_spawn_fields(classname)
+        end
+      end
+
+      def medieval_key_spawn_fields(classname)
+        if classname == "item_key2"
+          { model: "progs/w_g_key.mdl", netname: "gold key", items: 262_144 }
+        else
+          { model: "progs/w_s_key.mdl", netname: "silver key", items: 131_072 }
+        end
+      end
+
+      def powerup_spawn_fields(classname)
+        case classname
+        when "item_artifact_envirosuit"
+          { noise: "items/suit.wav", netname: "Biosuit", items: 2_097_152 }
+        when "item_artifact_invulnerability"
+          { noise: "items/protect.wav", netname: "Pentagram of Protection", items: 1_048_576, effects: 128 }
+        when "item_artifact_invisibility"
+          { noise: "items/inv1.wav", netname: "Ring of Shadows", items: 524_288 }
+        when "item_artifact_super_damage"
+          { noise: "items/damage.wav", netname: "Quad Damage", items: 4_194_304, effects: 64 }
+        end
       end
 
       def setup_health_item(ent)
@@ -1003,25 +1039,8 @@ module Quake
         end
       end
 
-      def powerup_sound(classname)
-        case classname
-        when "item_artifact_envirosuit"
-          "items/suit.wav"
-        when "item_artifact_invulnerability"
-          "items/protect.wav"
-        when "item_artifact_invisibility"
-          "items/inv1.wav"
-        when "item_artifact_super_damage"
-          "items/damage.wav"
-        end
-      end
-
       def setup_explobox(ent)
         ent.health = 20.0
-      end
-
-      def medieval_key_model(ent)
-        ent.classname == "item_key2" ? "progs/w_g_key.mdl" : "progs/w_s_key.mdl"
       end
 
       def current_worldtype

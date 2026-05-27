@@ -144,6 +144,10 @@ class EngineTest < Minitest::Test
     assert_equal "progs/b_g_key.mdl", gold["model"]
     assert_equal "misc/basekey.wav", silver.instance_variable_get(:@noise)
     assert_equal "misc/basekey.wav", gold.instance_variable_get(:@noise)
+    assert_equal "silver keycard", silver.instance_variable_get(:@netname)
+    assert_equal "gold keycard", gold.instance_variable_get(:@netname)
+    assert_equal 131_072, silver.instance_variable_get(:@items)
+    assert_equal 262_144, gold.instance_variable_get(:@items)
   end
 
   def test_setup_misc_entities_applies_quake_metal_key_models_and_sound
@@ -159,6 +163,10 @@ class EngineTest < Minitest::Test
     assert_equal "progs/m_g_key.mdl", gold["model"]
     assert_equal "misc/runekey.wav", silver.instance_variable_get(:@noise)
     assert_equal "misc/runekey.wav", gold.instance_variable_get(:@noise)
+    assert_equal "silver runekey", silver.instance_variable_get(:@netname)
+    assert_equal "gold runekey", gold.instance_variable_get(:@netname)
+    assert_equal 131_072, silver.instance_variable_get(:@items)
+    assert_equal 262_144, gold.instance_variable_get(:@items)
   end
 
   def test_setup_misc_entities_requires_quake_sigil_spawnflags
@@ -184,19 +192,26 @@ class EngineTest < Minitest::Test
   def test_setup_misc_entities_applies_quake_powerup_sounds
     engine = Quake::Game::Engine.allocate
     powerups = {
-      "item_artifact_super_damage" => "items/damage.wav",
-      "item_artifact_invulnerability" => "items/protect.wav",
-      "item_artifact_envirosuit" => "items/suit.wav",
-      "item_artifact_invisibility" => "items/inv1.wav"
-    }.map do |classname, sound|
-      [Quake::Entity.new("classname" => classname), sound]
+      "item_artifact_super_damage" => ["items/damage.wav", "Quad Damage", 4_194_304, 64],
+      "item_artifact_invulnerability" => ["items/protect.wav", "Pentagram of Protection", 1_048_576, 128],
+      "item_artifact_envirosuit" => ["items/suit.wav", "Biosuit", 2_097_152, nil],
+      "item_artifact_invisibility" => ["items/inv1.wav", "Ring of Shadows", 524_288, nil]
+    }.map do |classname, fields|
+      [Quake::Entity.new("classname" => classname), fields]
     end
     engine.instance_variable_set(:@entities, powerups.map(&:first))
 
     engine.send(:setup_misc_entities)
 
-    powerups.each do |ent, sound|
+    powerups.each do |ent, (sound, netname, items, effects)|
       assert_equal sound, ent.instance_variable_get(:@noise)
+      assert_equal netname, ent.instance_variable_get(:@netname)
+      assert_equal items, ent.instance_variable_get(:@items)
+      if effects
+        assert_equal effects, ent.instance_variable_get(:@effects)
+      else
+        assert_nil ent.instance_variable_get(:@effects)
+      end
     end
   end
 

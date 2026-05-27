@@ -132,6 +132,24 @@ class BrushEntitiesTest < Minitest::Test
     refute door.instance_variable_get(:@triggered)
   end
 
+  def test_shootable_button_uses_damage_attacker_as_quake_activator
+    button = entity(
+      "classname" => "func_button",
+      "model" => "*1",
+      "health" => "4",
+      "message" => "Button fired"
+    )
+    player = entity("classname" => "player")
+    brush = Quake::Game::BrushEntities.new(
+      [button], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {}
+    )
+
+    assert brush.damage_brush_entity(button, 4.0, activator: player)
+    brush.update(2.0, Vec3.new(128.0, 128.0, 128.0))
+
+    assert_equal "Button fired", player.instance_variable_get(:@centerprint)
+  end
+
   def test_door_uses_quakec_default_wait_lip_and_move_distance
     door = entity(
       "classname" => "func_door",

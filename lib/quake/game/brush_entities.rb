@@ -200,7 +200,7 @@ module Quake
       end
 
       def damage_brush_entity(ent, amount, activator: nil)
-        return damage_button(ent, amount) if ent.classname == "func_button"
+        return damage_button(ent, amount, activator: activator) if ent.classname == "func_button"
         return damage_door(ent, amount) if regular_door?(ent)
         return damage_secret_door(ent, activator: activator) if secret_door?(ent)
         return false unless ["trigger_once", "trigger_multiple", "trigger_secret"].include?(ent.classname)
@@ -596,7 +596,12 @@ module Quake
           if ent.instance_variable_get(:@move_fraction) >= 1.0
             ent.state = STATE_OPEN
             ent.think_time = ent.wait
-            use_targets(ent, activator: ent)
+            activator = ent.instance_variable_get(:@button_activator) ||
+                        ent.instance_variable_get(:@trigger_activator) ||
+                        ent
+            use_targets(ent, activator: activator)
+            ent.instance_variable_set(:@button_activator, nil)
+            ent.instance_variable_set(:@trigger_activator, nil)
             ent.frame = 1
           end
         when STATE_OPEN
@@ -929,7 +934,7 @@ module Quake
         ent.classname == "func_door" || ent.instance_variable_get(:@regular_door)
       end
 
-      def damage_button(ent, amount)
+      def damage_button(ent, amount, activator: nil)
         return false unless shootable_button?(ent)
         return true if ent.instance_variable_get(:@shot_disabled)
 
@@ -938,6 +943,7 @@ module Quake
 
         ent.health = ent.instance_variable_get(:@max_health)
         ent.instance_variable_set(:@shot_disabled, true)
+        ent.instance_variable_set(:@button_activator, activator) if activator
         ent.state = STATE_OPENING unless [STATE_OPENING, STATE_OPEN].include?(ent.state)
         ent.instance_variable_set(:@move_fraction, 0.0)
         true
@@ -1138,6 +1144,7 @@ module Quake
           end
 
           ent.instance_variable_set(:@triggered, true)
+          ent.instance_variable_set(:@trigger_activator, activator)
           # Reset movement fraction for re-triggering
           ent.instance_variable_set(:@move_fraction, 0.0)
         end

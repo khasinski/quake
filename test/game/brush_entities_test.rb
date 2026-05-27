@@ -226,6 +226,7 @@ class BrushEntitiesTest < Minitest::Test
     assert brush.touch_trigger(trigger, activator: trigger)
 
     assert trigger.instance_variable_get(:@touch_disabled)
+    assert trigger.instance_variable_get(:@removed)
     assert door.instance_variable_get(:@triggered)
   end
 
@@ -409,6 +410,7 @@ class BrushEntitiesTest < Minitest::Test
     brush.use_targets(relay, activator: relay)
     assert door.instance_variable_get(:@triggered)
     assert counter.instance_variable_get(:@touch_disabled)
+    assert counter.instance_variable_get(:@removed)
   end
 
   private

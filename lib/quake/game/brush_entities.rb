@@ -131,6 +131,7 @@ module Quake
         when "trigger_once", "trigger_secret"
           use_targets(ent, activator: activator)
           ent.instance_variable_set(:@touch_disabled, true)
+          ent.instance_variable_set(:@removed, true)
           true
         when "trigger_multiple"
           use_targets(ent, activator: activator)
@@ -500,6 +501,7 @@ module Quake
         return unless ent.count.zero?
 
         ent.instance_variable_set(:@touch_disabled, true)
+        ent.instance_variable_set(:@removed, true)
         use_targets(ent, activator: activator)
       end
     end

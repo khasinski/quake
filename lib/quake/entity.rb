@@ -8,7 +8,8 @@ module Quake
     attr_accessor :properties, :position, :angle, :angles, :classname,
                   :model_index, :think_time, :state, :move_dir,
                   :target, :targetname, :speed, :wait, :lip, :health,
-                  :height, :sounds, :message, :count, :spawnflags, :killtarget
+                  :height, :sounds, :message, :count, :spawnflags, :killtarget,
+                  :frame
 
     def initialize(properties = {})
       @properties = properties.dup
@@ -46,6 +47,7 @@ module Quake
       @sounds = (@properties["sounds"] || "0").to_i
       @message = @properties["message"]
       @count = quake_int("count", default_count, zero_defaults_for: ["trigger_counter"])
+      @frame = quake_int("frame", default_frame)
 
       # Runtime state
       @state = :idle
@@ -200,6 +202,16 @@ module Quake
       when "item_weapon" then legacy_weapon_ammo_model
       when "misc_explobox" then "maps/b_explob.bsp"
       when "misc_explobox2" then "maps/b_exbox2.bsp"
+      when "light_globe" then "progs/s_light.spr"
+      when "light_torch_small_walltorch" then "progs/flame.mdl"
+      when "light_flame_large_yellow", "light_flame_small_yellow", "light_flame_small_white" then "progs/flame2.mdl"
+      end
+    end
+
+    def default_frame
+      case @classname
+      when "light_flame_large_yellow" then "1"
+      else "0"
       end
     end
 

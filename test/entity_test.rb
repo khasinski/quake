@@ -231,6 +231,21 @@ class EntityParserTest < Minitest::Test
                  Quake::Entity.new("classname" => "item_weapon", "spawnflags" => "7")["model"]
   end
 
+  def test_light_spawn_defaults_supply_quake_models_and_frame
+    assert_equal "progs/s_light.spr", Quake::Entity.new("classname" => "light_globe")["model"]
+    assert_equal "progs/flame.mdl", Quake::Entity.new("classname" => "light_torch_small_walltorch")["model"]
+
+    large = Quake::Entity.new("classname" => "light_flame_large_yellow")
+    small = Quake::Entity.new("classname" => "light_flame_small_yellow")
+    white = Quake::Entity.new("classname" => "light_flame_small_white")
+
+    assert_equal "progs/flame2.mdl", large["model"]
+    assert_equal "progs/flame2.mdl", small["model"]
+    assert_equal "progs/flame2.mdl", white["model"]
+    assert_equal 1, large.frame
+    assert_equal 0, small.frame
+  end
+
   def test_parses_real_bsp_entities
     pak_path = File.join(__dir__, "../data/id1/pak0.pak")
     skip "pak0.pak not found" unless File.exist?(pak_path)

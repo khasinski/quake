@@ -55,7 +55,7 @@ module Quake
           case ent.classname
           when "func_door", "door"
             if secret_door?(ent)
-              update_secret_door(ent)
+              update_secret_door(ent, player_pos, player_state)
             else
               update_door(ent, dt, player_pos, player_state)
             end
@@ -66,7 +66,7 @@ module Quake
           when "func_train", "train", "misc_teleporttrain"
             update_train(ent, dt, player_pos, player_state)
           when "func_door_secret"
-            update_secret_door(ent)
+            update_secret_door(ent, player_pos, player_state)
           end
         end
 
@@ -1004,13 +1004,15 @@ module Quake
         true
       end
 
-      def update_secret_door(ent)
+      def update_secret_door(ent, player_pos, player_state = nil)
         if ent.instance_variable_get(:@triggered)
           ent.instance_variable_set(:@triggered, false)
           use_secret_door(ent, activator: ent)
         end
 
         case ent.state
+        when STATE_IDLE, STATE_CLOSED
+          touch_door_message(ent, player_state) if near_entity?(ent, player_pos, 128.0)
         when STATE_OPENING
           move_toward(ent, ent.instance_variable_get(:@open_pos), @time_step)
           advance_secret_door(ent) if ent.instance_variable_get(:@move_fraction) >= 1.0

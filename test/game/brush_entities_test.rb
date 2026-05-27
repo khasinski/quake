@@ -417,6 +417,23 @@ class BrushEntitiesTest < Minitest::Test
     assert target.instance_variable_get(:@triggered)
   end
 
+  def test_secret_door_touch_prints_quake_message_without_opening
+    door = entity(
+      "classname" => "func_door_secret",
+      "model" => "*1",
+      "message" => "A secret door opens"
+    )
+    player_state = Quake::Game::PlayerState.new
+    brush = Quake::Game::BrushEntities.new(
+      [door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {}
+    )
+
+    brush.update(0.1, Vec3.new(32.0, 8.0, 8.0), player_state: player_state)
+
+    assert_equal :idle, door.state
+    assert_equal "A secret door opens", player_state.instance_variable_get(:@centerprint)
+  end
+
   def test_secret_door_calculates_quake_destinations_from_angle_and_size
     door = entity(
       "classname" => "func_door_secret",

@@ -107,6 +107,7 @@ module Quake
           picked = try_pickup(player_state, defn, ent, game_time: game_time, water_level: water_level)
           if picked
             @picked_up.add(ent.object_id)
+            hide_picked_item(ent, defn)
             events << {
               classname: ent.classname,
               type: defn[:type],
@@ -121,6 +122,14 @@ module Quake
 
       def picked_up?(entity)
         @picked_up.include?(entity.object_id)
+      end
+
+      def hide_picked_item(ent, defn)
+        if defn[:type] == :backpack
+          ent.instance_variable_set(:@removed, true)
+        else
+          ent.properties["model"] = ""
+        end
       end
 
       private

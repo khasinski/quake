@@ -20,6 +20,8 @@ class ItemPickupsTest < Minitest::Test
     assert_equal :health, events[0][:type]
     assert_equal "items/health1.wav", events[0][:sound]
     assert_equal 100, @ps.health
+    assert_equal "", ent["model"]
+    refute ent.removed?
   end
 
   def test_pickup_health_already_full
@@ -29,6 +31,7 @@ class ItemPickupsTest < Minitest::Test
     events = pickups.check_pickups(Vec3.new(100.0, 200.0, 0.0), @ps)
     assert_empty events
     refute pickups.picked_up?(ent)
+    refute_empty ent["model"]
   end
 
   def test_pickup_out_of_range
@@ -384,6 +387,7 @@ class ItemPickupsTest < Minitest::Test
     assert_equal 40, @ps.ammo[:nails]
     assert_equal 5, @ps.ammo[:rockets]
     assert_equal 7, @ps.ammo[:cells]
+    assert ent.removed?
   end
 
   def test_pickup_backpack_caps_ammo_and_grants_quake_weapon_bit

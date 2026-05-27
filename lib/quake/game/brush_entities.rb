@@ -862,6 +862,7 @@ module Quake
       end
 
       def touch_onlyregistered(ent, activator:)
+        return false unless activator&.classname == "player"
         return true if ent.instance_variable_get(:@attack_finished).to_f > @time
 
         ent.instance_variable_set(:@attack_finished, @time + 2.0)

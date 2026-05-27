@@ -206,6 +206,7 @@ module Quake
       when "light_torch_small_walltorch" then "progs/flame.mdl"
       when "light_flame_large_yellow", "light_flame_small_yellow", "light_flame_small_white" then "progs/flame2.mdl"
       when "viewthing" then "progs/player.mdl"
+      when "misc_teleporttrain" then "progs/teleport.mdl"
       end
     end
 

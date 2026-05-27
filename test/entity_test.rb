@@ -250,6 +250,13 @@ class EntityParserTest < Minitest::Test
     assert_equal "progs/player.mdl", Quake::Entity.new("classname" => "viewthing")["model"]
   end
 
+  def test_misc_teleporttrain_spawn_default_supplies_quake_model_and_speed
+    ent = Quake::Entity.new("classname" => "misc_teleporttrain")
+
+    assert_equal "progs/teleport.mdl", ent["model"]
+    assert_equal 100.0, ent.speed
+  end
+
   def test_parses_real_bsp_entities
     pak_path = File.join(__dir__, "../data/id1/pak0.pak")
     skip "pak0.pak not found" unless File.exist?(pak_path)

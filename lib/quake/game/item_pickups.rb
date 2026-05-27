@@ -20,10 +20,10 @@ module Quake
         "item_armorInv" => { type: :armor, points: 200, armor_type: 3 }, # red
 
         # Ammo
-        "item_shells" => { type: :ammo, ammo_type: :shells, amount: 20 },
-        "item_spikes" => { type: :ammo, ammo_type: :nails, amount: 25 },
-        "item_rockets" => { type: :ammo, ammo_type: :rockets, amount: 5 },
-        "item_cells" => { type: :ammo, ammo_type: :cells, amount: 6 },
+        "item_shells" => { type: :ammo, ammo_type: :shells, amount: 20, big_amount: 40 },
+        "item_spikes" => { type: :ammo, ammo_type: :nails, amount: 25, big_amount: 50 },
+        "item_rockets" => { type: :ammo, ammo_type: :rockets, amount: 5, big_amount: 10 },
+        "item_cells" => { type: :ammo, ammo_type: :cells, amount: 6, big_amount: 12 },
 
         # Weapons (give weapon + starting ammo)
         "weapon_supershotgun" => {
@@ -118,7 +118,8 @@ module Quake
           ps.add_armor(defn[:points], defn[:armor_type])
 
         when :ammo
-          ps.add_ammo(defn[:ammo_type], defn[:amount])
+          amount = ammo_amount(defn, ent)
+          ps.add_ammo(defn[:ammo_type], amount)
 
         when :weapon
           ps.give_weapon(defn[:weapon],
@@ -130,6 +131,15 @@ module Quake
           true
         else
           false
+        end
+      end
+
+      def ammo_amount(defn, ent)
+        flags = (ent["spawnflags"] || "0").to_i
+        if flags & 1 != 0
+          defn.fetch(:big_amount, defn[:amount])
+        else
+          defn[:amount]
         end
       end
     end

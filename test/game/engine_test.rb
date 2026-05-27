@@ -518,6 +518,20 @@ class EngineTest < Minitest::Test
     engine&.shutdown
   end
 
+  def test_trigger_hurt_zero_dmg_uses_quake_default
+    engine = Quake::Game::Engine.allocate
+    engine.instance_variable_set(:@game_time, 0.0)
+    engine.instance_variable_set(:@player_state, Quake::Game::PlayerState.new)
+    trigger = Quake::Entity.new(
+      "classname" => "trigger_hurt",
+      "dmg" => "0"
+    )
+
+    engine.send(:hurt_trigger, trigger)
+
+    assert_equal 95, engine.player_state.health
+  end
+
   def test_trigger_hurt_respects_active_invulnerability
     engine = build_engine
     skip "pak0.pak not found" unless engine

@@ -1751,6 +1751,20 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal 0.0, trigger.think_time
   end
 
+  def test_trigger_hurt_zero_damage_uses_quake_default_on_spawn
+    trigger = entity(
+      "classname" => "trigger_hurt",
+      "model" => "*1",
+      "dmg" => "0"
+    )
+
+    Quake::Game::BrushEntities.new(
+      [trigger], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)), {}
+    )
+
+    assert_equal "5", trigger["dmg"]
+  end
+
   def test_health_trigger_multiple_is_not_fired_by_touch
     trigger = entity(
       "classname" => "trigger_multiple",

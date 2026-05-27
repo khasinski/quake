@@ -459,10 +459,14 @@ module Quake
       end
 
       def hurt_trigger(trigger)
-        dmg = (trigger["dmg"] || "5").to_f
-        damage_player(dmg, pain_sound: true)
+        damage_player(trigger_hurt_damage(trigger), pain_sound: true)
         trigger.instance_variable_set(:@touch_disabled, true)
         trigger.think_time = 1.0
+      end
+
+      def trigger_hurt_damage(trigger)
+        dmg = trigger["dmg"].to_f
+        dmg.zero? ? 5.0 : dmg
       end
 
       def push_trigger(trigger)

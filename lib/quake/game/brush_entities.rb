@@ -237,6 +237,8 @@ module Quake
           setup_teleport_trigger(ent)
         when "trigger_changelevel"
           setup_changelevel_trigger(ent)
+        when "trigger_hurt"
+          setup_hurt_trigger(ent)
         when "trigger_setskill"
           remove_entity(ent)
         when "trigger_once", "trigger_multiple"
@@ -266,6 +268,10 @@ module Quake
 
       def setup_changelevel_trigger(ent)
         raise "trigger_changelevel doesn't have map" if ent["map"].nil? || ent["map"].empty?
+      end
+
+      def setup_hurt_trigger(ent)
+        ent.properties["dmg"] = "5" if ent["dmg"].nil? || ent["dmg"].to_f.zero?
       end
 
       def init_moving_entity(ent, mins)

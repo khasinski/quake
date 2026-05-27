@@ -883,6 +883,8 @@ module Quake
             setup_powerup_item(ent)
           when "item_health"
             setup_health_item(ent)
+          when "item_shells", "item_spikes", "item_rockets", "item_cells", "item_weapon"
+            setup_ammo_item(ent)
           when "info_null", "air_bubbles", "noclass"
             ent.instance_variable_set(:@removed, true)
           when "light"
@@ -933,6 +935,43 @@ module Quake
           "items/r_item2.wav"
         else
           "items/health1.wav"
+        end
+      end
+
+      def setup_ammo_item(ent)
+        ammo = ammo_spawn_fields(ent)
+        return unless ammo
+
+        ent.instance_variable_set(:@aflag, ammo[:amount])
+        ent.instance_variable_set(:@weapon, ammo[:weapon])
+        ent.instance_variable_set(:@netname, ammo[:netname])
+      end
+
+      def ammo_spawn_fields(ent)
+        big = (ent.spawnflags & 1) != 0
+        case ent.classname
+        when "item_shells"
+          { weapon: 1, netname: "shells", amount: big ? 40 : 20 }
+        when "item_spikes"
+          { weapon: 2, netname: "nails", amount: big ? 50 : 25 }
+        when "item_rockets"
+          { weapon: 3, netname: "rockets", amount: big ? 10 : 5 }
+        when "item_cells"
+          { weapon: 4, netname: "cells", amount: big ? 12 : 6 }
+        when "item_weapon"
+          legacy_weapon_spawn_fields(ent)
+        end
+      end
+
+      def legacy_weapon_spawn_fields(ent)
+        flags = ent.spawnflags
+        big = (flags & 8) != 0
+        if (flags & 2) != 0
+          { weapon: 3, netname: "rockets", amount: big ? 10 : 5 }
+        elsif (flags & 4) != 0
+          { weapon: 2, netname: "spikes", amount: big ? 40 : 20 }
+        elsif (flags & 1) != 0
+          { weapon: 1, netname: "shells", amount: big ? 40 : 20 }
         end
       end
 

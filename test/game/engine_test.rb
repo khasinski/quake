@@ -219,6 +219,38 @@ class EngineTest < Minitest::Test
     end
   end
 
+  def test_setup_misc_entities_applies_quake_ammo_spawn_fields
+    engine = Quake::Game::Engine.allocate
+    ammo_items = {
+      Quake::Entity.new("classname" => "item_shells") => [1, 20, "shells"],
+      Quake::Entity.new("classname" => "item_shells", "spawnflags" => "1") => [1, 40, "shells"],
+      Quake::Entity.new("classname" => "item_spikes", "spawnflags" => "1") => [2, 50, "nails"],
+      Quake::Entity.new("classname" => "item_rockets", "spawnflags" => "1") => [3, 10, "rockets"],
+      Quake::Entity.new("classname" => "item_cells", "spawnflags" => "1") => [4, 12, "cells"]
+    }
+    engine.instance_variable_set(:@entities, ammo_items.keys)
+
+    engine.send(:setup_misc_entities)
+
+    ammo_items.each do |ent, (weapon, aflag, netname)|
+      assert_equal weapon, ent.instance_variable_get(:@weapon)
+      assert_equal aflag, ent.instance_variable_get(:@aflag)
+      assert_equal netname, ent.instance_variable_get(:@netname)
+    end
+  end
+
+  def test_setup_misc_entities_applies_quake_legacy_item_weapon_spawn_fields
+    engine = Quake::Game::Engine.allocate
+    item = Quake::Entity.new("classname" => "item_weapon", "spawnflags" => "7")
+    engine.instance_variable_set(:@entities, [item])
+
+    engine.send(:setup_misc_entities)
+
+    assert_equal 3, item.instance_variable_get(:@weapon)
+    assert_equal 5, item.instance_variable_get(:@aflag)
+    assert_equal "rockets", item.instance_variable_get(:@netname)
+  end
+
   def test_trigger_teleport_moves_player_to_destination_with_quakec_offset_and_velocity
     engine = build_engine
     skip "pak0.pak not found" unless engine

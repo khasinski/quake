@@ -187,6 +187,9 @@ module Quake
       end
 
       def ammo_amount(defn, ent)
+        aflag = ent.instance_variable_get(:@aflag)
+        return aflag if aflag
+
         flags = (ent["spawnflags"] || "0").to_i
         if flags & 1 != 0
           defn.fetch(:big_amount, defn[:amount])
@@ -196,6 +199,9 @@ module Quake
       end
 
       def legacy_weapon_ammo(ent)
+        spawned = legacy_spawned_ammo(ent)
+        return spawned if spawned
+
         flags = (ent["spawnflags"] || "0").to_i
         big = (flags & 8) != 0
         if (flags & 2) != 0
@@ -205,6 +211,19 @@ module Quake
         elsif (flags & 1) != 0
           { type: :shells, amount: big ? 40 : 20 }
         end
+      end
+
+      def legacy_spawned_ammo(ent)
+        weapon = ent.instance_variable_get(:@weapon)
+        amount = ent.instance_variable_get(:@aflag)
+        return unless weapon && amount
+
+        type = case weapon
+               when 1 then :shells
+               when 2 then :nails
+               when 3 then :rockets
+               end
+        type && { type: type, amount: amount }
       end
 
       def pickup_sound(defn, ent)

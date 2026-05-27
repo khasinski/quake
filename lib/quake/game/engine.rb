@@ -656,7 +656,7 @@ module Quake
             setup_fireball_emitter(ent)
           when "misc_noisemaker"
             setup_noisemaker(ent)
-          when "info_null", "air_bubbles"
+          when "info_null", "air_bubbles", "noclass"
             ent.instance_variable_set(:@removed, true)
           when "light"
             if ent.targetname

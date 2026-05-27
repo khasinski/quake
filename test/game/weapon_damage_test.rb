@@ -535,6 +535,16 @@ class WeaponDamageTest < Minitest::Test
     assert bubbles.removed?
   end
 
+  def test_noclass_removes_itself_on_spawn_like_quake
+    engine = build_engine
+    noclass = Quake::Entity.new("classname" => "noclass")
+    engine.instance_variable_set(:@entities, [noclass])
+
+    engine.send(:setup_misc_entities)
+
+    assert noclass.removed?
+  end
+
   def test_misc_noisemaker_uses_quake_initial_think_and_reschedule
     engine = build_engine
     sound_events = NoisemakerSoundEvents.new

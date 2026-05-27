@@ -293,6 +293,60 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 20.0, target.health
   end
 
+  def test_lightning_side_trace_damages_entity
+    engine = build_engine
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "100 32 0",
+      "health" => "50"
+    )
+    engine.instance_variable_set(:@entities, [target])
+
+    engine.send(:fire_lightning, lightning_event)
+
+    assert_equal 20.0, target.health
+  end
+
+  def test_lightning_does_not_damage_same_entity_on_multiple_traces
+    engine = build_engine
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "100 0 0",
+      "health" => "100"
+    )
+    engine.instance_variable_set(:@entities, [target])
+
+    engine.send(:fire_lightning, lightning_event)
+
+    assert_equal 70.0, target.health
+  end
+
+  def test_lightning_can_damage_three_distinct_entities
+    engine = build_engine
+    center = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "100 0 0",
+      "health" => "50"
+    )
+    left = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "120 32 0",
+      "health" => "50"
+    )
+    right = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "140 -32 0",
+      "health" => "50"
+    )
+    engine.instance_variable_set(:@entities, [center, left, right])
+
+    engine.send(:fire_lightning, lightning_event)
+
+    assert_equal 20.0, center.health
+    assert_equal 20.0, left.health
+    assert_equal 20.0, right.health
+  end
+
   def test_lightning_range_is_limited_to_600_units
     engine = build_engine
     target = Quake::Entity.new(

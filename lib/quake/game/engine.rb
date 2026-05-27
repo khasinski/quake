@@ -474,13 +474,38 @@ module Quake
         trace = Physics::HullTrace.trace_world_and_entities(
           @level, src, src + dir * event.range, solid_brush, hull_num: 0
         )
-        max_dist = event.range * trace.fraction
-        entity_hit = trace_damageable_entity(@player.position, dir, max_dist + 4.0)
-        return unless entity_hit
+        lightning_damage(@player.position, trace.end_pos + dir * 4.0, event.damage)
+      end
 
-        ent, hit_pos = entity_hit
-        ent.take_damage(event.damage)
-        @particles&.blood(hit_pos, count: event.damage)
+      def lightning_damage(src, dst, damage)
+        dir = (dst - src).normalize
+        right = Math::Vec3.new(-dir.y, dir.x, 0.0)
+        right = @player.right if right.length.zero?
+        offsets = [
+          Math::Vec3::ORIGIN,
+          right.normalize * 16.0,
+          right.normalize * -16.0
+        ]
+        hit_entities = []
+
+        offsets.each do |offset|
+          hit = trace_lightning_damage(src + offset, dst + offset, hit_entities)
+          next unless hit
+
+          ent, hit_pos = hit
+          ent.take_damage(damage)
+          hit_entities << ent
+          @particles&.blood(hit_pos, count: damage)
+        end
+      end
+
+      def trace_lightning_damage(src, dst, hit_entities)
+        dir = (dst - src).normalize
+        solid_brush = @entities.select(&:brush_entity?)
+        trace = Physics::HullTrace.trace_world_and_entities(
+          @level, src, dst, solid_brush, hull_num: 0
+        )
+        trace_damageable_entity(src, dir, (dst - src).length * trace.fraction, ignore: hit_entities)
       end
 
       def fire_grenade(event)
@@ -658,13 +683,14 @@ module Quake
         2.0 * (rand - 0.5)
       end
 
-      def trace_damageable_entity(src, dir, max_dist)
+      def trace_damageable_entity(src, dir, max_dist, ignore: [])
         best_ent = nil
         best_t = max_dist
 
         @entities.each do |ent|
           next unless ent.damageable?
           next if ent.brush_entity?
+          next if ignore.include?(ent)
 
           hit_t = ray_aabb(src, dir, ent.position + ENTITY_HULL_MINS, ent.position + ENTITY_HULL_MAXS)
           next unless hit_t

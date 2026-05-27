@@ -147,6 +147,15 @@ class SoundEventsTest < Minitest::Test
     ], mixer.played
   end
 
+  def test_trigger_push_player_plays_quake_windfly_sound
+    mixer = FakeMixer.new
+    events = Quake::Sound::Events.new(mixer)
+
+    events.on_trigger_push_player
+
+    assert_equal ["ambience/windfly.wav"], mixer.played
+  end
+
   def test_pickup_sounds_defined
     assert Quake::Sound::Events::PICKUP_SOUNDS[:health]
     assert Quake::Sound::Events::PICKUP_SOUNDS[:weapon]

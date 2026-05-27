@@ -101,6 +101,12 @@ module Quake
         NOISEMAKER_SOUNDS.each { |sound| @mixer.play(sound) }
       end
 
+      def on_trigger_push_player
+        return unless @mixer&.loaded?
+
+        @mixer.play("ambience/windfly.wav")
+      end
+
       def on_ambient_entity(entity)
         return unless @mixer&.loaded?
         return if entity.classname == "trigger_teleport" && (entity.spawnflags & 2) != 0

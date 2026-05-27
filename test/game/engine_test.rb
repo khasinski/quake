@@ -416,6 +416,29 @@ class EngineTest < Minitest::Test
     engine&.shutdown
   end
 
+  def test_trigger_push_plays_quake_windfly_sound_with_player_cooldown
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player_state = Quake::Game::PlayerState.new
+    sound_events = FakeSoundEvents.new
+    trigger = Quake::Entity.new(
+      "classname" => "trigger_push",
+      "angle" => "90"
+    )
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.game_time = 1.0
+
+    engine.send(:push_trigger, trigger)
+    engine.game_time = 2.49
+    engine.send(:push_trigger, trigger)
+    engine.game_time = 2.51
+    engine.send(:push_trigger, trigger)
+
+    assert_equal 2, sound_events.trigger_push_players
+  end
+
   def test_load_map_applies_spawn_defaults_before_model_cache
     engine = build_engine
     skip "pak0.pak not found" unless engine
@@ -460,14 +483,19 @@ class EngineTest < Minitest::Test
   end
 
   class FakeSoundEvents
-    attr_reader :ambient_entities
+    attr_reader :ambient_entities, :trigger_push_players
 
     def initialize
       @ambient_entities = []
+      @trigger_push_players = 0
     end
 
     def on_ambient_entity(entity)
       @ambient_entities << entity
+    end
+
+    def on_trigger_push_player
+      @trigger_push_players += 1
     end
   end
 end

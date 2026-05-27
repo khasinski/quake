@@ -103,6 +103,24 @@ class EntityParserTest < Minitest::Test
     assert_equal 1000.0, ent.speed
   end
 
+  def test_trigger_monsterjump_uses_quake_default_speed_and_height
+    ent = Quake::Entity.new("classname" => "trigger_monsterjump")
+
+    assert_equal 200.0, ent.speed
+    assert_equal 200.0, ent.height
+  end
+
+  def test_trigger_monsterjump_height_key_overrides_quake_default
+    ent = Quake::Entity.new(
+      "classname" => "trigger_monsterjump",
+      "speed" => "320",
+      "height" => "480"
+    )
+
+    assert_equal 320.0, ent.speed
+    assert_equal 480.0, ent.height
+  end
+
   def test_damageable_entity_takes_damage_and_marks_removed_when_killed
     ent = Quake::Entity.new(
       "classname" => "monster_army",

@@ -8,7 +8,7 @@ module Quake
     attr_accessor :properties, :position, :angle, :angles, :classname,
                   :model_index, :think_time, :state, :move_dir,
                   :target, :targetname, :speed, :wait, :lip, :health,
-                  :sounds, :message, :count, :spawnflags, :killtarget
+                  :height, :sounds, :message, :count, :spawnflags, :killtarget
 
     def initialize(properties = {})
       @properties = properties.dup
@@ -37,6 +37,7 @@ module Quake
       @wait = (@properties["wait"] || default_wait).to_f
       @lip = (@properties["lip"] || default_lip).to_f
       @health = (@properties["health"] || default_health).to_f
+      @height = (@properties["height"] || default_height).to_f
       @sounds = (@properties["sounds"] || "0").to_i
       @message = @properties["message"]
       @count = (@properties["count"] || default_count).to_i
@@ -99,6 +100,7 @@ module Quake
       when "func_button" then "40"
       when "func_train" then "100"
       when "trigger_push" then "1000"
+      when "trigger_monsterjump" then "200"
       else "100"
       end
     end
@@ -122,6 +124,13 @@ module Quake
     def default_count
       case @classname
       when "trigger_counter" then "2"
+      else "0"
+      end
+    end
+
+    def default_height
+      case @classname
+      when "trigger_monsterjump" then "200"
       else "0"
       end
     end

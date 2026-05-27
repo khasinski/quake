@@ -874,11 +874,31 @@ module Quake
       def use_counter(ent, activator:)
         ent.count -= 1
         return if ent.count.negative?
-        return unless ent.count.zero?
+        unless ent.count.zero?
+          centerprint_counter_message(ent, activator, counter_remaining_message(ent.count))
+          return
+        end
 
+        centerprint_counter_message(ent, activator, "Sequence completed!")
         ent.instance_variable_set(:@touch_disabled, true)
         ent.instance_variable_set(:@removed, true)
         use_targets(ent, activator: activator)
+      end
+
+      def centerprint_counter_message(ent, activator, message)
+        return unless activator&.classname == "player"
+        return if (ent.spawnflags & 1) != 0
+
+        activator.instance_variable_set(:@centerprint, message)
+      end
+
+      def counter_remaining_message(count)
+        case count
+        when 3 then "Only 3 more to go..."
+        when 2 then "Only 2 more to go..."
+        when 1 then "Only 1 more to go..."
+        else "There are more to go..."
+        end
       end
     end
   end

@@ -1167,6 +1167,83 @@ class BrushEntitiesTest < Minitest::Test
     assert counter.instance_variable_get(:@removed)
   end
 
+  def test_trigger_counter_prints_quake_remaining_and_complete_messages_to_player
+    counter = entity(
+      "classname" => "trigger_counter",
+      "targetname" => "counter",
+      "target" => "door1",
+      "count" => "3"
+    )
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "targetname" => "door1"
+    )
+    relay = entity(
+      "classname" => "trigger_relay",
+      "target" => "counter"
+    )
+    player = entity("classname" => "player")
+    brush = Quake::Game::BrushEntities.new(
+      [counter, door, relay], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([counter, door, relay])
+    )
+
+    brush.use_targets(relay, activator: player)
+    assert_equal "Only 2 more to go...", player.instance_variable_get(:@centerprint)
+
+    brush.use_targets(relay, activator: player)
+    assert_equal "Only 1 more to go...", player.instance_variable_get(:@centerprint)
+
+    brush.use_targets(relay, activator: player)
+    assert_equal "Sequence completed!", player.instance_variable_get(:@centerprint)
+    assert door.instance_variable_get(:@triggered)
+  end
+
+  def test_trigger_counter_remaining_message_for_four_or_more_matches_quake
+    counter = entity(
+      "classname" => "trigger_counter",
+      "targetname" => "counter",
+      "count" => "5"
+    )
+    relay = entity(
+      "classname" => "trigger_relay",
+      "target" => "counter"
+    )
+    player = entity("classname" => "player")
+    brush = Quake::Game::BrushEntities.new(
+      [counter, relay], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([counter, relay])
+    )
+
+    brush.use_targets(relay, activator: player)
+
+    assert_equal "There are more to go...", player.instance_variable_get(:@centerprint)
+  end
+
+  def test_trigger_counter_nomessage_spawnflag_suppresses_quake_messages
+    counter = entity(
+      "classname" => "trigger_counter",
+      "targetname" => "counter",
+      "count" => "2",
+      "spawnflags" => "1"
+    )
+    relay = entity(
+      "classname" => "trigger_relay",
+      "target" => "counter"
+    )
+    player = entity("classname" => "player")
+    brush = Quake::Game::BrushEntities.new(
+      [counter, relay], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([counter, relay])
+    )
+
+    brush.use_targets(relay, activator: player)
+    brush.use_targets(relay, activator: player)
+
+    assert_nil player.instance_variable_get(:@centerprint)
+  end
+
   private
 
   def entity(properties)

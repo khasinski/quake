@@ -854,7 +854,7 @@ class WeaponDamageTest < Minitest::Test
 
     assert_equal 0, player_state.ammo[:cells]
     assert_in_delta 50.05, target.health, 0.01
-    assert_in_delta 0.2, engine.instance_variable_get(:@attack_finished), 0.000001
+    assert_in_delta 0.1, engine.instance_variable_get(:@attack_finished), 0.000001
   end
 
   def test_lightning_at_feet_water_level_uses_normal_beam

@@ -116,7 +116,7 @@ module Quake
           kind: :rocket
         },
         lightning_gun: {
-          cooldown: 0.2,
+          cooldown: 0.1,
           ammo_type: :cells,
           ammo_cost: 1,
           sound: "weapons/lhit.wav",

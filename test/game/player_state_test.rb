@@ -372,7 +372,7 @@ class PlayerStateTest < Minitest::Test
     assert_equal [1, 2, 3, 4], event.animation_frames.to_a
     assert_nil event.pellets
     assert_equal 9, @ps.ammo[:cells]
-    assert_equal 0.2, @ps.current_weapon_cooldown
+    assert_equal 0.1, @ps.current_weapon_cooldown
   end
 
   def test_fire_lightning_gun_requires_cells

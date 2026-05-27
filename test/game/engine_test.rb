@@ -161,6 +161,26 @@ class EngineTest < Minitest::Test
     assert_equal "misc/runekey.wav", gold.instance_variable_get(:@noise)
   end
 
+  def test_setup_misc_entities_requires_quake_sigil_spawnflags
+    engine = Quake::Game::Engine.allocate
+    sigil = Quake::Entity.new("classname" => "item_sigil")
+    engine.instance_variable_set(:@entities, [sigil])
+
+    error = assert_raises(RuntimeError) { engine.send(:setup_misc_entities) }
+
+    assert_equal "no spawnflags", error.message
+  end
+
+  def test_setup_misc_entities_applies_quake_sigil_sound
+    engine = Quake::Game::Engine.allocate
+    sigil = Quake::Entity.new("classname" => "item_sigil", "spawnflags" => "4")
+    engine.instance_variable_set(:@entities, [sigil])
+
+    engine.send(:setup_misc_entities)
+
+    assert_equal "misc/runekey.wav", sigil.instance_variable_get(:@noise)
+  end
+
   def test_trigger_teleport_moves_player_to_destination_with_quakec_offset_and_velocity
     engine = build_engine
     skip "pak0.pak not found" unless engine

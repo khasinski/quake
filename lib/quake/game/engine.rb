@@ -876,6 +876,8 @@ module Quake
             setup_explobox(ent)
           when "item_key1", "item_key2"
             setup_key_item(ent)
+          when "item_sigil"
+            setup_sigil_item(ent)
           when "info_null", "air_bubbles", "noclass"
             ent.instance_variable_set(:@removed, true)
           when "light"
@@ -903,6 +905,12 @@ module Quake
                 end
         ent.properties["model"] = model
         ent.instance_variable_set(:@noise, key_sound(worldtype))
+      end
+
+      def setup_sigil_item(ent)
+        raise "no spawnflags" if ent.spawnflags.zero?
+
+        ent.instance_variable_set(:@noise, "misc/runekey.wav")
       end
 
       def setup_explobox(ent)

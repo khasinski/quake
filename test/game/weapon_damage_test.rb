@@ -100,6 +100,7 @@ class WeaponDamageTest < Minitest::Test
     engine.send(:fire_bullets, fire_event(pellets: 5, spread_x: 0.0, spread_y: 0.0))
 
     assert box.removed?
+    assert_equal "explo_box", box.classname
     assert target.health < 200.0
   end
 

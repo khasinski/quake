@@ -155,6 +155,15 @@ class SoundEventsTest < Minitest::Test
     assert Quake::Sound::Events::PICKUP_SOUNDS[:powerup]
   end
 
+  def test_pickup_event_uses_quake_event_sound_when_present
+    mixer = FakeMixer.new
+    events = Quake::Sound::Events.new(mixer)
+
+    events.on_pickup({ type: :powerup, sound: "items/damage.wav" })
+
+    assert_equal ["items/damage.wav"], mixer.played
+  end
+
   class FakeMixer
     attr_reader :played
 

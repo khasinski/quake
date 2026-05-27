@@ -18,6 +18,7 @@ class ItemPickupsTest < Minitest::Test
 
     assert_equal 1, events.size
     assert_equal :health, events[0][:type]
+    assert_equal "items/health1.wav", events[0][:sound]
     assert_equal 100, @ps.health
   end
 
@@ -191,6 +192,7 @@ class ItemPickupsTest < Minitest::Test
 
     events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 7.0)
     assert_equal 1, events.size
+    assert_equal "items/r_item2.wav", events[0][:sound]
     assert_equal 200, @ps.health
     assert_equal 12.0, @ps.megahealth_rot_time
   end
@@ -202,7 +204,27 @@ class ItemPickupsTest < Minitest::Test
     @ps.health = 90
     events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
     assert_equal 1, events.size
+    assert_equal "items/r_item1.wav", events[0][:sound]
     assert_equal 100, @ps.health # 90 + 15 capped at 100
+  end
+
+  def test_powerup_pickup_events_use_quake_sounds
+    powerups = {
+      "item_artifact_super_damage" => "items/damage.wav",
+      "item_artifact_invulnerability" => "items/protect.wav",
+      "item_artifact_envirosuit" => "items/suit.wav",
+      "item_artifact_invisibility" => "items/inv1.wav"
+    }
+
+    powerups.each do |classname, sound|
+      ps = Quake::Game::PlayerState.new
+      ent = make_entity(classname, Vec3.new(0.0, 0.0, 0.0))
+      pickups = Quake::Game::ItemPickups.new([ent])
+
+      events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), ps, game_time: 2.0)
+
+      assert_equal sound, events.fetch(0).fetch(:sound)
+    end
   end
 
   def test_pickup_powerup_sets_quake_finished_time

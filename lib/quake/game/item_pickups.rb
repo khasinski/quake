@@ -107,7 +107,12 @@ module Quake
           picked = try_pickup(player_state, defn, ent, game_time: game_time)
           if picked
             @picked_up.add(ent.object_id)
-            events << { classname: ent.classname, type: defn[:type], entity: ent }
+            events << {
+              classname: ent.classname,
+              type: defn[:type],
+              entity: ent,
+              sound: pickup_sound(defn, ent)
+            }
           end
         end
 
@@ -187,6 +192,47 @@ module Quake
           { type: :nails, amount: big ? 40 : 20 }
         elsif (flags & 1) != 0
           { type: :shells, amount: big ? 40 : 20 }
+        end
+      end
+
+      def pickup_sound(defn, ent)
+        case defn[:type]
+        when :health
+          health_sound(ent)
+        when :armor
+          "items/armor1.wav"
+        when :ammo, :legacy_weapon_ammo, :backpack
+          "weapons/lock4.wav"
+        when :weapon
+          "weapons/pkup.wav"
+        when :powerup
+          powerup_sound(defn[:powerup])
+        when :key, :sigil
+          "misc/runekey.wav"
+        end
+      end
+
+      def health_sound(ent)
+        flags = (ent["spawnflags"] || "0").to_i
+        if flags & 1 != 0
+          "items/r_item1.wav"
+        elsif flags & 2 != 0
+          "items/r_item2.wav"
+        else
+          "items/health1.wav"
+        end
+      end
+
+      def powerup_sound(powerup)
+        case powerup
+        when :biosuit
+          "items/suit.wav"
+        when :pentagram
+          "items/protect.wav"
+        when :ring
+          "items/inv1.wav"
+        when :quad
+          "items/damage.wav"
         end
       end
 

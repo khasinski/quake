@@ -67,7 +67,7 @@ module Quake
 
       def on_pickup(event)
         return unless @mixer&.loaded?
-        sound = PICKUP_SOUNDS[event[:type]]
+        sound = event[:sound] || PICKUP_SOUNDS[event[:type]]
         @mixer.play(sound) if sound
       end
 

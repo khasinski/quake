@@ -752,7 +752,7 @@ module Quake
 
         @entities.each do |ent|
           next unless ent.damageable?
-          next if ent.brush_entity? && !ent.classname.start_with?("trigger_")
+          next if ent.brush_entity? && !damageable_brush_entity?(ent)
           next if ent.equal?(ignore)
 
           damage_pos = damageable_position(ent)
@@ -807,7 +807,7 @@ module Quake
       end
 
       def damage_entity(ent, amount)
-        return true if ent.brush_entity? && @brush_game&.damage_trigger(ent, amount, activator: @player)
+        return true if ent.brush_entity? && @brush_game&.damage_brush_entity(ent, amount, activator: @player)
 
         ent.take_damage(amount)
       end
@@ -838,7 +838,7 @@ module Quake
 
       def damageable_bounds(ent)
         if ent.brush_entity?
-          return nil unless ent.classname.start_with?("trigger_")
+          return nil unless damageable_brush_entity?(ent)
 
           model = @level.models[ent.model_index]
           return nil unless model
@@ -850,12 +850,16 @@ module Quake
       end
 
       def damageable_position(ent)
-        if ent.brush_entity? && ent.classname.start_with?("trigger_")
+        if ent.brush_entity? && damageable_brush_entity?(ent)
           model = @level.models[ent.model_index]
           return ent.position + (model.mins + model.maxs) * 0.5 if model
         end
 
         ent.position
+      end
+
+      def damageable_brush_entity?(ent)
+        ent.classname.start_with?("trigger_") || ent.classname == "func_button"
       end
 
       def ray_aabb(origin, dir, mins, maxs)

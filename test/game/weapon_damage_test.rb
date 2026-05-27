@@ -78,6 +78,37 @@ class WeaponDamageTest < Minitest::Test
     assert door.instance_variable_get(:@triggered)
   end
 
+  def test_bullets_activate_shootable_button_after_it_reaches_pressed_position
+    engine = build_engine(level: open_level_with_trigger_model)
+    button = Quake::Entity.new(
+      "classname" => "func_button",
+      "model" => "*1",
+      "target" => "door1",
+      "health" => "4",
+      "angle" => "0"
+    )
+    door = Quake::Entity.new(
+      "classname" => "func_door",
+      "targetname" => "door1"
+    )
+    entities = [button, door]
+    target_map = Quake::EntityParser.build_target_map(entities)
+    engine.instance_variable_set(:@entities, entities)
+    engine.instance_variable_set(:@brush_game, Quake::Game::BrushEntities.new(entities, engine.level, target_map))
+
+    engine.send(:fire_bullets, fire_event(pellets: 1, spread_x: 0.0, spread_y: 0.0))
+
+    assert_equal 4.0, button.health
+    assert_equal :opening, button.state
+    refute button.removed?
+    refute door.instance_variable_get(:@triggered)
+
+    engine.brush_game.update(1.0, Vec3::ORIGIN)
+
+    assert_equal :open, button.state
+    assert door.instance_variable_get(:@triggered)
+  end
+
   def test_fall_damage_matches_quake_landing_threshold
     engine = build_engine
     engine.instance_variable_set(:@jump_flag, -651.0)

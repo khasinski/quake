@@ -162,6 +162,11 @@ module Quake
       end
 
       def damage_trigger(ent, amount, activator: nil)
+        damage_brush_entity(ent, amount, activator: activator)
+      end
+
+      def damage_brush_entity(ent, amount, activator: nil)
+        return damage_button(ent, amount) if ent.classname == "func_button"
         return false unless ["trigger_once", "trigger_multiple", "trigger_secret"].include?(ent.classname)
         return false unless ent.health.positive?
 
@@ -268,6 +273,7 @@ module Quake
         move_dist -= ent.lip
 
         ent.instance_variable_set(:@open_pos, ent.position + dir * move_dist)
+        ent.instance_variable_set(:@max_health, ent.health) if ent.health.positive?
       end
 
       def setup_train(ent, model)
@@ -353,7 +359,8 @@ module Quake
       def update_button(ent, dt, player_pos)
         case ent.state
         when STATE_IDLE, STATE_CLOSED
-          if near_entity?(ent, player_pos, 64.0) || ent.instance_variable_get(:@triggered)
+          if (!shootable_button?(ent) && near_entity?(ent, player_pos, 64.0)) ||
+             ent.instance_variable_get(:@triggered)
             ent.state = STATE_OPENING
             ent.instance_variable_set(:@triggered, false)
           end
@@ -373,6 +380,7 @@ module Quake
           move_toward(ent, ent.instance_variable_get(:@closed_pos), dt)
           if ent.instance_variable_get(:@move_fraction) >= 1.0
             ent.state = STATE_CLOSED
+            ent.instance_variable_set(:@shot_disabled, false)
           end
         end
       end
@@ -575,6 +583,24 @@ module Quake
         return unless ent.health <= 0.0
 
         ent.health = max_health
+      end
+
+      def shootable_button?(ent)
+        ent.classname == "func_button" && ent.instance_variable_get(:@max_health).to_f.positive?
+      end
+
+      def damage_button(ent, amount)
+        return false unless shootable_button?(ent)
+        return true if ent.instance_variable_get(:@shot_disabled)
+
+        ent.health -= amount.to_f
+        return true if ent.health.positive?
+
+        ent.health = ent.instance_variable_get(:@max_health)
+        ent.instance_variable_set(:@shot_disabled, true)
+        ent.state = STATE_OPENING unless [STATE_OPENING, STATE_OPEN].include?(ent.state)
+        ent.instance_variable_set(:@move_fraction, 0.0)
+        true
       end
 
       def remove_killtargets(target_name)

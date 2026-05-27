@@ -201,7 +201,7 @@ module Quake
 
       def damage_brush_entity(ent, amount, activator: nil)
         return damage_button(ent, amount, activator: activator) if ent.classname == "func_button"
-        return damage_door(ent, amount) if regular_door?(ent)
+        return damage_door(ent, amount, activator: activator) if regular_door?(ent)
         return damage_secret_door(ent, activator: activator) if secret_door?(ent)
         return false unless ["trigger_once", "trigger_multiple", "trigger_secret"].include?(ent.classname)
         return false unless ent.health.positive?
@@ -511,8 +511,11 @@ module Quake
           near_player = near_entity?(ent, player_pos, 128.0)
           triggered = ent.instance_variable_get(:@triggered)
           if triggered || (touch_activated_door?(ent) && near_player && unlock_door?(ent, player_state))
+            activator = ent.instance_variable_get(:@trigger_activator) || player_state || ent
             ent.state = STATE_OPENING
+            use_door_targets(ent, activator: activator)
             ent.instance_variable_set(:@triggered, false)
+            ent.instance_variable_set(:@trigger_activator, nil)
           end
         when STATE_OPENING
           move_toward(ent, ent.instance_variable_get(:@open_pos), dt)
@@ -805,6 +808,22 @@ module Quake
         end
       end
 
+      def use_door_targets(ent, activator:)
+        delay = (ent["delay"] || "0").to_f
+        if delay.positive?
+          @delayed_uses << {
+            remaining: delay,
+            message: nil,
+            killtarget: ent.killtarget,
+            target: ent.target,
+            activator: activator
+          }
+          return
+        end
+
+        fire_use_targets(ent.killtarget, ent.target, activator: activator, message: nil)
+      end
+
       def touch_onlyregistered(ent, activator:)
         return true if ent.instance_variable_get(:@attack_finished).to_f > @time
 
@@ -949,7 +968,7 @@ module Quake
         true
       end
 
-      def damage_door(ent, amount)
+      def damage_door(ent, amount, activator: nil)
         return false unless shootable_door?(ent)
         return true if ent.instance_variable_get(:@shot_disabled)
 
@@ -958,7 +977,11 @@ module Quake
 
         ent.health = ent.instance_variable_get(:@max_health)
         ent.instance_variable_set(:@shot_disabled, true)
-        ent.state = STATE_OPENING unless [STATE_OPENING, STATE_OPEN].include?(ent.state)
+        ent.instance_variable_set(:@trigger_activator, activator) if activator
+        unless [STATE_OPENING, STATE_OPEN].include?(ent.state)
+          ent.state = STATE_OPENING
+          use_door_targets(ent, activator: activator || ent)
+        end
         ent.instance_variable_set(:@move_fraction, 0.0)
         true
       end

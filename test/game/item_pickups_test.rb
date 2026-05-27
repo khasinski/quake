@@ -81,6 +81,18 @@ class ItemPickupsTest < Minitest::Test
     assert_equal :axe, @ps.current_weapon
   end
 
+  def test_pickup_cells_does_not_auto_switch_to_lightning_underwater_like_quake
+    @ps.give_weapon(:lightning_gun, ammo_type: :cells, ammo_amount: 0)
+    @ps.current_weapon = :shotgun
+    ent = make_entity("item_cells", Vec3.new(0.0, 0.0, 0.0))
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, water_level: 2)
+
+    assert_equal 6, @ps.ammo[:cells]
+    assert_equal :shotgun, @ps.current_weapon
+  end
+
   def test_pickup_big_shells_uses_quake_spawnflag_amount
     ent = make_entity("item_shells", Vec3.new(0.0, 0.0, 0.0), "spawnflags" => "1")
     pickups = Quake::Game::ItemPickups.new([ent])
@@ -146,6 +158,17 @@ class ItemPickupsTest < Minitest::Test
     assert_includes @ps.weapons_owned, :nailgun
     assert_equal :nailgun, @ps.current_weapon
     assert_equal 30, @ps.ammo[:nails]
+  end
+
+  def test_pickup_lightning_weapon_does_not_switch_underwater_like_quake
+    ent = make_entity("weapon_lightning", Vec3.new(0.0, 0.0, 0.0))
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, water_level: 2)
+
+    assert_includes @ps.weapons_owned, :lightning_gun
+    assert_equal 15, @ps.ammo[:cells]
+    assert_equal :shotgun, @ps.current_weapon
   end
 
   def test_pickup_not_repeated

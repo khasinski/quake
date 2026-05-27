@@ -426,7 +426,7 @@ module Quake
       end
 
       # Give weapon, returns true if picked up (always true for new weapons)
-      def give_weapon(weapon, ammo_type: nil, ammo_amount: 0)
+      def give_weapon(weapon, ammo_type: nil, ammo_amount: 0, water_level: 0)
         had_weapon = @weapons_owned.include?(weapon)
         @weapons_owned.add(weapon)
 
@@ -436,7 +436,10 @@ module Quake
         end
 
         if !had_weapon
-          @current_weapon = weapon if weapon_pickup_rank(weapon) < weapon_pickup_rank(@current_weapon)
+          if weapon_pickup_rank(weapon) < weapon_pickup_rank(@current_weapon) &&
+             !(weapon == :lightning_gun && water_level > 1)
+            @current_weapon = weapon
+          end
           true
         else
           ammo_picked

@@ -147,16 +147,17 @@ module Quake
 
         when :ammo
           amount = ammo_amount(defn, ent)
-          ps.add_ammo(defn[:ammo_type], amount, auto_switch: true)
+          ps.add_ammo(defn[:ammo_type], amount, auto_switch: true, water_level: water_level)
 
         when :legacy_weapon_ammo
           ammo = legacy_weapon_ammo(ent)
-          ammo && ps.add_ammo(ammo[:type], ammo[:amount], auto_switch: true)
+          ammo && ps.add_ammo(ammo[:type], ammo[:amount], auto_switch: true, water_level: water_level)
 
         when :weapon
           ps.give_weapon(defn[:weapon],
                          ammo_type: defn[:ammo_type],
-                         ammo_amount: defn[:ammo_amount])
+                         ammo_amount: defn[:ammo_amount],
+                         water_level: water_level)
 
         when :powerup
           ps.add_powerup(defn[:powerup], game_time: game_time)

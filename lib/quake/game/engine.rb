@@ -330,6 +330,7 @@ module Quake
       Projectile = Data.define(
         :kind, :position, :velocity, :damage, :damage_variance, :radius_damage, :explode_at
       )
+      WeaponSound = Data.define(:sound)
 
       def build_renderers
         @tex_manager = Renderer::GLTextureManager.new(@level, @palette)
@@ -654,7 +655,7 @@ module Quake
         return unless event
 
         @attack_finished = @game_time + @player_state.current_weapon_cooldown
-        @sound_events&.on_weapon_fire(event)
+        play_weapon_fire_sound(event)
         @viewmodel&.play_attack(event.animation_frames)
         case event.kind
         when :axe
@@ -690,8 +691,33 @@ module Quake
         cells = @player_state.ammo[:cells]
         @player_state.ammo[:cells] = 0
         @attack_finished = @game_time + @player_state.current_weapon_cooldown
+        play_lightning_start_sound
         @viewmodel&.play_attack(PlayerState::WEAPON_FIRE.dig(:lightning_gun, :animation_frames))
         apply_radius_damage(@player.position, 35.0 * cells)
+      end
+
+      def play_weapon_fire_sound(event)
+        if event.kind == :lightning
+          play_lightning_weapon_sounds
+        else
+          @sound_events&.on_weapon_fire(event)
+        end
+      end
+
+      def play_lightning_weapon_sounds
+        play_lightning_start_sound
+
+        return unless (@lightning_hit_sound_finished || 0.0) < @game_time
+
+        @lightning_hit_sound_finished = @game_time + 0.6
+        @sound_events&.on_weapon_fire(WeaponSound.new(sound: "weapons/lhit.wav"))
+      end
+
+      def play_lightning_start_sound
+        if (@lightning_attack_active_until || 0.0) < @game_time
+          @sound_events&.on_weapon_fire(WeaponSound.new(sound: "weapons/lstart.wav"))
+        end
+        @lightning_attack_active_until = @game_time + 0.2
       end
 
       def fire_axe(event)

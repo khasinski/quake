@@ -907,6 +907,46 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 20.0, target.health
   end
 
+  def test_lightning_weapon_sounds_match_quake_start_and_hit_throttle
+    engine = build_engine
+    sound_events = FakeSoundEvents.new
+    player_state = Quake::Game::PlayerState.new
+    player_state.give_weapon(:lightning_gun, ammo_type: :cells, ammo_amount: 10)
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.instance_variable_set(:@player_state, player_state)
+
+    engine.game_time = 1.0
+    engine.send(:fire_weapon)
+    engine.game_time = 1.1
+    engine.send(:fire_weapon)
+    engine.game_time = 1.5
+    engine.send(:fire_weapon)
+    engine.game_time = 1.61
+    engine.send(:fire_weapon)
+
+    assert_equal [
+      "weapons/lstart.wav",
+      "weapons/lhit.wav",
+      "weapons/lstart.wav",
+      "weapons/lhit.wav"
+    ], sound_events.weapon_sounds
+  end
+
+  def test_underwater_lightning_plays_quake_start_sound_before_discharge
+    engine = build_engine
+    sound_events = FakeSoundEvents.new
+    player_state = Quake::Game::PlayerState.new
+    player_state.give_weapon(:lightning_gun, ammo_type: :cells, ammo_amount: 4)
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.player.water_level = 2
+    engine.game_time = 1.0
+
+    engine.send(:fire_weapon)
+
+    assert_equal ["weapons/lstart.wav"], sound_events.weapon_sounds
+  end
+
   def test_grenade_launcher_spawns_quake_projectile
     engine = build_engine
 
@@ -1008,15 +1048,20 @@ class WeaponDamageTest < Minitest::Test
   end
 
   class FakeSoundEvents
-    attr_reader :player_events, :grenade_events
+    attr_reader :player_events, :grenade_events, :weapon_sounds
 
     def initialize
       @player_events = []
       @grenade_events = []
+      @weapon_sounds = []
     end
 
     def on_player(event)
       @player_events << event
+    end
+
+    def on_weapon_fire(event)
+      @weapon_sounds << event.sound
     end
 
     def on_grenade_bounce

@@ -173,6 +173,19 @@ class ItemPickupsTest < Minitest::Test
     assert pickups.picked_up?(ent)
   end
 
+  def test_pickup_owned_better_weapon_switches_like_quake
+    @ps.give_weapon(:lightning_gun, ammo_type: :cells, ammo_amount: 100)
+    @ps.current_weapon = :shotgun
+    ent = make_entity("weapon_lightning", Vec3.new(0.0, 0.0, 0.0))
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, water_level: 1)
+
+    assert_equal :lightning_gun, @ps.current_weapon
+    assert_equal 100, @ps.ammo[:cells]
+    assert pickups.picked_up?(ent)
+  end
+
   def test_pickup_lightning_weapon_does_not_switch_underwater_like_quake
     ent = make_entity("weapon_lightning", Vec3.new(0.0, 0.0, 0.0))
     pickups = Quake::Game::ItemPickups.new([ent])

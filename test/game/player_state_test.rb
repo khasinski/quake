@@ -170,6 +170,16 @@ class PlayerStateTest < Minitest::Test
     assert_equal 200, @ps.ammo[:nails]
   end
 
+  def test_give_weapon_already_owned_better_weapon_switches_like_quake
+    @ps.give_weapon(:lightning_gun, ammo_type: :cells, ammo_amount: 100)
+    @ps.current_weapon = :shotgun
+
+    assert @ps.give_weapon(:lightning_gun, ammo_type: :cells, ammo_amount: 15)
+
+    assert_equal :lightning_gun, @ps.current_weapon
+    assert_equal 100, @ps.ammo[:cells]
+  end
+
   def test_weapon_cycling
     @ps.give_weapon(:nailgun, ammo_type: :nails, ammo_amount: 1)
     @ps.current_weapon = :shotgun

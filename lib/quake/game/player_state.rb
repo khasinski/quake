@@ -33,6 +33,41 @@ module Quake
         lightning_gun:    :cells
       }.freeze
 
+      # QuakeC weapons.qc: W_Attack/W_FireShotgun.
+      WEAPON_FIRE = {
+        shotgun: {
+          cooldown: 0.5,
+          ammo_type: :shells,
+          ammo_cost: 1,
+          sound: "weapons/guncock.wav",
+          pellets: 6,
+          range: 2048.0,
+          spread_x: 0.04,
+          spread_y: 0.04,
+          damage: 4,
+          kick: :small,
+          animation_frames: 1..6
+        },
+        super_shotgun: {
+          cooldown: 0.7,
+          ammo_type: :shells,
+          ammo_cost: 2,
+          sound: "weapons/shotgn2.wav",
+          pellets: 14,
+          range: 2048.0,
+          spread_x: 0.14,
+          spread_y: 0.08,
+          damage: 4,
+          kick: :big,
+          animation_frames: 1..6
+        }
+      }.freeze
+
+      FireResult = Data.define(
+        :weapon, :sound, :pellets, :range, :spread_x, :spread_y,
+        :damage, :kick, :animation_frames
+      )
+
       attr_accessor :health, :armor, :armor_type, :current_weapon
       attr_reader :ammo, :weapons_owned
 
@@ -90,6 +125,39 @@ module Quake
 
       def alive?
         @health > 0
+      end
+
+      def can_fire_current_weapon?
+        fire = WEAPON_FIRE[@current_weapon]
+        return false unless fire
+
+        ammo_type = fire[:ammo_type]
+        ammo_type.nil? || @ammo[ammo_type] >= fire[:ammo_cost]
+      end
+
+      def fire_current_weapon
+        fire = WEAPON_FIRE[@current_weapon]
+        return nil unless fire
+        return nil unless can_fire_current_weapon?
+
+        ammo_type = fire[:ammo_type]
+        @ammo[ammo_type] -= fire[:ammo_cost] if ammo_type
+
+        FireResult.new(
+          weapon: @current_weapon,
+          sound: fire[:sound],
+          pellets: fire[:pellets],
+          range: fire[:range],
+          spread_x: fire[:spread_x],
+          spread_y: fire[:spread_y],
+          damage: fire[:damage],
+          kick: fire[:kick],
+          animation_frames: fire[:animation_frames]
+        )
+      end
+
+      def current_weapon_cooldown
+        WEAPON_FIRE.dig(@current_weapon, :cooldown) || 0.0
       end
 
       # Max ammo capacities (from Quake defs.qc)

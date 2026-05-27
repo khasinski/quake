@@ -132,6 +132,10 @@ while running
       engine.viewmodel&.set_weapon(engine.player_state.current_weapon_model)
     when SDL::MOUSEMOTION
       engine.player.rotate(event[:motion][:xrel], event[:motion][:yrel])
+    when SDL::MOUSEBUTTONDOWN
+      engine.set_attack(true) if event[:button][:button] == SDL::BUTTON_LEFT
+    when SDL::MOUSEBUTTONUP
+      engine.set_attack(false) if event[:button][:button] == SDL::BUTTON_LEFT
     end
   end
 

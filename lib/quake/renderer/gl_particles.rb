@@ -152,6 +152,20 @@ module Quake
         end
       end
 
+      # Quake temp entity TE_GUNSHOT: a small wall puff at bullet impact.
+      def gunshot(pos, count: 3)
+        count.times do
+          color = @palette.rgb(0)
+          emit(
+            x: pos.x, y: pos.y, z: pos.z,
+            vx: (rand * 48) - 24, vy: (rand * 48) - 24, vz: rand * 64,
+            r: color[0] / 255.0, g: color[1] / 255.0, b: color[2] / 255.0,
+            life: 0.2 + rand * 0.2,
+            gravity_scale: 0.5
+          )
+        end
+      end
+
       def particle_count
         @particles.size
       end

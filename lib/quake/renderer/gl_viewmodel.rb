@@ -25,6 +25,8 @@ module Quake
         @bob_speed = 0.0
         @bob = 0.0
         @current_model_path = nil
+        @animation_frames = []
+        @animation_time = 0.0
       end
 
       def set_weapon(model_path)
@@ -37,6 +39,12 @@ module Quake
         @time += dt
         @bob_speed = speed
         @bob = calc_bob
+        @animation_time += dt if @animation_frames.any?
+      end
+
+      def play_attack(frames)
+        @animation_frames = frames.to_a
+        @animation_time = 0.0
       end
 
       def render(camera, aspect)
@@ -57,7 +65,7 @@ module Quake
         GL.Enable(GL::TEXTURE_2D)
 
         gl_model.render(
-          frame_index: 0,
+          frame_index: current_frame,
           lerp: 0.0,
           position: pos,
           yaw: camera.yaw,
@@ -89,6 +97,19 @@ module Quake
         bob = speed * CL_BOB
         bob = bob * 0.3 + bob * 0.7 * ::Math.sin(cycle)
         bob.clamp(-7.0, 4.0)
+      end
+
+      def current_frame
+        return 0 if @animation_frames.empty?
+
+        idx = (@animation_time * 10.0).to_i
+        if idx >= @animation_frames.size
+          @animation_frames = []
+          @animation_time = 0.0
+          return 0
+        end
+
+        @animation_frames[idx]
       end
 
       def load_weapon(model_path)

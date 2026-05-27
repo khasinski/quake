@@ -122,6 +122,16 @@ module Quake
         Math::Vec3.new(::Math.cos(ry), ::Math.sin(ry), 0.0)
       end
 
+      def up
+        ry = deg2rad(@yaw)
+        rp = deg2rad(@pitch)
+        Math::Vec3.new(
+          ::Math.cos(ry) * ::Math.sin(rp),
+          ::Math.sin(ry) * ::Math.sin(rp),
+          ::Math.cos(rp)
+        )
+      end
+
       private
 
       def deg2rad(deg)

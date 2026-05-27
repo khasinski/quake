@@ -53,6 +53,11 @@ module Quake
         sound = PLAYER_SOUNDS[action]
         @mixer.play(sound) if sound
       end
+
+      def on_weapon_fire(event)
+        return unless @mixer&.loaded?
+        @mixer.play(event.sound) if event&.sound
+      end
     end
   end
 end

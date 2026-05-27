@@ -27,11 +27,45 @@ class SoundEventsTest < Minitest::Test
     events.on_door(:close)
   end
 
+  def test_weapon_fire_sound_mapping
+    mixer = FakeMixer.new
+    events = Quake::Sound::Events.new(mixer)
+    fire_event = Quake::Game::PlayerState::FireResult.new(
+      weapon: :shotgun,
+      sound: "weapons/guncock.wav",
+      pellets: 6,
+      range: 2048.0,
+      spread_x: 0.04,
+      spread_y: 0.04,
+      damage: 4,
+      kick: :small,
+      animation_frames: 1..6
+    )
+
+    events.on_weapon_fire(fire_event)
+
+    assert_equal ["weapons/guncock.wav"], mixer.played
+  end
+
   def test_pickup_sounds_defined
     assert Quake::Sound::Events::PICKUP_SOUNDS[:health]
     assert Quake::Sound::Events::PICKUP_SOUNDS[:weapon]
     assert Quake::Sound::Events::PICKUP_SOUNDS[:ammo]
     assert Quake::Sound::Events::PICKUP_SOUNDS[:armor]
     assert Quake::Sound::Events::PICKUP_SOUNDS[:powerup]
+  end
+
+  class FakeMixer
+    attr_reader :played
+
+    def initialize
+      @played = []
+    end
+
+    def loaded? = true
+
+    def play(path)
+      @played << path
+    end
   end
 end

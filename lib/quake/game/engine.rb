@@ -12,6 +12,7 @@ module Quake
                   :viewmodel, :hud, :particles, :sound_events,
                   :brush_game, :item_pickups
       attr_accessor :game_time
+      attr_writer :attack_pressed
 
       def initialize(pak_path:, window: nil, window_visible: true,
                      window_width: nil, window_height: nil,
@@ -45,6 +46,8 @@ module Quake
         end
 
         @keys = {}
+        @attack_pressed = false
+        @attack_finished = 0.0
         @game_time = 0.0
       end
 
@@ -119,6 +122,8 @@ module Quake
           @viewmodel&.set_weapon(@player_state.current_weapon_model)
         end
 
+        fire_weapon if @attack_pressed && @game_time >= @attack_finished
+
         # Viewmodel bob (before camera so bob is applied to camera too)
         if @viewmodel
           speed = ::Math.sqrt(@player.velocity.x**2 + @player.velocity.y**2)
@@ -191,6 +196,10 @@ module Quake
         @keys
       end
 
+      def set_attack(pressed)
+        @attack_pressed = pressed
+      end
+
       # ---------------------- player control ---------------------
 
       def teleport(x, y, z, yaw: nil, pitch: nil)
@@ -226,7 +235,8 @@ module Quake
             armor: @player_state.armor,
             armor_type: @player_state.armor_type,
             current_weapon: @player_state.current_weapon,
-            ammo: @player_state.ammo.dup
+            ammo: @player_state.ammo.dup,
+            attack_finished: @attack_finished
           },
           brush_entities: brush_entity_summaries,
           particles: @particles ? @particles.particle_count : 0
@@ -294,6 +304,46 @@ module Quake
         when "trigger_changelevel"
           # Will be implemented later (level transitions)
         end
+      end
+
+      def fire_weapon
+        event = @player_state.fire_current_weapon
+        return unless event
+
+        @attack_finished = @game_time + @player_state.current_weapon_cooldown
+        @sound_events&.on_weapon_fire(event)
+        @viewmodel&.play_attack(event.animation_frames)
+        fire_bullets(event)
+      end
+
+      def fire_bullets(event)
+        return unless @level
+
+        src = @player.position + @player.forward * 10.0
+        # QuakeC FireBullets: src_z = self.absmin_z + self.size_z * 0.7.
+        # Player hull is -24..32, so the shot source is origin z + 15.2.
+        src = Math::Vec3.new(src.x, src.y, @player.position.z + 15.2)
+        right = @player.right
+        up = @player.up
+        solid_brush = @entities.select(&:brush_entity?)
+
+        event.pellets.times do
+          dir = @player.forward +
+                right * (crandom * event.spread_x) +
+                up * (crandom * event.spread_y)
+          dir = dir.normalize
+          trace = Physics::HullTrace.trace_world_and_entities(
+            @level, src, src + dir * event.range, solid_brush, hull_num: 0
+          )
+          next if trace.fraction >= 1.0
+
+          impact = trace.end_pos - dir * 4.0
+          @particles&.gunshot(impact, count: 3)
+        end
+      end
+
+      def crandom
+        2.0 * (rand - 0.5)
       end
     end
   end

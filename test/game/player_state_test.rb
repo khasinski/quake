@@ -113,4 +113,43 @@ class PlayerStateTest < Minitest::Test
     @ps.select_weapon(7) # rocket launcher, not owned
     assert_equal :shotgun, @ps.current_weapon # unchanged
   end
+
+  def test_fire_shotgun_matches_quakec_parameters
+    event = @ps.fire_current_weapon
+
+    assert_equal :shotgun, event.weapon
+    assert_equal "weapons/guncock.wav", event.sound
+    assert_equal 6, event.pellets
+    assert_equal 2048.0, event.range
+    assert_equal 0.04, event.spread_x
+    assert_equal 0.04, event.spread_y
+    assert_equal 4, event.damage
+    assert_equal :small, event.kick
+    assert_equal [1, 2, 3, 4, 5, 6], event.animation_frames.to_a
+    assert_equal 24, @ps.ammo[:shells]
+    assert_equal 0.5, @ps.current_weapon_cooldown
+  end
+
+  def test_fire_shotgun_requires_shells
+    @ps.ammo[:shells] = 0
+
+    refute @ps.can_fire_current_weapon?
+    assert_nil @ps.fire_current_weapon
+    assert_equal 0, @ps.ammo[:shells]
+  end
+
+  def test_fire_super_shotgun_matches_quakec_parameters
+    @ps.give_weapon(:super_shotgun, ammo_type: :shells, ammo_amount: 0)
+
+    event = @ps.fire_current_weapon
+
+    assert_equal :super_shotgun, event.weapon
+    assert_equal "weapons/shotgn2.wav", event.sound
+    assert_equal 14, event.pellets
+    assert_equal 0.14, event.spread_x
+    assert_equal 0.08, event.spread_y
+    assert_equal :big, event.kick
+    assert_equal 23, @ps.ammo[:shells]
+    assert_equal 0.7, @ps.current_weapon_cooldown
+  end
 end

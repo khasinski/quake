@@ -233,6 +233,8 @@ module Quake
         ent.instance_variable_set(:@max_health, ent.health) if health_trigger?(ent)
 
         case ent.classname
+        when "trigger_teleport"
+          setup_teleport_trigger(ent)
         when "trigger_setskill"
           remove_entity(ent)
         when "trigger_once", "trigger_multiple"
@@ -254,6 +256,10 @@ module Quake
         when "func_bossgate"
           setup_boss_gate(ent)
         end
+      end
+
+      def setup_teleport_trigger(ent)
+        raise "no target" if ent.target.nil? || ent.target.empty?
       end
 
       def init_moving_entity(ent, mins)

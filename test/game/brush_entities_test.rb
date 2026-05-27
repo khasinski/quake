@@ -1943,6 +1943,19 @@ class BrushEntitiesTest < Minitest::Test
     refute teleporter.instance_variable_get(:@triggered)
   end
 
+  def test_trigger_teleport_requires_quake_target_on_spawn
+    teleporter = entity(
+      "classname" => "trigger_teleport",
+      "model" => "*1"
+    )
+
+    assert_raises(RuntimeError) do
+      Quake::Game::BrushEntities.new(
+        [teleporter], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)), {}
+      )
+    end
+  end
+
   def test_targeted_light_toggles_start_off_spawnflag_like_quake
     relay = entity(
       "classname" => "trigger_relay",

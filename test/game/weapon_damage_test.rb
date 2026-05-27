@@ -104,6 +104,18 @@ class WeaponDamageTest < Minitest::Test
     assert target.health < 200.0
   end
 
+  def test_explobox_spawn_overrides_authored_health_like_quake
+    engine = build_engine
+    large = Quake::Entity.new("classname" => "misc_explobox", "health" => "120")
+    small = Quake::Entity.new("classname" => "misc_explobox2", "health" => "80")
+    engine.instance_variable_set(:@entities, [large, small])
+
+    engine.send(:setup_misc_entities)
+
+    assert_equal 20.0, large.health
+    assert_equal 20.0, small.health
+  end
+
   def test_radius_damage_uses_quake_bbox_center_for_explobox
     engine = build_engine
     box = Quake::Entity.new(

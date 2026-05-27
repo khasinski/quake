@@ -872,6 +872,8 @@ module Quake
             setup_fireball_emitter(ent)
           when "misc_noisemaker"
             setup_noisemaker(ent)
+          when "misc_explobox", "misc_explobox2"
+            setup_explobox(ent)
           when "item_key1", "item_key2"
             setup_key_item(ent)
           when "info_null", "air_bubbles", "noclass"
@@ -901,6 +903,10 @@ module Quake
                 end
         ent.properties["model"] = model
         ent.instance_variable_set(:@noise, key_sound(worldtype))
+      end
+
+      def setup_explobox(ent)
+        ent.health = 20.0
       end
 
       def medieval_key_model(ent)

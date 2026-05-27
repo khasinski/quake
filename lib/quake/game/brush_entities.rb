@@ -12,10 +12,12 @@ module Quake
       STATE_CLOSING  = :closing
       STATE_CLOSED   = :closed
 
-      def initialize(entities, level, target_map)
+      def initialize(entities, level, target_map, registered: false)
         @entities = entities
         @level = level
         @target_map = target_map
+        @registered = registered
+        @time = 0.0
         @brush_entities = entities.select(&:brush_entity?)
         @delayed_uses = []
 
@@ -27,6 +29,7 @@ module Quake
 
       # Update all brush entities. Returns entities that need rendering.
       def update(dt, player_pos, player_state: nil)
+        @time += dt
         update_delayed_uses(dt)
 
         # Save previous positions for platform-riding
@@ -156,6 +159,8 @@ module Quake
             ent.think_time = ent.wait.positive? ? ent.wait : 0.2
           end
           true
+        when "trigger_onlyregistered"
+          touch_onlyregistered(ent, activator: activator)
         else
           false
         end
@@ -561,6 +566,18 @@ module Quake
             activator: delayed_use[:activator]
           )
         end
+      end
+
+      def touch_onlyregistered(ent, activator:)
+        return true if ent.instance_variable_get(:@attack_finished).to_f > @time
+
+        ent.instance_variable_set(:@attack_finished, @time + 2.0)
+        return true unless @registered
+
+        ent.message = ""
+        use_targets(ent, activator: activator)
+        remove_entity(ent)
+        true
       end
 
       def trigger_cooldown_active?(ent)

@@ -708,6 +708,76 @@ class BrushEntitiesTest < Minitest::Test
     assert_empty touched
   end
 
+  def test_trigger_onlyregistered_does_not_fire_targets_when_unregistered
+    trigger = entity(
+      "classname" => "trigger_onlyregistered",
+      "model" => "*1",
+      "target" => "door1",
+      "message" => "You need the registered version"
+    )
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*2",
+      "targetname" => "door1"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [trigger, door], level_with_models(2, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger, door])
+    )
+
+    assert brush.touch_trigger(trigger, activator: trigger)
+
+    refute door.instance_variable_get(:@triggered)
+    refute trigger.instance_variable_get(:@removed)
+    assert_equal "You need the registered version", trigger.message
+    assert_in_delta 2.0, trigger.instance_variable_get(:@attack_finished)
+  end
+
+  def test_trigger_onlyregistered_throttles_unregistered_touches_like_quake
+    trigger = entity(
+      "classname" => "trigger_onlyregistered",
+      "model" => "*1",
+      "message" => "You need the registered version"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [trigger], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger])
+    )
+
+    assert brush.touch_trigger(trigger, activator: trigger)
+    first_finished = trigger.instance_variable_get(:@attack_finished)
+    brush.update(1.0, Vec3::ORIGIN)
+    assert brush.touch_trigger(trigger, activator: trigger)
+
+    assert_equal first_finished, trigger.instance_variable_get(:@attack_finished)
+  end
+
+  def test_trigger_onlyregistered_fires_targets_and_removes_when_registered
+    trigger = entity(
+      "classname" => "trigger_onlyregistered",
+      "model" => "*1",
+      "target" => "door1",
+      "message" => "Registered only"
+    )
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*2",
+      "targetname" => "door1"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [trigger, door], level_with_models(2, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger, door]),
+      registered: true
+    )
+
+    assert brush.touch_trigger(trigger, activator: trigger)
+
+    assert_equal "", trigger.message
+    assert door.instance_variable_get(:@triggered)
+    assert trigger.instance_variable_get(:@removed)
+    assert trigger.instance_variable_get(:@touch_disabled)
+  end
+
   def test_health_trigger_multiple_is_not_fired_by_touch
     trigger = entity(
       "classname" => "trigger_multiple",

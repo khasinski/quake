@@ -455,11 +455,13 @@ module Quake
             ent.state = STATE_OPEN
             ent.think_time = ent.wait
             use_targets(ent, activator: ent)
+            ent.frame = 1
           end
         when STATE_OPEN
           ent.think_time -= dt
-          if ent.think_time <= 0
+          if ent.think_time <= 0 && ent.wait >= 0
             ent.state = STATE_CLOSING
+            ent.frame = 0
           end
         when STATE_CLOSING
           move_toward(ent, ent.instance_variable_get(:@closed_pos), dt)

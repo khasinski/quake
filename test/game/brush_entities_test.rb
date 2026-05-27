@@ -47,6 +47,49 @@ class BrushEntitiesTest < Minitest::Test
 
     assert_equal :opening, door.state
     assert_equal :open, button.state
+    assert_equal 1, button.frame
+  end
+
+  def test_button_resets_frame_when_returning_like_quake
+    button = entity(
+      "classname" => "func_button",
+      "model" => "*1",
+      "angle" => "0",
+      "speed" => "60",
+      "wait" => "0.5"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [button], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {}
+    )
+
+    brush.update(0.1, Vec3.new(32.0, 8.0, 8.0))
+    brush.update(1.0, Vec3.new(32.0, 8.0, 8.0))
+    assert_equal 1, button.frame
+
+    brush.update(0.5, Vec3.new(128.0, 128.0, 128.0))
+
+    assert_equal :closing, button.state
+    assert_equal 0, button.frame
+  end
+
+  def test_button_wait_minus_one_never_returns_like_quake
+    button = entity(
+      "classname" => "func_button",
+      "model" => "*1",
+      "angle" => "0",
+      "speed" => "60",
+      "wait" => "-1"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [button], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {}
+    )
+
+    brush.update(0.1, Vec3.new(32.0, 8.0, 8.0))
+    brush.update(1.0, Vec3.new(32.0, 8.0, 8.0))
+    brush.update(10.0, Vec3.new(128.0, 128.0, 128.0))
+
+    assert_equal :open, button.state
+    assert_equal 1, button.frame
   end
 
   def test_health_button_does_not_fire_by_touch_like_quake

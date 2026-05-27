@@ -477,6 +477,46 @@ class EngineTest < Minitest::Test
     assert_equal [:quad_attack, :quad_attack], sound_events.player_events
   end
 
+  def test_powerup_warning_sounds_match_quake_three_second_window
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    sound_events = FakeSoundEvents.new
+    player_state.add_powerup(:quad, game_time: 0.0)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, sound_events)
+
+    engine.game_time = 27.0
+    engine.send(:check_powerup_warnings)
+    engine.game_time = 27.01
+    engine.send(:check_powerup_warnings)
+    engine.game_time = 28.0
+    engine.send(:check_powerup_warnings)
+
+    assert_equal [:quad_expiring], sound_events.player_events
+  end
+
+  def test_powerup_warning_sounds_use_quake_powerup_specific_events
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    sound_events = FakeSoundEvents.new
+    player_state.add_powerup(:ring, game_time: 0.0)
+    player_state.add_powerup(:pentagram, game_time: 0.0)
+    player_state.add_powerup(:biosuit, game_time: 0.0)
+    player_state.add_powerup(:quad, game_time: 0.0)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.game_time = 27.01
+
+    engine.send(:check_powerup_warnings)
+
+    assert_equal [
+      :ring_expiring,
+      :pentagram_expiring,
+      :biosuit_expiring,
+      :quad_expiring
+    ], sound_events.player_events
+  end
+
   private
 
   def build_engine

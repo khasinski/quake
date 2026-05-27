@@ -9,6 +9,13 @@ module Quake
     # Encapsulates the entire game state and per-frame loop, allowing both
     # interactive (bin/quake) and scripted (bin/quake-debug) execution.
     class Engine
+      POWERUP_EXPIRING_EVENTS = {
+        ring: :ring_expiring,
+        pentagram: :pentagram_expiring,
+        biosuit: :biosuit_expiring,
+        quad: :quad_expiring
+      }.freeze
+
       attr_reader :pak, :palette, :wad, :window, :level, :entities,
                   :player, :player_state, :camera,
                   :viewmodel, :hud, :particles, :sound_events,
@@ -58,6 +65,7 @@ module Quake
         @drown_damage = 2.0
         @drown_pain_finished = 0.0
         @quad_attack_sound_finished = 0.0
+        @powerup_warning_finished = {}
         @jump_flag = 0.0
         @game_time = 0.0
       end
@@ -141,6 +149,7 @@ module Quake
         apply_fall_damage
         apply_environment_damage
         @player_state.update_megahealth(@game_time)
+        check_powerup_warnings
         @player_state.update_powerups(@game_time)
 
         # Item pickups
@@ -510,6 +519,21 @@ module Quake
         @player_state.take_damage(@drown_damage, game_time: @game_time)
         @sound_events&.on_player(rand > 0.5 ? :drown1 : :drown2)
         @drown_pain_finished = @game_time + 1.0
+      end
+
+      def check_powerup_warnings
+        return if @player_state.health <= 0
+
+        @powerup_warning_finished ||= {}
+        POWERUP_EXPIRING_EVENTS.each do |powerup, event|
+          finished = @player_state.powerup_finished[powerup]
+          next unless finished
+          next unless finished < @game_time + 3.0
+          next if @powerup_warning_finished[powerup] == finished
+
+          @powerup_warning_finished[powerup] = finished
+          @sound_events&.on_player(event)
+        end
       end
 
       def fire_weapon

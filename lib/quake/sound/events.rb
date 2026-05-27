@@ -36,7 +36,11 @@ module Quake
         gasp_deep: "player/gasp2.wav",
         drown1: "player/drown1.wav",
         drown2: "player/drown2.wav",
-        quad_attack: "items/damage3.wav"
+        quad_attack: "items/damage3.wav",
+        ring_expiring: "items/inv2.wav",
+        pentagram_expiring: "items/protect2.wav",
+        biosuit_expiring: "items/suit2.wav",
+        quad_expiring: "items/damage2.wav"
       }.freeze
 
       AMBIENT_SOUNDS = {

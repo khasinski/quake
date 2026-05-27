@@ -33,6 +33,12 @@ module Quake
       }.freeze
 
       AMBIENT_SOUNDS = {
+        "light_fluoro" => ["ambience/fl_hum1.wav", 0.5],
+        "light_fluorospark" => ["ambience/buzz1.wav", 0.5],
+        "light_torch_small_walltorch" => ["ambience/fire1.wav", 0.5],
+        "light_flame_large_yellow" => ["ambience/fire1.wav", 0.5],
+        "light_flame_small_yellow" => ["ambience/fire1.wav", 0.5],
+        "light_flame_small_white" => ["ambience/fire1.wav", 0.5],
         "ambient_suck_wind" => ["ambience/suck1.wav", 1.0],
         "ambient_drone" => ["ambience/drone6.wav", 0.5],
         "ambient_flouro_buzz" => ["ambience/buzz1.wav", 1.0],

@@ -74,6 +74,30 @@ class SoundEventsTest < Minitest::Test
     ], mixer.played
   end
 
+  def test_light_fluoro_uses_quake_ambient_hum
+    mixer = FakeMixer.new
+    events = Quake::Sound::Events.new(mixer)
+    entity = Struct.new(:classname).new("light_fluoro")
+
+    events.on_ambient_entity(entity)
+
+    assert_equal [
+      { path: "ambience/fl_hum1.wav", volume: 64, loop_count: -1 }
+    ], mixer.played
+  end
+
+  def test_flame_light_uses_quake_fire_ambient
+    mixer = FakeMixer.new
+    events = Quake::Sound::Events.new(mixer)
+    entity = Struct.new(:classname).new("light_flame_large_yellow")
+
+    events.on_ambient_entity(entity)
+
+    assert_equal [
+      { path: "ambience/fire1.wav", volume: 64, loop_count: -1 }
+    ], mixer.played
+  end
+
   def test_unknown_ambient_entity_does_not_play
     mixer = FakeMixer.new
     events = Quake::Sound::Events.new(mixer)

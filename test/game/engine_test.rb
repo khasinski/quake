@@ -189,6 +189,8 @@ class EngineTest < Minitest::Test
     engine.instance_variable_set(:@player, Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN))
     engine.instance_variable_set(:@player_state, Quake::Game::PlayerState.new)
     engine.instance_variable_set(:@camera, Quake::Camera.new)
+    particles = FakeParticles.new
+    engine.instance_variable_set(:@particles, particles)
     engine.game_time = 1.0
     trigger = Quake::Entity.new(
       "classname" => "trigger_teleport",
@@ -219,6 +221,34 @@ class EngineTest < Minitest::Test
     assert_equal(-99.0, victim.health)
     refute bystander.removed?
     assert_equal 30.0, bystander.health
+  end
+
+  def test_trigger_teleport_destination_splash_uses_quake_forward_offset
+    engine = Quake::Game::Engine.allocate
+    engine.instance_variable_set(:@player, Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN))
+    engine.instance_variable_set(:@player_state, Quake::Game::PlayerState.new)
+    engine.instance_variable_set(:@camera, Quake::Camera.new)
+    particles = FakeParticles.new
+    engine.instance_variable_set(:@particles, particles)
+    trigger = Quake::Entity.new(
+      "classname" => "trigger_teleport",
+      "target" => "tele_dest"
+    )
+    dest = Quake::Entity.new(
+      "classname" => "info_teleport_destination",
+      "targetname" => "tele_dest",
+      "origin" => "100 200 300",
+      "angles" => "0 90 0"
+    )
+    engine.instance_variable_set(:@entities, [trigger, dest])
+    engine.instance_variable_set(:@target_map, Quake::EntityParser.build_target_map(engine.entities))
+
+    engine.send(:teleport_trigger, trigger)
+
+    assert_equal [
+      [0.0, 0.0, 0.0],
+      [100.0, 232.0, 327.0]
+    ], particles.teleport_splashes.map { |pos| [pos.x.round(3), pos.y.round(3), pos.z.round(3)] }
   end
 
   def test_trigger_teleport_ignores_dead_player_before_firing_targets_like_quake
@@ -758,5 +788,17 @@ class EngineTest < Minitest::Test
     end
 
     def on_weapon_fire(_event); end
+  end
+
+  class FakeParticles
+    attr_reader :teleport_splashes
+
+    def initialize
+      @teleport_splashes = []
+    end
+
+    def teleport_splash(pos)
+      @teleport_splashes << pos
+    end
   end
 end

@@ -431,7 +431,7 @@ module Quake
         @player.velocity = forward * 300.0
         @player.on_ground = false
         @particles&.teleport_splash(old_pos)
-        @particles&.teleport_splash(dest_pos)
+        @particles&.teleport_splash(dest_pos + angle_forward(mangle) * 32.0)
       end
 
       def apply_telefrag_damage(origin)
@@ -1170,6 +1170,13 @@ module Quake
 
       def crandom
         2.0 * (rand - 0.5)
+      end
+
+      def angle_forward(angles)
+        yaw = angles.y * ::Math::PI / 180.0
+        pitch = angles.x * ::Math::PI / 180.0
+        cp = ::Math.cos(pitch)
+        Math::Vec3.new(::Math.cos(yaw) * cp, ::Math.sin(yaw) * cp, -::Math.sin(pitch))
       end
 
       def damage_entity(ent, amount)

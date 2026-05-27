@@ -109,6 +109,25 @@ class EngineTest < Minitest::Test
     engine&.shutdown
   end
 
+  def test_trigger_hurt_respects_active_invulnerability
+    engine = build_engine
+    skip "pak0.pak not found" unless engine
+
+    engine.load_map("maps/e1m1.bsp")
+    engine.player_state.add_powerup(:pentagram, game_time: 0.0)
+    trigger = Quake::Entity.new(
+      "classname" => "trigger_hurt",
+      "dmg" => "25"
+    )
+
+    engine.send(:handle_trigger, trigger)
+
+    assert_equal 100, engine.player_state.health
+    assert_equal 1.0, trigger.think_time
+  ensure
+    engine&.shutdown
+  end
+
   def test_trigger_push_applies_quakec_velocity_scale
     engine = build_engine
     skip "pak0.pak not found" unless engine

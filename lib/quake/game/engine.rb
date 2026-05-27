@@ -384,7 +384,7 @@ module Quake
 
       def hurt_trigger(trigger)
         dmg = (trigger["dmg"] || "5").to_f
-        @player_state.take_damage(dmg)
+        @player_state.take_damage(dmg, game_time: @game_time)
         trigger.think_time = 1.0
       end
 

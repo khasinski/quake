@@ -394,6 +394,24 @@ class PlayerStateTest < Minitest::Test
     assert_equal 0, @ps.armor_type
   end
 
+  def test_take_damage_ignored_while_invulnerability_active
+    @ps.add_powerup(:pentagram, game_time: 10.0)
+
+    result = @ps.take_damage(50, game_time: 39.0)
+
+    assert_equal({ take: 0, save: 0 }, result)
+    assert_equal 100, @ps.health
+  end
+
+  def test_take_damage_applies_after_invulnerability_expires
+    @ps.add_powerup(:pentagram, game_time: 10.0)
+
+    result = @ps.take_damage(50, game_time: 40.0)
+
+    assert_equal({ take: 50, save: 0 }, result)
+    assert_equal 50, @ps.health
+  end
+
   def test_take_damage_uses_quake_armor_save_fraction
     @ps.add_armor(100, 2) # yellow armor saves 60%
 

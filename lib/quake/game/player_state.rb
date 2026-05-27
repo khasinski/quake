@@ -316,7 +316,11 @@ module Quake
         (@powerup_finished[powerup] || 0.0) > game_time.to_f
       end
 
-      def take_damage(amount)
+      def take_damage(amount, game_time: nil)
+        if game_time && powerup_active?(:pentagram, game_time: game_time)
+          return { take: 0, save: 0 }
+        end
+
         amount = amount.to_f
         save = (ARMOR_SAVE.fetch(@armor_type, 0.0) * amount).ceil
         if save >= @armor

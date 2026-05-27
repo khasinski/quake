@@ -33,14 +33,19 @@ module Quake
       @killtarget = @properties["killtarget"]
 
       # Movement/behavior
-      @speed = (@properties["speed"] || default_speed).to_f
-      @wait = (@properties["wait"] || default_wait).to_f
-      @lip = (@properties["lip"] || default_lip).to_f
+      @speed = quake_float("speed", default_speed, zero_defaults_for: [
+                             "func_door", "func_plat", "func_button", "func_train",
+                             "trigger_push", "trigger_monsterjump"
+                           ])
+      @wait = quake_float("wait", default_wait, zero_defaults_for: [
+                            "func_door", "func_button", "trigger_multiple"
+                          ])
+      @lip = quake_float("lip", default_lip, zero_defaults_for: ["func_door", "func_button"])
       @health = (@properties["health"] || default_health).to_f
-      @height = (@properties["height"] || default_height).to_f
+      @height = quake_float("height", default_height, zero_defaults_for: ["trigger_monsterjump"])
       @sounds = (@properties["sounds"] || "0").to_i
       @message = @properties["message"]
-      @count = (@properties["count"] || default_count).to_i
+      @count = quake_int("count", default_count, zero_defaults_for: ["trigger_counter"])
 
       # Runtime state
       @state = :idle
@@ -91,6 +96,22 @@ module Quake
       parts = str.split.map(&:to_f)
       return nil unless parts.size == 3
       Math::Vec3.new(parts[0], parts[1], parts[2])
+    end
+
+    def quake_float(key, default, zero_defaults_for: [])
+      raw = @properties[key]
+      return default.to_f unless raw
+
+      value = raw.to_f
+      value.zero? && zero_defaults_for.include?(@classname) ? default.to_f : value
+    end
+
+    def quake_int(key, default, zero_defaults_for: [])
+      raw = @properties[key]
+      return default.to_i unless raw
+
+      value = raw.to_i
+      value.zero? && zero_defaults_for.include?(@classname) ? default.to_i : value
     end
 
     def default_speed

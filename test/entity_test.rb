@@ -121,6 +121,35 @@ class EntityParserTest < Minitest::Test
     assert_equal 480.0, ent.height
   end
 
+  def test_quake_zero_defaults_for_modeled_entity_fields
+    door = Quake::Entity.new(
+      "classname" => "func_door",
+      "speed" => "0",
+      "wait" => "0",
+      "lip" => "0"
+    )
+    button = Quake::Entity.new(
+      "classname" => "func_button",
+      "speed" => "0",
+      "wait" => "0",
+      "lip" => "0"
+    )
+    counter = Quake::Entity.new(
+      "classname" => "trigger_counter",
+      "count" => "0"
+    )
+
+    assert_equal 100.0, door.speed
+    assert_equal 3.0, door.wait
+    assert_equal 8.0, door.lip
+
+    assert_equal 40.0, button.speed
+    assert_equal 1.0, button.wait
+    assert_equal 4.0, button.lip
+
+    assert_equal 2, counter.count
+  end
+
   def test_damageable_entity_takes_damage_and_marks_removed_when_killed
     ent = Quake::Entity.new(
       "classname" => "monster_army",

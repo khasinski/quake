@@ -252,7 +252,7 @@ module Quake
         # the player steps on them. Platforms WITH a targetname start at
         # the top and go down when triggered.
         size = model.maxs - model.mins
-        height = (ent["height"] || (size.z - 8.0)).to_f
+        height = ent["height"].to_f.positive? ? ent["height"].to_f : (size.z - 8.0)
 
         top_pos = ent.position
         bottom_pos = Math::Vec3.new(top_pos.x, top_pos.y, top_pos.z - height)

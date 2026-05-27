@@ -305,6 +305,20 @@ class BrushEntitiesTest < Minitest::Test
     assert_vec3 Vec3.new(0.0, 0.0, 48.0), plat.instance_variable_get(:@closed_pos)
   end
 
+  def test_platform_zero_height_uses_implicit_model_height_like_quake
+    plat = entity(
+      "classname" => "func_plat",
+      "model" => "*1",
+      "origin" => "0 0 128",
+      "height" => "0"
+    )
+
+    Quake::Game::BrushEntities.new([plat], level_with_model(size: Vec3.new(64.0, 64.0, 64.0)), {})
+
+    assert_vec3 Vec3.new(0.0, 0.0, 72.0), plat.position
+    assert_vec3 Vec3.new(0.0, 0.0, 72.0), plat.instance_variable_get(:@closed_pos)
+  end
+
   def test_targeted_platform_starts_at_authored_top_position
     plat = entity(
       "classname" => "func_plat",

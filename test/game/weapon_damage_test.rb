@@ -474,6 +474,18 @@ class WeaponDamageTest < Minitest::Test
     assert emitter.instance_variable_get(:@fireball_emitter)
   end
 
+  def test_info_null_removes_itself_on_spawn_like_quake
+    engine = build_engine
+    null = Quake::Entity.new("classname" => "info_null")
+    notnull = Quake::Entity.new("classname" => "info_notnull")
+    engine.instance_variable_set(:@entities, [null, notnull])
+
+    engine.send(:setup_misc_entities)
+
+    assert null.removed?
+    refute notnull.removed?
+  end
+
   def test_misc_fireball_spawns_quake_lava_ball_and_reschedules
     engine = build_engine
     emitter = Quake::Entity.new(

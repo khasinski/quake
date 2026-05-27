@@ -649,6 +649,8 @@ module Quake
             ent.think_time = @game_time + ent["nextthink"].to_f + ent.wait
           when "misc_fireball"
             setup_fireball_emitter(ent)
+          when "info_null"
+            ent.instance_variable_set(:@removed, true)
           end
         end
       end

@@ -329,6 +329,11 @@ module Quake
         (@powerup_finished[powerup] || 0.0) > game_time.to_f
       end
 
+      def update_powerups(game_time)
+        now = game_time.to_f
+        @powerup_finished.delete_if { |_powerup, finished| finished < now }
+      end
+
       def take_damage(amount, game_time: nil)
         if game_time && powerup_active?(:pentagram, game_time: game_time)
           return { take: 0, save: 0 }

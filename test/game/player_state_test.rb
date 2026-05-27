@@ -440,6 +440,17 @@ class PlayerStateTest < Minitest::Test
     assert_equal 50, @ps.health
   end
 
+  def test_update_powerups_clears_finished_powerups_after_quake_finish_time
+    @ps.add_powerup(:quad, game_time: 10.0)
+
+    @ps.update_powerups(40.0)
+    assert_equal 40.0, @ps.powerup_finished[:quad]
+    refute @ps.powerup_active?(:quad, game_time: 40.0)
+
+    @ps.update_powerups(40.01)
+    refute @ps.powerup_finished.key?(:quad)
+  end
+
   def test_take_damage_uses_quake_armor_save_fraction
     @ps.add_armor(100, 2) # yellow armor saves 60%
 

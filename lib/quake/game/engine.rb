@@ -130,6 +130,7 @@ module Quake
         @player.update(dt, @level, @keys, brush_entities: solid_brush)
         apply_environment_damage
         @player_state.update_megahealth(@game_time)
+        @player_state.update_powerups(@game_time)
 
         # Item pickups
         events = @item_pickups.check_pickups(@player.position, @player_state, game_time: @game_time)

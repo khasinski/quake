@@ -878,6 +878,9 @@ module Quake
             setup_key_item(ent)
           when "item_sigil"
             setup_sigil_item(ent)
+          when "item_artifact_invulnerability", "item_artifact_envirosuit",
+               "item_artifact_invisibility", "item_artifact_super_damage"
+            setup_powerup_item(ent)
           when "info_null", "air_bubbles", "noclass"
             ent.instance_variable_set(:@removed, true)
           when "light"
@@ -911,6 +914,23 @@ module Quake
         raise "no spawnflags" if ent.spawnflags.zero?
 
         ent.instance_variable_set(:@noise, "misc/runekey.wav")
+      end
+
+      def setup_powerup_item(ent)
+        ent.instance_variable_set(:@noise, powerup_sound(ent.classname))
+      end
+
+      def powerup_sound(classname)
+        case classname
+        when "item_artifact_envirosuit"
+          "items/suit.wav"
+        when "item_artifact_invulnerability"
+          "items/protect.wav"
+        when "item_artifact_invisibility"
+          "items/inv1.wav"
+        when "item_artifact_super_damage"
+          "items/damage.wav"
+        end
       end
 
       def setup_explobox(ent)

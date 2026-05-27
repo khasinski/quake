@@ -279,6 +279,16 @@ class ItemPickupsTest < Minitest::Test
     end
   end
 
+  def test_powerup_pickup_uses_spawned_quake_noise
+    ent = make_entity("item_artifact_super_damage", Vec3.new(0.0, 0.0, 0.0))
+    ent.instance_variable_set(:@noise, "items/custom.wav")
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 2.0)
+
+    assert_equal "items/custom.wav", events.fetch(0).fetch(:sound)
+  end
+
   def test_pickup_powerup_sets_quake_finished_time
     ent = make_entity("item_artifact_super_damage", Vec3.new(0.0, 0.0, 0.0))
     pickups = Quake::Game::ItemPickups.new([ent])

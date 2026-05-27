@@ -181,6 +181,25 @@ class EngineTest < Minitest::Test
     assert_equal "misc/runekey.wav", sigil.instance_variable_get(:@noise)
   end
 
+  def test_setup_misc_entities_applies_quake_powerup_sounds
+    engine = Quake::Game::Engine.allocate
+    powerups = {
+      "item_artifact_super_damage" => "items/damage.wav",
+      "item_artifact_invulnerability" => "items/protect.wav",
+      "item_artifact_envirosuit" => "items/suit.wav",
+      "item_artifact_invisibility" => "items/inv1.wav"
+    }.map do |classname, sound|
+      [Quake::Entity.new("classname" => classname), sound]
+    end
+    engine.instance_variable_set(:@entities, powerups.map(&:first))
+
+    engine.send(:setup_misc_entities)
+
+    powerups.each do |ent, sound|
+      assert_equal sound, ent.instance_variable_get(:@noise)
+    end
+  end
+
   def test_trigger_teleport_moves_player_to_destination_with_quakec_offset_and_velocity
     engine = build_engine
     skip "pak0.pak not found" unless engine

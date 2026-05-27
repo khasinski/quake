@@ -83,7 +83,68 @@ class HullTraceTest < Minitest::Test
     refute_equal 0.0, result.fraction, "player should be able to move from start"
   end
 
+  def test_func_illusionary_does_not_block_world_entity_trace_like_quake
+    level = level_with_solid_submodel
+    wall = Quake::Entity.new("classname" => "func_wall", "model" => "*1")
+    illusionary = Quake::Entity.new("classname" => "func_illusionary", "model" => "*1")
+
+    blocked = HullTrace.trace_world_and_entities(
+      level, Vec3::ORIGIN, Vec3.new(100.0, 0.0, 0.0), [wall], hull_num: 0
+    )
+    clear = HullTrace.trace_world_and_entities(
+      level, Vec3::ORIGIN, Vec3.new(100.0, 0.0, 0.0), [illusionary], hull_num: 0
+    )
+
+    assert blocked.fraction < 1.0
+    assert_in_delta 1.0, clear.fraction
+  end
+
   private
+
+  def level_with_solid_submodel
+    planes = [Plane.new(normal: Vec3.new(1.0, 0.0, 0.0), dist: 50.0, type: 0)]
+    clipnodes = [
+      ClipNode.new(plane_index: 0, children: [-1, -1]),
+      ClipNode.new(plane_index: 0, children: [-2, -1])
+    ]
+    models = [
+      Quake::Bsp::Model.new(
+        mins: Vec3::ORIGIN,
+        maxs: Vec3::ORIGIN,
+        origin: Vec3::ORIGIN,
+        head_nodes: [0, 0, 0, 0],
+        vis_leafs: 0,
+        first_face: 0,
+        num_faces: 0
+      ),
+      Quake::Bsp::Model.new(
+        mins: Vec3::ORIGIN,
+        maxs: Vec3.new(100.0, 100.0, 100.0),
+        origin: Vec3::ORIGIN,
+        head_nodes: [1, 1, 1, 1],
+        vis_leafs: 0,
+        first_face: 0,
+        num_faces: 0
+      )
+    ]
+    Quake::Bsp::Level.new(
+      vertices: [],
+      edges: [],
+      faces: [],
+      surfedges: [],
+      planes: planes,
+      nodes: [],
+      leafs: [],
+      clipnodes: clipnodes,
+      texinfo: [],
+      models: models,
+      marksurfaces: [],
+      entities: "",
+      visibility: "",
+      lighting: "",
+      textures: []
+    )
+  end
 
   def load_level
     pak_path = File.join(__dir__, "../../data/id1/pak0.pak")

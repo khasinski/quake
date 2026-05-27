@@ -83,6 +83,7 @@ module Quake
           # Triggers are SOLID_TRIGGER in Quake: they detect overlap but
           # don't block movement. They're handled by check_triggers.
           next if ent.classname.start_with?("trigger_")
+          next if ent.classname == "func_illusionary"
           model = level.models[ent.model_index]
           next unless model
 

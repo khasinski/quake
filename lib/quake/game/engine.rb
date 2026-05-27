@@ -1095,7 +1095,13 @@ module Quake
 
         radius_ignore = projectile.kind == :rocket ? direct_hit : nil
         apply_radius_damage(position, projectile.radius_damage, ignore: radius_ignore)
-        @particles&.explosion(position)
+        @particles&.explosion(explosion_effect_position(projectile, position))
+      end
+
+      def explosion_effect_position(projectile, position)
+        return position unless projectile.kind == :rocket
+
+        position - projectile.velocity.normalize * 8.0
       end
 
       def bounce_velocity(velocity, normal)

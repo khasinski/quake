@@ -734,6 +734,18 @@ class WeaponDamageTest < Minitest::Test
     assert_empty engine.instance_variable_get(:@projectiles)
   end
 
+  def test_rocket_explosion_effect_is_backed_off_like_quake_temp_entity
+    engine = build_engine(level: blocked_level)
+    particles = FakeParticles.new
+    engine.instance_variable_set(:@particles, particles)
+
+    engine.send(:fire_rocket, rocket_event)
+    engine.send(:update_projectiles, 0.1)
+
+    assert_equal 1, particles.explosions.size
+    assert_vec3_in_delta Vec3.new(42.0, 0.0, 16.0), particles.explosions.first, 0.05
+  end
+
   def test_rocket_splash_applies_quake_half_damage_to_attacker
     engine = build_engine(level: blocked_level)
 
@@ -1009,6 +1021,18 @@ class WeaponDamageTest < Minitest::Test
 
     def on_grenade_bounce
       @grenade_events << :grenade_bounce
+    end
+  end
+
+  class FakeParticles
+    attr_reader :explosions
+
+    def initialize
+      @explosions = []
+    end
+
+    def explosion(position)
+      @explosions << position
     end
   end
 

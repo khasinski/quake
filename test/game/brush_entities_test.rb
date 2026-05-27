@@ -1039,6 +1039,19 @@ class BrushEntitiesTest < Minitest::Test
     assert_nil silent.instance_variable_get(:@noise)
   end
 
+  def test_trigger_multiple_plays_quake_selected_noise_when_fired
+    trigger = entity("classname" => "trigger_multiple", "model" => "*1", "sounds" => "3")
+    sound_events = TriggerSoundEvents.new
+    brush = Quake::Game::BrushEntities.new(
+      [trigger], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)), {},
+      sound_events: sound_events
+    )
+
+    assert brush.touch_trigger(trigger, activator: trigger)
+
+    assert_equal ["misc/trigger1.wav"], sound_events.trigger_sounds
+  end
+
   def test_trigger_once_uses_quake_sounds_key_for_noise
     trigger = entity("classname" => "trigger_once", "model" => "*1", "sounds" => "3")
     Quake::Game::BrushEntities.new(
@@ -1046,6 +1059,19 @@ class BrushEntitiesTest < Minitest::Test
     )
 
     assert_equal "misc/trigger1.wav", trigger.instance_variable_get(:@noise)
+  end
+
+  def test_trigger_once_plays_quake_selected_noise_when_fired
+    trigger = entity("classname" => "trigger_once", "model" => "*1", "sounds" => "2")
+    sound_events = TriggerSoundEvents.new
+    brush = Quake::Game::BrushEntities.new(
+      [trigger], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)), {},
+      sound_events: sound_events
+    )
+
+    assert brush.touch_trigger(trigger, activator: trigger)
+
+    assert_equal ["misc/talk.wav"], sound_events.trigger_sounds
   end
 
   def test_trigger_multiple_treats_zero_wait_as_quake_default_wait
@@ -1947,6 +1973,18 @@ class BrushEntitiesTest < Minitest::Test
 
     def on_trigger_secret(entity)
       @secret_entities << entity
+    end
+  end
+
+  class TriggerSoundEvents
+    attr_reader :trigger_sounds
+
+    def initialize
+      @trigger_sounds = []
+    end
+
+    def on_trigger(entity)
+      @trigger_sounds << entity.instance_variable_get(:@noise)
     end
   end
 end

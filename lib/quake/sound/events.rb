@@ -129,11 +129,15 @@ module Quake
         @mixer.play(event.sound) if event&.sound
       end
 
-      def on_trigger_secret(entity)
+      def on_trigger(entity)
         return unless @mixer&.loaded?
 
         sound = entity.instance_variable_get(:@noise)
         @mixer.play(sound) if sound
+      end
+
+      def on_trigger_secret(entity)
+        on_trigger(entity)
       end
 
       def on_misc_noisemaker(_entity)

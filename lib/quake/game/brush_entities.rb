@@ -163,6 +163,7 @@ module Quake
 
         case ent.classname
         when "trigger_once"
+          play_trigger_sound(ent)
           use_targets(ent, activator: activator)
           ent.instance_variable_set(:@touch_disabled, true)
           ent.instance_variable_set(:@removed, true)
@@ -170,6 +171,7 @@ module Quake
         when "trigger_secret"
           touch_secret_trigger(ent, activator: activator)
         when "trigger_multiple"
+          play_trigger_sound(ent)
           use_targets(ent, activator: activator)
           if ent.wait.negative?
             ent.instance_variable_set(:@touch_disabled, true)
@@ -809,11 +811,22 @@ module Quake
         return false unless activator&.classname == "player"
 
         @found_secrets += 1
-        @sound_events&.on_trigger_secret(ent)
+        play_trigger_sound(ent)
         use_targets(ent, activator: activator)
         ent.instance_variable_set(:@touch_disabled, true)
         ent.instance_variable_set(:@removed, true)
         true
+      end
+
+      def play_trigger_sound(ent)
+        return unless ent.instance_variable_get(:@noise)
+        return unless @sound_events
+
+        if @sound_events.respond_to?(:on_trigger)
+          @sound_events.on_trigger(ent)
+        elsif @sound_events.respond_to?(:on_trigger_secret)
+          @sound_events.on_trigger_secret(ent)
+        end
       end
 
       def trigger_cooldown_active?(ent)

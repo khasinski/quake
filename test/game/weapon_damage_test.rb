@@ -486,6 +486,16 @@ class WeaponDamageTest < Minitest::Test
     refute notnull.removed?
   end
 
+  def test_air_bubbles_removes_itself_on_spawn_like_quake
+    engine = build_engine
+    bubbles = Quake::Entity.new("classname" => "air_bubbles")
+    engine.instance_variable_set(:@entities, [bubbles])
+
+    engine.send(:setup_misc_entities)
+
+    assert bubbles.removed?
+  end
+
   def test_misc_fireball_spawns_quake_lava_ball_and_reschedules
     engine = build_engine
     emitter = Quake::Entity.new(

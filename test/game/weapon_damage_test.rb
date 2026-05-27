@@ -53,6 +53,38 @@ class WeaponDamageTest < Minitest::Test
     refute target.removed?
   end
 
+  def test_fall_damage_matches_quake_landing_threshold
+    engine = build_engine
+    engine.instance_variable_set(:@jump_flag, -651.0)
+    engine.player.on_ground = true
+
+    engine.send(:apply_fall_damage)
+
+    assert_equal 95, engine.player_state.health
+    assert_equal 0.0, engine.instance_variable_get(:@jump_flag)
+  end
+
+  def test_fall_damage_ignores_water_landings_like_quake
+    engine = build_engine
+    engine.instance_variable_set(:@jump_flag, -700.0)
+    engine.player.on_ground = true
+    engine.player.water_type = Quake::Physics::CONTENTS_WATER
+
+    engine.send(:apply_fall_damage)
+
+    assert_equal 100, engine.player_state.health
+  end
+
+  def test_fall_damage_ignores_quake_safe_landing_speed
+    engine = build_engine
+    engine.instance_variable_set(:@jump_flag, -650.0)
+    engine.player.on_ground = true
+
+    engine.send(:apply_fall_damage)
+
+    assert_equal 100, engine.player_state.health
+  end
+
   def test_axe_hits_damageable_entity_with_quake_damage
     engine = build_engine
     target = Quake::Entity.new(

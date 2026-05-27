@@ -513,6 +513,56 @@ class WeaponDamageTest < Minitest::Test
     assert_empty engine.instance_variable_get(:@projectiles)
   end
 
+  def test_laser_projectile_blood_uses_quake_backed_off_impact_position
+    engine = build_engine
+    particles = FakeParticles.new
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "100 0 0",
+      "health" => "30"
+    )
+    engine.instance_variable_set(:@particles, particles)
+    engine.instance_variable_set(:@entities, [target])
+    projectile = Quake::Game::Engine::Projectile.new(
+      kind: :laser,
+      position: Vec3::ORIGIN,
+      velocity: Vec3.new(600.0, 0.0, 0.0),
+      damage: 15,
+      damage_variance: nil,
+      radius_damage: nil,
+      explode_at: 5.0
+    )
+    engine.instance_variable_set(:@projectiles, [projectile])
+
+    engine.send(:update_projectiles, 0.2)
+
+    assert_equal 1, particles.bloods.size
+    assert_vec3_in_delta Vec3.new(76.0, 0.0, 0.0), particles.bloods.first.fetch(:position)
+    assert_equal 15, particles.bloods.first.fetch(:count)
+  end
+
+  def test_laser_projectile_wall_puff_uses_quake_backed_off_position_and_count
+    engine = build_engine(level: blocked_level)
+    particles = FakeParticles.new
+    engine.instance_variable_set(:@particles, particles)
+    projectile = Quake::Game::Engine::Projectile.new(
+      kind: :laser,
+      position: Vec3::ORIGIN,
+      velocity: Vec3.new(600.0, 0.0, 0.0),
+      damage: 15,
+      damage_variance: nil,
+      radius_damage: nil,
+      explode_at: 5.0
+    )
+    engine.instance_variable_set(:@projectiles, [projectile])
+
+    engine.send(:update_projectiles, 0.2)
+
+    assert_equal 1, particles.gunshots.size
+    assert_vec3_in_delta Vec3.new(42.0, 0.0, 0.0), particles.gunshots.first.fetch(:position), 0.05
+    assert_equal 5, particles.gunshots.first.fetch(:count)
+  end
+
   def test_trap_shooter_fires_after_quake_wait_and_repeats
     engine = build_engine
     shooter = Quake::Entity.new(

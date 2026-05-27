@@ -1076,7 +1076,10 @@ module Quake
             if projectile.kind == :rocket
               explode_projectile(projectile, trace.end_pos)
               next
-            elsif spike_projectile?(projectile) || laser_projectile?(projectile)
+            elsif laser_projectile?(projectile)
+              @particles&.gunshot(laser_impact_position(projectile, trace.end_pos), count: 5)
+              next
+            elsif spike_projectile?(projectile)
               @particles&.gunshot(trace.end_pos, count: 1)
               next
             elsif projectile.kind == :fireball
@@ -1104,9 +1107,12 @@ module Quake
       def touch_projectile(projectile, position, ent)
         if projectile.kind == :rocket
           explode_projectile(projectile, position, direct_hit: ent)
-        elsif spike_projectile?(projectile) || laser_projectile?(projectile)
+        elsif spike_projectile?(projectile)
           damage_entity(ent, player_damage(projectile.damage))
           @particles&.blood(position, count: projectile.damage)
+        elsif laser_projectile?(projectile)
+          damage_entity(ent, player_damage(projectile.damage))
+          @particles&.blood(laser_impact_position(projectile, position), count: projectile.damage)
         elsif projectile.kind == :fireball
           damage_entity(ent, player_damage(projectile.damage))
         else
@@ -1120,6 +1126,10 @@ module Quake
 
       def laser_projectile?(projectile)
         projectile.kind == :laser
+      end
+
+      def laser_impact_position(projectile, position)
+        position - projectile.velocity.normalize * 8.0
       end
 
       def toss_projectile?(projectile)

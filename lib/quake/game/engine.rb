@@ -52,6 +52,7 @@ module Quake
         @attack_finished = 0.0
         @pending_changelevel = nil
         @current_map = nil
+        @projectiles = []
         @game_time = 0.0
       end
 
@@ -64,6 +65,7 @@ module Quake
         @current_map = map_name
         @entities = EntityParser.parse(@level.entities)
         @target_map = EntityParser.build_target_map(@entities)
+        @projectiles = []
 
         # Find player start
         player_ent = @entities.find { |e| e.classname == "info_player_start" }
@@ -128,6 +130,7 @@ module Quake
         end
 
         fire_weapon if @attack_pressed && @game_time >= @attack_finished
+        update_projectiles(dt)
         run_pending_changelevel if @pending_changelevel
 
         # Viewmodel bob (before camera so bob is applied to camera too)
@@ -279,6 +282,9 @@ module Quake
 
       ENTITY_HULL_MINS = Math::Vec3.new(-16.0, -16.0, -24.0)
       ENTITY_HULL_MAXS = Math::Vec3.new(16.0, 16.0, 32.0)
+      GRAVITY = 800.0
+      GRENADE_FUSE = 2.5
+      Projectile = Data.define(:kind, :position, :velocity, :damage, :radius_damage, :explode_at)
 
       def build_renderers
         @tex_manager = Renderer::GLTextureManager.new(@level, @palette)
@@ -400,6 +406,8 @@ module Quake
           fire_rocket(event)
         when :lightning
           fire_lightning(event)
+        when :grenade
+          fire_grenade(event)
         else
           fire_bullets(event)
         end
@@ -491,6 +499,25 @@ module Quake
         @particles&.blood(hit_pos, count: event.damage)
       end
 
+      def fire_grenade(event)
+        @projectiles ||= []
+        velocity = if @player.pitch.zero?
+                     @player.forward_flat * 600.0 + Math::Vec3.new(0.0, 0.0, 200.0)
+                   else
+                     @player.forward * 600.0 + @player.up * 200.0 +
+                       @player.right * (crandom * 10.0) + @player.up * (crandom * 10.0)
+                   end
+
+        @projectiles << Projectile.new(
+          kind: :grenade,
+          position: @player.position,
+          velocity: velocity,
+          damage: event.damage,
+          radius_damage: event.radius_damage,
+          explode_at: @game_time + GRENADE_FUSE
+        )
+      end
+
       def fire_bullets(event)
         return unless @level
 
@@ -528,6 +555,63 @@ module Quake
         multi_damage.each do |ent, damage|
           ent.take_damage(damage)
         end
+      end
+
+      def update_projectiles(dt)
+        return unless @projectiles&.any?
+
+        solid_brush = @entities.select(&:brush_entity?)
+        next_projectiles = []
+        @projectiles.each do |projectile|
+          if @game_time >= projectile.explode_at
+            explode_projectile(projectile, projectile.position)
+            next
+          end
+
+          velocity = projectile.velocity + Math::Vec3.new(0.0, 0.0, -GRAVITY * dt)
+          desired = projectile.position + velocity * dt
+          trace = Physics::HullTrace.trace_world_and_entities(
+            @level, projectile.position, desired, solid_brush, hull_num: 0
+          )
+          segment = desired - projectile.position
+          distance = segment.length
+          dir = distance.zero? ? Math::Vec3::ORIGIN : segment.normalize
+          entity_hit = trace_damageable_entity(projectile.position, dir, distance * trace.fraction)
+          if entity_hit
+            _ent, hit_pos = entity_hit
+            explode_projectile(projectile, hit_pos)
+            next
+          end
+
+          if trace.fraction < 1.0 && trace.plane_normal
+            velocity = bounce_velocity(velocity, trace.plane_normal)
+            desired = trace.end_pos
+          end
+
+          next_projectiles << Projectile.new(
+            kind: projectile.kind,
+            position: desired,
+            velocity: velocity,
+            damage: projectile.damage,
+            radius_damage: projectile.radius_damage,
+            explode_at: projectile.explode_at
+          )
+        end
+        @projectiles = next_projectiles
+      end
+
+      def explode_projectile(projectile, position)
+        apply_radius_damage(position, projectile.radius_damage)
+        @particles&.explosion(position)
+      end
+
+      def bounce_velocity(velocity, normal)
+        backoff = velocity.dot(normal) * 1.5
+        Math::Vec3.new(
+          velocity.x - normal.x * backoff,
+          velocity.y - normal.y * backoff,
+          velocity.z - normal.z * backoff
+        )
       end
 
       def apply_radius_damage(origin, damage, ignore: nil)

@@ -232,6 +232,53 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 50.0, target.health
   end
 
+  def test_grenade_launcher_spawns_quake_projectile
+    engine = build_engine
+
+    engine.send(:fire_grenade, grenade_event)
+    projectile = engine.instance_variable_get(:@projectiles).first
+
+    assert_equal :grenade, projectile.kind
+    assert_equal Vec3::ORIGIN, projectile.position
+    assert_equal Vec3.new(600.0, 0.0, 200.0), projectile.velocity
+    assert_equal 120, projectile.damage
+    assert_equal 120, projectile.radius_damage
+    assert_equal 2.5, projectile.explode_at
+  end
+
+  def test_grenade_explodes_after_quake_fuse_with_radius_damage
+    engine = build_engine
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "80 0 0",
+      "health" => "150"
+    )
+    engine.instance_variable_set(:@entities, [target])
+
+    engine.send(:fire_grenade, grenade_event)
+    engine.game_time = 2.5
+    engine.send(:update_projectiles, 0.0)
+
+    assert_in_delta 70.05, target.health, 0.01
+    assert_empty engine.instance_variable_get(:@projectiles)
+  end
+
+  def test_grenade_direct_touch_explodes_with_radius_damage
+    engine = build_engine
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "40 0 0",
+      "health" => "150"
+    )
+    engine.instance_variable_set(:@entities, [target])
+
+    engine.send(:fire_grenade, grenade_event)
+    engine.send(:update_projectiles, 0.1)
+
+    assert target.health < 150.0
+    assert_empty engine.instance_variable_get(:@projectiles)
+  end
+
   private
 
   def build_engine(level: open_level)
@@ -240,6 +287,7 @@ class WeaponDamageTest < Minitest::Test
     engine.instance_variable_set(:@entities, [])
     engine.instance_variable_set(:@player, Quake::Physics::Player.new(position: Vec3::ORIGIN, yaw: 0.0))
     engine.instance_variable_set(:@particles, nil)
+    engine.game_time = 0.0
     engine
   end
 
@@ -326,6 +374,23 @@ class WeaponDamageTest < Minitest::Test
       kick: :small,
       animation_frames: 1..4,
       kind: :lightning
+    )
+  end
+
+  def grenade_event
+    Quake::Game::PlayerState::FireResult.new(
+      weapon: :grenade_launcher,
+      sound: "weapons/grenade.wav",
+      pellets: nil,
+      range: nil,
+      spread_x: nil,
+      spread_y: nil,
+      damage: 120,
+      damage_variance: nil,
+      radius_damage: 120,
+      kick: :small,
+      animation_frames: 1..6,
+      kind: :grenade
     )
   end
 

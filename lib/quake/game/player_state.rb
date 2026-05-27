@@ -118,6 +118,17 @@ module Quake
           kick: :small,
           animation_frames: 1..4,
           kind: :lightning
+        },
+        grenade_launcher: {
+          cooldown: 0.6,
+          ammo_type: :rockets,
+          ammo_cost: 1,
+          sound: "weapons/grenade.wav",
+          damage: 120,
+          radius_damage: 120,
+          kick: :small,
+          animation_frames: 1..6,
+          kind: :grenade
         }
       }.freeze
 

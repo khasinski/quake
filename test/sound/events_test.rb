@@ -223,6 +223,15 @@ class SoundEventsTest < Minitest::Test
     assert_equal ["ambience/windfly.wav"], mixer.played
   end
 
+  def test_grenade_bounce_plays_quake_bounce_sound
+    mixer = FakeMixer.new
+    events = Quake::Sound::Events.new(mixer)
+
+    events.on_grenade_bounce
+
+    assert_equal ["weapons/bounce.wav"], mixer.played
+  end
+
   def test_pickup_sounds_defined
     assert Quake::Sound::Events::PICKUP_SOUNDS[:health]
     assert Quake::Sound::Events::PICKUP_SOUNDS[:weapon]

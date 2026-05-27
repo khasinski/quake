@@ -975,6 +975,7 @@ module Quake
               next
             else
               velocity = bounce_velocity(velocity, trace.plane_normal)
+              @sound_events&.on_grenade_bounce if projectile.kind == :grenade
               desired = trace.end_pos
             end
           end

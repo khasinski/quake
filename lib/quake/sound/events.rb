@@ -130,6 +130,12 @@ module Quake
         @mixer.play("ambience/windfly.wav")
       end
 
+      def on_grenade_bounce
+        return unless @mixer&.loaded?
+
+        @mixer.play("weapons/bounce.wav")
+      end
+
       def on_ambient_entity(entity)
         return unless @mixer&.loaded?
         return if entity.classname == "trigger_teleport" && (entity.spawnflags & 2) != 0

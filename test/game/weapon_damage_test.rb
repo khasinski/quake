@@ -943,6 +943,18 @@ class WeaponDamageTest < Minitest::Test
     assert_empty engine.instance_variable_get(:@projectiles)
   end
 
+  def test_grenade_world_bounce_plays_quake_bounce_sound
+    engine = build_engine(level: blocked_level)
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@sound_events, sound_events)
+
+    engine.send(:fire_grenade, grenade_event)
+    engine.send(:update_projectiles, 0.1)
+
+    assert_equal [:grenade_bounce], sound_events.grenade_events
+    refute_empty engine.instance_variable_get(:@projectiles)
+  end
+
   private
 
   def build_engine(level: open_level)
@@ -974,14 +986,19 @@ class WeaponDamageTest < Minitest::Test
   end
 
   class FakeSoundEvents
-    attr_reader :player_events
+    attr_reader :player_events, :grenade_events
 
     def initialize
       @player_events = []
+      @grenade_events = []
     end
 
     def on_player(event)
       @player_events << event
+    end
+
+    def on_grenade_bounce
+      @grenade_events << :grenade_bounce
     end
   end
 

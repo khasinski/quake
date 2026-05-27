@@ -17,6 +17,7 @@ module Quake
         @level = level
         @target_map = target_map
         @brush_entities = entities.select(&:brush_entity?)
+        @delayed_uses = []
 
         # Initialize movement data for each brush entity
         @brush_entities.each { |ent| init_brush_entity(ent) }
@@ -26,6 +27,8 @@ module Quake
 
       # Update all brush entities. Returns entities that need rendering.
       def update(dt, player_pos, player_state: nil)
+        update_delayed_uses(dt)
+
         # Save previous positions for platform-riding
         @brush_entities.each do |ent|
           ent.instance_variable_set(:@prev_pos, ent.position)
@@ -122,8 +125,18 @@ module Quake
       # QuakeC SUB_UseTargets, limited to local entity state transitions.
       # The engine owns side effects like changelevel and teleport movement.
       def use_targets(source, activator: nil)
-        remove_killtargets(source.killtarget) if source.killtarget
-        fire_targets(source.target, activator: activator || source) if source.target
+        delay = (source["delay"] || "0").to_f
+        if delay.positive?
+          @delayed_uses << {
+            remaining: delay,
+            killtarget: source.killtarget,
+            target: source.target,
+            activator: activator || source
+          }
+          return
+        end
+
+        fire_use_targets(source.killtarget, source.target, activator: activator || source)
       end
 
       def touch_trigger(ent, activator: nil)
@@ -474,6 +487,24 @@ module Quake
         ent.think_time = [ent.think_time - dt, 0.0].max
       end
 
+      def update_delayed_uses(dt)
+        return if @delayed_uses.empty?
+
+        ready, waiting = @delayed_uses.partition do |delayed_use|
+          delayed_use[:remaining] -= dt
+          delayed_use[:remaining] <= 0.000001
+        end
+        @delayed_uses = waiting
+
+        ready.each do |delayed_use|
+          fire_use_targets(
+            delayed_use[:killtarget],
+            delayed_use[:target],
+            activator: delayed_use[:activator]
+          )
+        end
+      end
+
       def trigger_cooldown_active?(ent)
         ["trigger_multiple", "trigger_hurt"].include?(ent.classname) && ent.think_time.positive?
       end
@@ -504,6 +535,11 @@ module Quake
           ent.instance_variable_set(:@removed, true)
           ent.instance_variable_set(:@touch_disabled, true)
         end
+      end
+
+      def fire_use_targets(killtarget, target, activator:)
+        remove_killtargets(killtarget) if killtarget
+        fire_targets(target, activator: activator) if target
       end
 
       def fire_targets(target_name, activator:)

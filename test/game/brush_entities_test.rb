@@ -503,6 +503,60 @@ class BrushEntitiesTest < Minitest::Test
     assert victim.instance_variable_get(:@touch_disabled)
   end
 
+  def test_use_targets_honors_quake_delay_before_firing_targets
+    relay = entity(
+      "classname" => "trigger_relay",
+      "target" => "door1",
+      "delay" => "0.5"
+    )
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "targetname" => "door1"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [relay, door], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([relay, door])
+    )
+
+    brush.use_targets(relay, activator: relay)
+    brush.update(0.49, Vec3::ORIGIN)
+
+    refute door.instance_variable_get(:@triggered)
+
+    brush.update(0.01, Vec3::ORIGIN)
+
+    assert door.instance_variable_get(:@triggered)
+  end
+
+  def test_use_targets_honors_quake_delay_before_killtarget
+    relay = entity(
+      "classname" => "trigger_relay",
+      "killtarget" => "remove_me",
+      "delay" => "0.25"
+    )
+    victim = entity(
+      "classname" => "trigger_once",
+      "model" => "*1",
+      "targetname" => "remove_me"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [relay, victim], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([relay, victim])
+    )
+
+    brush.use_targets(relay, activator: relay)
+    brush.update(0.24, Vec3::ORIGIN)
+
+    refute victim.instance_variable_get(:@removed)
+    refute victim.instance_variable_get(:@touch_disabled)
+
+    brush.update(0.01, Vec3::ORIGIN)
+
+    assert victim.instance_variable_get(:@removed)
+    assert victim.instance_variable_get(:@touch_disabled)
+  end
+
   def test_trigger_counter_waits_for_default_two_uses
     counter = entity(
       "classname" => "trigger_counter",

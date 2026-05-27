@@ -23,6 +23,7 @@ class SoundEventsTest < Minitest::Test
     events.on_player(:land)
     events.on_player(:land_hurt)
     events.on_player(:water_land)
+    events.on_player(:axe_wall_hit)
     events.on_player(:water_enter)
     events.on_player(:water_exit)
     events.on_player(:lava_enter)
@@ -49,6 +50,7 @@ class SoundEventsTest < Minitest::Test
     events.on_player(:land)
     events.on_player(:land_hurt)
     events.on_player(:water_land)
+    events.on_player(:axe_wall_hit)
     events.on_player(:water_enter)
     events.on_player(:water_exit)
     events.on_player(:lava_enter)
@@ -71,6 +73,7 @@ class SoundEventsTest < Minitest::Test
       "player/land.wav",
       "player/land2.wav",
       "player/h2ojump.wav",
+      "player/axhit2.wav",
       "player/inh2o.wav",
       "misc/outwater.wav",
       "player/inlava.wav",

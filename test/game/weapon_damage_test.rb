@@ -251,6 +251,16 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 30.0, target.health
   end
 
+  def test_axe_world_hit_plays_quake_wall_sound
+    engine = build_engine(level: blocked_level)
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@sound_events, sound_events)
+
+    engine.send(:fire_axe, axe_event)
+
+    assert_equal [:axe_wall_hit], sound_events.player_events
+  end
+
   def test_nailgun_spike_spawns_quake_projectile
     engine = build_engine
 

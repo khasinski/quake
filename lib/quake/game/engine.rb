@@ -643,6 +643,7 @@ module Quake
         return if trace.fraction >= 1.0
 
         impact = trace.end_pos - dir * 4.0
+        @sound_events&.on_player(:axe_wall_hit)
         @particles&.gunshot(impact, count: 3)
       end
 

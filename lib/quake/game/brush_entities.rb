@@ -158,6 +158,8 @@ module Quake
       end
 
       def touch_trigger(ent, activator: nil)
+        return false if trigger_cooldown_active?(ent)
+
         case ent.classname
         when "trigger_once"
           use_targets(ent, activator: activator)

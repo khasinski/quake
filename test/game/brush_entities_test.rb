@@ -1016,6 +1016,32 @@ class BrushEntitiesTest < Minitest::Test
     refute trigger.instance_variable_get(:@touch_disabled)
   end
 
+  def test_trigger_multiple_does_not_refire_during_quake_wait
+    trigger = entity(
+      "classname" => "trigger_multiple",
+      "model" => "*1",
+      "target" => "door1",
+      "wait" => "1"
+    )
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*2",
+      "targetname" => "door1"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [trigger, door], level_with_models(2, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger, door])
+    )
+
+    assert brush.touch_trigger(trigger, activator: trigger)
+    door.instance_variable_set(:@triggered, false)
+
+    refute brush.touch_trigger(trigger, activator: trigger)
+
+    refute door.instance_variable_get(:@triggered)
+    assert_in_delta 1.0, trigger.think_time
+  end
+
   def test_trigger_multiple_with_negative_wait_removes_after_firing_like_quake
     trigger = entity(
       "classname" => "trigger_multiple",

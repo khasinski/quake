@@ -496,6 +496,7 @@ class EngineTest < Minitest::Test
 
     assert_equal 95, engine.player_state.health
     assert_equal 1.0, trigger.think_time
+    assert trigger.instance_variable_get(:@touch_disabled)
   ensure
     engine&.shutdown
   end

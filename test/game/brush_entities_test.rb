@@ -1730,6 +1730,27 @@ class BrushEntitiesTest < Minitest::Test
     refute trigger.removed?
   end
 
+  def test_trigger_hurt_reenables_touch_after_quake_hurt_on_delay
+    trigger = entity(
+      "classname" => "trigger_hurt",
+      "model" => "*1"
+    )
+    trigger.think_time = 1.0
+    trigger.instance_variable_set(:@touch_disabled, true)
+    brush = Quake::Game::BrushEntities.new(
+      [trigger], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)), {}
+    )
+
+    brush.update(0.99, Vec3::ORIGIN)
+
+    assert trigger.instance_variable_get(:@touch_disabled)
+
+    brush.update(0.01, Vec3::ORIGIN)
+
+    refute trigger.instance_variable_get(:@touch_disabled)
+    assert_equal 0.0, trigger.think_time
+  end
+
   def test_health_trigger_multiple_is_not_fired_by_touch
     trigger = entity(
       "classname" => "trigger_multiple",

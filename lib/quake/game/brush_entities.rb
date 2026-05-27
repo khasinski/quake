@@ -809,7 +809,11 @@ module Quake
 
         previous = ent.think_time
         ent.think_time = [ent.think_time - dt, 0.0].max
-        restore_health_trigger(ent) if previous.positive? && ent.think_time.zero?
+        ent.think_time = 0.0 if ent.think_time <= 0.000001
+        return unless previous.positive? && ent.think_time.zero?
+
+        ent.instance_variable_set(:@touch_disabled, false) if ent.classname == "trigger_hurt"
+        restore_health_trigger(ent)
       end
 
       def update_delayed_uses(dt)

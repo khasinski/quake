@@ -446,7 +446,7 @@ module Quake
         entity_hit = trace_damageable_entity(src, dir, event.range * trace.fraction)
         if entity_hit
           ent, hit_pos = entity_hit
-          ent.take_damage(event.damage)
+          ent.take_damage(player_damage(event.damage))
           @particles&.blood(hit_pos, count: 20)
           return
         end
@@ -512,7 +512,7 @@ module Quake
           next unless hit
 
           ent, hit_pos = hit
-          ent.take_damage(damage)
+          ent.take_damage(player_damage(damage))
           hit_entities << ent
           @particles&.blood(hit_pos, count: damage)
         end
@@ -570,7 +570,7 @@ module Quake
           entity_hit = trace_damageable_entity(src, dir, event.range * trace.fraction)
           if entity_hit
             ent, hit_pos = entity_hit
-            multi_damage[ent] += event.damage
+            multi_damage[ent] += player_damage(event.damage)
             @particles&.blood(hit_pos, count: 5)
             next
           end
@@ -643,7 +643,7 @@ module Quake
         if projectile.kind == :rocket
           explode_projectile(projectile, position, direct_hit: ent)
         elsif spike_projectile?(projectile)
-          ent.take_damage(projectile.damage)
+          ent.take_damage(player_damage(projectile.damage))
           @particles&.blood(position, count: projectile.damage)
         else
           explode_projectile(projectile, position)
@@ -656,7 +656,7 @@ module Quake
 
       def explode_projectile(projectile, position, direct_hit: nil)
         if direct_hit && projectile.kind == :rocket
-          direct_hit.take_damage(projectile.damage + rand * projectile.damage_variance.to_f)
+          direct_hit.take_damage(player_damage(projectile.damage + rand * projectile.damage_variance.to_f))
         end
 
         radius_ignore = projectile.kind == :rocket ? direct_hit : nil
@@ -685,8 +685,13 @@ module Quake
           next if distance > radius
 
           points = damage - 0.5 * distance
-          ent.take_damage(points) if points.positive?
+          ent.take_damage(player_damage(points)) if points.positive?
         end
+      end
+
+      def player_damage(amount)
+        multiplier = @player_state&.powerup_active?(:quad, game_time: @game_time) ? 4.0 : 1.0
+        amount * multiplier
       end
 
       def spike_lateral_offset(weapon)

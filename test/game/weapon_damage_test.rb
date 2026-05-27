@@ -68,6 +68,36 @@ class WeaponDamageTest < Minitest::Test
     refute target.removed?
   end
 
+  def test_quad_powerup_multiplies_player_damage_by_four
+    engine = build_engine
+    engine.instance_variable_get(:@player_state).add_powerup(:quad, game_time: 0.0)
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "48 0 0",
+      "health" => "100"
+    )
+    engine.instance_variable_set(:@entities, [target])
+
+    engine.send(:fire_axe, axe_event)
+
+    assert_equal 20.0, target.health
+  end
+
+  def test_expired_quad_powerup_does_not_multiply_damage
+    engine = build_engine
+    engine.instance_variable_get(:@player_state).add_powerup(:quad, game_time: -30.0)
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "48 0 0",
+      "health" => "100"
+    )
+    engine.instance_variable_set(:@entities, [target])
+
+    engine.send(:fire_axe, axe_event)
+
+    assert_equal 80.0, target.health
+  end
+
   def test_axe_range_is_limited_to_64_units
     engine = build_engine
     target = Quake::Entity.new(
@@ -469,6 +499,7 @@ class WeaponDamageTest < Minitest::Test
     engine.instance_variable_set(:@level, level)
     engine.instance_variable_set(:@entities, [])
     engine.instance_variable_set(:@player, Quake::Physics::Player.new(position: Vec3::ORIGIN, yaw: 0.0))
+    engine.instance_variable_set(:@player_state, Quake::Game::PlayerState.new)
     engine.instance_variable_set(:@particles, nil)
     engine.instance_variable_set(:@sound_events, nil)
     engine.instance_variable_set(:@viewmodel, nil)

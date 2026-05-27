@@ -59,7 +59,7 @@ module Quake
             update_platform(ent, dt, player_pos, player_state)
           when "func_button"
             update_button(ent, dt, player_pos)
-          when "func_train"
+          when "func_train", "train"
             update_train(ent, dt, player_pos, player_state)
           when "func_door_secret"
             update_secret_door(ent)
@@ -427,6 +427,7 @@ module Quake
 
       def setup_train(ent, model)
         apply_train_noise(ent)
+        ent.classname = "train"
 
         first = @target_map[ent.target]&.first
         return unless first

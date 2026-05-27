@@ -706,6 +706,7 @@ class BrushEntitiesTest < Minitest::Test
     )
 
     assert_vec3 Vec3.new(100.0, 0.0, 0.0), train.position
+    assert_equal "train", train.classname
     assert_equal "corner1", train.target
     assert_equal :opening, train.state
     assert_vec3 Vec3.new(200.0, 0.0, 0.0), train.instance_variable_get(:@open_pos)

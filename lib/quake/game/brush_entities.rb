@@ -342,6 +342,7 @@ module Quake
 
         ent.instance_variable_set(:@open_pos, ent.position + dir * move_dist)
         ent.instance_variable_set(:@max_health, ent.health) if ent.health.positive?
+        ent.instance_variable_set(:@noise, button_noise(ent.sounds))
       end
 
       def setup_train(ent, model)
@@ -351,6 +352,15 @@ module Quake
         ent.position = first.position - model.mins
         ent.target = first.target
         start_train_next(ent) unless ent.targetname
+      end
+
+      def button_noise(sounds)
+        case sounds
+        when 1 then "buttons/switch21.wav"
+        when 2 then "buttons/switch02.wav"
+        when 3 then "buttons/switch04.wav"
+        else "buttons/airbut1.wav"
+        end
       end
 
       def setup_episode_gate(ent)

@@ -22,6 +22,23 @@ class BrushEntitiesTest < Minitest::Test
     assert_vec3 Vec3.new(60.0, 0.0, 0.0), button.instance_variable_get(:@open_pos)
   end
 
+  def test_button_uses_quake_sounds_key_for_noise
+    default_button = entity("classname" => "func_button", "model" => "*1")
+    wood_button = entity("classname" => "func_button", "model" => "*2", "sounds" => "1")
+    metal_button = entity("classname" => "func_button", "model" => "*3", "sounds" => "2")
+    inout_button = entity("classname" => "func_button", "model" => "*4", "sounds" => "3")
+    Quake::Game::BrushEntities.new(
+      [default_button, wood_button, metal_button, inout_button],
+      level_with_models(4, size: Vec3.new(64.0, 16.0, 16.0)),
+      {}
+    )
+
+    assert_equal "buttons/airbut1.wav", default_button.instance_variable_get(:@noise)
+    assert_equal "buttons/switch21.wav", wood_button.instance_variable_get(:@noise)
+    assert_equal "buttons/switch02.wav", metal_button.instance_variable_get(:@noise)
+    assert_equal "buttons/switch04.wav", inout_button.instance_variable_get(:@noise)
+  end
+
   def test_button_fires_targets_after_reaching_pressed_position
     button = entity(
       "classname" => "func_button",

@@ -146,6 +146,24 @@ class EngineTest < Minitest::Test
     engine&.shutdown
   end
 
+  def test_load_map_applies_spawn_defaults_before_model_cache
+    engine = build_engine
+    skip "pak0.pak not found" unless engine
+
+    engine.load_map("maps/e1m1.bsp")
+
+    army = engine.entities.find { |ent| ent.classname == "monster_army" }
+    nailgun = engine.entities.find { |ent| ent.classname == "weapon_nailgun" }
+
+    assert_equal "progs/soldier.mdl", army["model"]
+    assert_equal 30.0, army.health
+    assert_equal "progs/g_nail.mdl", nailgun["model"]
+    assert engine.instance_variable_get(:@mdl_cache).key?("progs/soldier.mdl")
+    assert engine.instance_variable_get(:@mdl_cache).key?("progs/g_nail.mdl")
+  ensure
+    engine&.shutdown
+  end
+
   private
 
   def build_engine

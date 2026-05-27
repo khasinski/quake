@@ -120,6 +120,25 @@ class EntityParserTest < Minitest::Test
     refute ent.damageable?
   end
 
+  def test_monster_spawn_defaults_supply_quake_model_and_health
+    army = Quake::Entity.new("classname" => "monster_army")
+    dog = Quake::Entity.new("classname" => "monster_dog")
+
+    assert_equal "progs/soldier.mdl", army["model"]
+    assert_equal 30.0, army.health
+    assert army.damageable?
+
+    assert_equal "progs/dog.mdl", dog["model"]
+    assert_equal 25.0, dog.health
+  end
+
+  def test_pickup_spawn_defaults_supply_quake_models
+    assert_equal "progs/g_nail.mdl", Quake::Entity.new("classname" => "weapon_nailgun")["model"]
+    assert_equal "progs/armor.mdl", Quake::Entity.new("classname" => "item_armor2")["model"]
+    assert_equal "progs/quaddama.mdl",
+                 Quake::Entity.new("classname" => "item_artifact_super_damage")["model"]
+  end
+
   def test_parses_real_bsp_entities
     pak_path = File.join(__dir__, "../data/id1/pak0.pak")
     skip "pak0.pak not found" unless File.exist?(pak_path)

@@ -11,34 +11,35 @@ module Quake
                   :sounds, :message, :count, :spawnflags, :killtarget
 
     def initialize(properties = {})
-      @properties = properties
+      @properties = properties.dup
       @classname = properties["classname"] || ""
+      @spawnflags = (properties["spawnflags"] || "0").to_i
+      apply_spawn_defaults
 
       # Parse common fields
-      @position = parse_vec3(properties["origin"]) || Math::Vec3::ORIGIN
-      @angle = (properties["angle"] || "0").to_f
-      @angles = parse_vec3(properties["angles"]) || Math::Vec3::ORIGIN
+      @position = parse_vec3(@properties["origin"]) || Math::Vec3::ORIGIN
+      @angle = (@properties["angle"] || "0").to_f
+      @angles = parse_vec3(@properties["angles"]) || Math::Vec3::ORIGIN
 
       # Brush model reference: "*1", "*2", etc.
       @model_index = nil
-      if (model_str = properties["model"])
+      if (model_str = @properties["model"])
         @model_index = model_str[1..].to_i if model_str.start_with?("*")
       end
 
       # Targeting
-      @target = properties["target"]
-      @targetname = properties["targetname"]
-      @killtarget = properties["killtarget"]
+      @target = @properties["target"]
+      @targetname = @properties["targetname"]
+      @killtarget = @properties["killtarget"]
 
       # Movement/behavior
-      @speed = (properties["speed"] || default_speed).to_f
-      @wait = (properties["wait"] || default_wait).to_f
-      @lip = (properties["lip"] || default_lip).to_f
-      @health = (properties["health"] || "0").to_f
-      @sounds = (properties["sounds"] || "0").to_i
-      @message = properties["message"]
-      @count = (properties["count"] || default_count).to_i
-      @spawnflags = (properties["spawnflags"] || "0").to_i
+      @speed = (@properties["speed"] || default_speed).to_f
+      @wait = (@properties["wait"] || default_wait).to_f
+      @lip = (@properties["lip"] || default_lip).to_f
+      @health = (@properties["health"] || default_health).to_f
+      @sounds = (@properties["sounds"] || "0").to_i
+      @message = @properties["message"]
+      @count = (@properties["count"] || default_count).to_i
 
       # Runtime state
       @state = :idle
@@ -79,6 +80,10 @@ module Quake
 
     private
 
+    def apply_spawn_defaults
+      @properties["model"] ||= default_model
+    end
+
     def parse_vec3(str)
       return nil unless str
       parts = str.split.map(&:to_f)
@@ -117,6 +122,43 @@ module Quake
       case @classname
       when "trigger_counter" then "2"
       else "0"
+      end
+    end
+
+    def default_health
+      case @classname
+      when "monster_army" then "30"
+      when "monster_dog" then "25"
+      when "monster_ogre" then "200"
+      when "monster_knight" then "75"
+      when "monster_wizard" then "80"
+      when "monster_demon1" then "300"
+      when "monster_zombie" then "60"
+      when "monster_fish" then "25"
+      else "0"
+      end
+    end
+
+    def default_model
+      case @classname
+      when "monster_army" then "progs/soldier.mdl"
+      when "monster_dog" then "progs/dog.mdl"
+      when "monster_ogre" then "progs/ogre.mdl"
+      when "monster_knight" then "progs/knight.mdl"
+      when "monster_wizard" then "progs/wizard.mdl"
+      when "monster_demon1" then "progs/demon.mdl"
+      when "monster_zombie" then "progs/zombie.mdl"
+      when "weapon_supershotgun" then "progs/g_shot.mdl"
+      when "weapon_nailgun" then "progs/g_nail.mdl"
+      when "weapon_supernailgun" then "progs/g_nail2.mdl"
+      when "weapon_grenadelauncher" then "progs/g_rock.mdl"
+      when "weapon_rocketlauncher" then "progs/g_rock2.mdl"
+      when "weapon_lightning" then "progs/g_light.mdl"
+      when "item_armor1", "item_armor2", "item_armorInv" then "progs/armor.mdl"
+      when "item_artifact_invulnerability" then "progs/invulner.mdl"
+      when "item_artifact_envirosuit" then "progs/suit.mdl"
+      when "item_artifact_invisibility" then "progs/invisibl.mdl"
+      when "item_artifact_super_damage" then "progs/quaddama.mdl"
       end
     end
   end

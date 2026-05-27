@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require_relative "../debug/screenshot"
+require_relative "../mdl/types"
+require_relative "../mdl/reader"
 
 module Quake
   module Game

@@ -193,6 +193,52 @@ class BrushEntitiesTest < Minitest::Test
     assert door.instance_variable_get(:@triggered)
   end
 
+  def test_notouch_trigger_once_is_not_fired_by_touch
+    trigger = entity(
+      "classname" => "trigger_once",
+      "model" => "*1",
+      "target" => "door1",
+      "spawnflags" => "1"
+    )
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*2",
+      "targetname" => "door1"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [trigger, door], level_with_models(2, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger, door])
+    )
+
+    touched = []
+    brush.check_triggers(Vec3.new(8.0, 8.0, 8.0)) { |ent| touched << ent }
+
+    assert_empty touched
+    refute door.instance_variable_get(:@triggered)
+  end
+
+  def test_notouch_trigger_once_can_still_be_fired_by_use_targets
+    trigger = entity(
+      "classname" => "trigger_once",
+      "model" => "*1",
+      "target" => "door1",
+      "spawnflags" => "1"
+    )
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*2",
+      "targetname" => "door1"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [trigger, door], level_with_models(2, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger, door])
+    )
+
+    assert brush.touch_trigger(trigger, activator: trigger)
+
+    assert door.instance_variable_get(:@triggered)
+  end
+
   def test_trigger_multiple_uses_quakec_default_wait
     trigger = entity(
       "classname" => "trigger_multiple",

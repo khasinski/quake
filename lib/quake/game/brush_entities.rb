@@ -96,6 +96,7 @@ module Quake
           next unless ent.brush_entity?
           next if ent.instance_variable_get(:@removed)
           next if ent.instance_variable_get(:@touch_disabled)
+          next if notouch_trigger?(ent)
           next if trigger_cooldown_active?(ent)
 
           model = @level.models[ent.model_index]
@@ -438,6 +439,10 @@ module Quake
 
       def trigger_cooldown_active?(ent)
         ["trigger_multiple", "trigger_hurt"].include?(ent.classname) && ent.think_time.positive?
+      end
+
+      def notouch_trigger?(ent)
+        ["trigger_once", "trigger_multiple"].include?(ent.classname) && (ent.spawnflags & 1) != 0
       end
 
       def remove_killtargets(target_name)

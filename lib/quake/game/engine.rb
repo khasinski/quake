@@ -727,7 +727,9 @@ module Quake
         radius = damage + 40.0
         if @player && @player_state&.alive?
           points = radius_damage_points(origin, @player.position, damage, radius)
-          @player_state.take_damage(player_damage(points * 0.5), game_time: @game_time) if points.positive?
+          if points.positive? && can_radius_damage_position?(@player.position, origin)
+            @player_state.take_damage(player_damage(points * 0.5), game_time: @game_time)
+          end
         end
 
         @entities.each do |ent|
@@ -736,7 +738,7 @@ module Quake
           next if ent.equal?(ignore)
 
           points = radius_damage_points(origin, ent.position, damage, radius)
-          ent.take_damage(player_damage(points)) if points.positive?
+          ent.take_damage(player_damage(points)) if points.positive? && can_radius_damage_position?(ent.position, origin)
         end
       end
 
@@ -746,6 +748,25 @@ module Quake
         return 0.0 if distance > radius
 
         damage - 0.5 * distance
+      end
+
+      def can_radius_damage_position?(position, origin)
+        return true unless @level
+
+        offsets = [
+          Math::Vec3::ORIGIN,
+          Math::Vec3.new(15.0, 15.0, 0.0),
+          Math::Vec3.new(-15.0, -15.0, 0.0),
+          Math::Vec3.new(-15.0, 15.0, 0.0),
+          Math::Vec3.new(15.0, -15.0, 0.0)
+        ]
+        solid_brush = @entities.select(&:brush_entity?)
+        offsets.any? do |offset|
+          trace = Physics::HullTrace.trace_world_and_entities(
+            @level, origin, position + offset, solid_brush, hull_num: 0
+          )
+          trace.fraction >= 1.0
+        end
       end
 
       def player_damage(amount)

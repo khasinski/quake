@@ -276,7 +276,7 @@ class WeaponDamageTest < Minitest::Test
     assert_empty engine.instance_variable_get(:@projectiles)
   end
 
-  def test_rocket_projectile_world_impact_applies_radius_damage
+  def test_rocket_projectile_world_impact_does_not_apply_radius_damage_through_wall
     engine = build_engine(level: blocked_level)
     splash = Quake::Entity.new(
       "classname" => "monster_army",
@@ -288,7 +288,23 @@ class WeaponDamageTest < Minitest::Test
     engine.send(:fire_rocket, rocket_event)
     engine.send(:update_projectiles, 0.1)
 
-    assert_in_delta 46.17, splash.health, 0.01
+    assert_equal 150.0, splash.health
+    assert_empty engine.instance_variable_get(:@projectiles)
+  end
+
+  def test_rocket_projectile_world_impact_applies_radius_damage_with_line_of_sight
+    engine = build_engine(level: blocked_level)
+    splash = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "20 80 0",
+      "health" => "150"
+    )
+    engine.instance_variable_set(:@entities, [splash])
+
+    engine.send(:fire_rocket, rocket_event)
+    engine.send(:update_projectiles, 0.1)
+
+    assert_in_delta 73.13, splash.health, 0.01
     assert_empty engine.instance_variable_get(:@projectiles)
   end
 

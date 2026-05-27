@@ -54,6 +54,9 @@ module Quake
         @current_map = nil
         @projectiles = []
         @environment_damage_time = 0.0
+        @air_finished = 12.0
+        @drown_damage = 2.0
+        @drown_pain_finished = 0.0
         @game_time = 0.0
       end
 
@@ -68,6 +71,9 @@ module Quake
         @target_map = EntityParser.build_target_map(@entities)
         @projectiles = []
         @environment_damage_time = 0.0
+        @air_finished = @game_time + 12.0
+        @drown_damage = 2.0
+        @drown_pain_finished = 0.0
 
         # Find player start
         player_ent = @entities.find { |e| e.classname == "info_player_start" }
@@ -398,6 +404,7 @@ module Quake
       end
 
       def apply_environment_damage
+        apply_drowning
         return if @player.water_level.zero?
         return unless @game_time > (@environment_damage_time || 0.0)
 
@@ -412,6 +419,27 @@ module Quake
           @environment_damage_time = @game_time + 1.0
           @player_state.take_damage(4.0 * @player.water_level, game_time: @game_time)
         end
+      end
+
+      def apply_drowning
+        if @player_state.powerup_active?(:biosuit, game_time: @game_time)
+          @air_finished = @game_time + 12.0
+          return
+        end
+
+        if @player.water_level != 3
+          @air_finished = @game_time + 12.0
+          @drown_damage = 2.0
+          return
+        end
+
+        return unless @air_finished < @game_time
+        return unless @drown_pain_finished < @game_time
+
+        @drown_damage += 2.0
+        @drown_damage = 10.0 if @drown_damage > 15.0
+        @player_state.take_damage(@drown_damage, game_time: @game_time)
+        @drown_pain_finished = @game_time + 1.0
       end
 
       def fire_weapon

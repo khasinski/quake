@@ -72,6 +72,56 @@ class EnvironmentDamageTest < Minitest::Test
     assert_equal 88, engine.player_state.health
   end
 
+  def test_not_fully_underwater_resets_quake_air_timer
+    engine = build_engine
+    engine.player.water_level = 2
+    engine.game_time = 5.0
+
+    engine.send(:apply_environment_damage)
+
+    assert_equal 17.0, engine.instance_variable_get(:@air_finished)
+  end
+
+  def test_drowning_starts_after_quake_air_time_and_escalates_each_second
+    engine = build_engine
+    engine.player.water_level = 3
+    engine.instance_variable_set(:@air_finished, 0.0)
+
+    engine.game_time = 1.0
+    engine.send(:apply_environment_damage)
+    engine.game_time = 1.5
+    engine.send(:apply_environment_damage)
+    engine.game_time = 2.01
+    engine.send(:apply_environment_damage)
+
+    assert_equal 90, engine.player_state.health
+  end
+
+  def test_drowning_damage_wraps_to_quake_ten_after_fifteen
+    engine = build_engine
+    engine.player.water_level = 3
+    engine.instance_variable_set(:@air_finished, 0.0)
+    engine.instance_variable_set(:@drown_damage, 14.0)
+    engine.game_time = 1.0
+
+    engine.send(:apply_environment_damage)
+
+    assert_equal 90, engine.player_state.health
+  end
+
+  def test_biosuit_refreshes_air_and_blocks_drowning
+    engine = build_engine
+    engine.player_state.add_powerup(:biosuit, game_time: 0.0)
+    engine.player.water_level = 3
+    engine.instance_variable_set(:@air_finished, 0.0)
+    engine.game_time = 20.0
+
+    engine.send(:apply_environment_damage)
+
+    assert_equal 100, engine.player_state.health
+    assert_equal 32.0, engine.instance_variable_get(:@air_finished)
+  end
+
   private
 
   def build_engine
@@ -79,6 +129,9 @@ class EnvironmentDamageTest < Minitest::Test
     engine.instance_variable_set(:@player, Quake::Physics::Player.new(position: Vec3::ORIGIN))
     engine.instance_variable_set(:@player_state, Quake::Game::PlayerState.new)
     engine.instance_variable_set(:@environment_damage_time, 0.0)
+    engine.instance_variable_set(:@air_finished, 12.0)
+    engine.instance_variable_set(:@drown_damage, 2.0)
+    engine.instance_variable_set(:@drown_pain_finished, 0.0)
     engine.game_time = 0.0
     engine
   end

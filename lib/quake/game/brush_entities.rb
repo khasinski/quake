@@ -906,6 +906,11 @@ module Quake
             next
           end
 
+          if ent.classname == "trigger_teleport"
+            ent.think_time = @time + 0.2
+            next
+          end
+
           if toggle_frame_bmodel?(ent)
             ent.frame = 1 - ent.frame
             next

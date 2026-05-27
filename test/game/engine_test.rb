@@ -199,10 +199,51 @@ class EngineTest < Minitest::Test
     assert_equal start_pos, engine.player.position
 
     engine.brush_game.use_targets(relay, activator: relay)
+
+    assert_in_delta 0.2, trigger.think_time
+
     engine.send(:handle_trigger, trigger)
 
     assert_equal [100.0, 200.0, 327.0], engine.dump_state[:player][:position]
-    refute trigger.instance_variable_get(:@triggered)
+    assert_in_delta 0.2, trigger.think_time
+  ensure
+    engine&.shutdown
+  end
+
+  def test_named_trigger_teleport_closes_after_quake_use_window
+    engine = build_engine
+    skip "pak0.pak not found" unless engine
+
+    engine.load_map("maps/e1m1.bsp")
+    start_pos = engine.player.position
+    trigger = Quake::Entity.new(
+      "classname" => "trigger_teleport",
+      "targetname" => "teleporter",
+      "target" => "tele_dest"
+    )
+    dest = Quake::Entity.new(
+      "classname" => "info_teleport_destination",
+      "targetname" => "tele_dest",
+      "origin" => "100 200 300",
+      "angles" => "0 90 0"
+    )
+    relay = Quake::Entity.new(
+      "classname" => "trigger_relay",
+      "target" => "teleporter"
+    )
+    engine.entities.concat([trigger, dest, relay])
+    target_map = Quake::EntityParser.build_target_map(engine.entities)
+    engine.instance_variable_set(:@target_map, target_map)
+    engine.instance_variable_set(
+      :@brush_game,
+      Quake::Game::BrushEntities.new(engine.entities, engine.level, target_map)
+    )
+
+    engine.brush_game.use_targets(relay, activator: relay)
+    engine.game_time = 0.21
+    engine.send(:handle_trigger, trigger)
+
+    assert_equal start_pos, engine.player.position
   ensure
     engine&.shutdown
   end

@@ -1242,6 +1242,29 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal 0, wall.frame
   end
 
+  def test_use_targets_opens_named_teleporter_for_quake_retouch_window
+    relay = entity(
+      "classname" => "trigger_relay",
+      "target" => "teleporter"
+    )
+    teleporter = entity(
+      "classname" => "trigger_teleport",
+      "model" => "*1",
+      "targetname" => "teleporter",
+      "target" => "dest"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [relay, teleporter], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([relay, teleporter])
+    )
+
+    brush.update(1.0, Vec3::ORIGIN)
+    brush.use_targets(relay, activator: relay)
+
+    assert_in_delta 1.2, teleporter.think_time
+    refute teleporter.instance_variable_get(:@triggered)
+  end
+
   def test_targeted_light_toggles_start_off_spawnflag_like_quake
     relay = entity(
       "classname" => "trigger_relay",

@@ -1153,7 +1153,8 @@ module Quake
       def apply_radius_damage(origin, damage, ignore: nil)
         radius = damage + 40.0
         if @player && @player_state&.alive?
-          points = radius_damage_points(origin, @player.position, damage, radius)
+          player_center = @player.position + (ENTITY_HULL_MINS + ENTITY_HULL_MAXS) * 0.5
+          points = radius_damage_points(origin, player_center, damage, radius)
           if points.positive? && can_radius_damage_position?(@player.position, origin)
             damage_player(player_damage(points * 0.5))
           end
@@ -1165,13 +1166,12 @@ module Quake
           next if ent.equal?(ignore)
 
           damage_pos = damageable_position(ent)
-          points = radius_damage_points(origin, damage_pos, damage, radius)
+          points = radius_damage_points(origin, radius_damage_center(ent), damage, radius)
           damage_entity(ent, player_damage(points)) if points.positive? && can_radius_damage_position?(damage_pos, origin)
         end
       end
 
-      def radius_damage_points(origin, position, damage, radius)
-        center = position + (ENTITY_HULL_MINS + ENTITY_HULL_MAXS) * 0.5
+      def radius_damage_points(origin, center, damage, radius)
         distance = (origin - center).length
         return 0.0 if distance > radius
 
@@ -1278,6 +1278,13 @@ module Quake
         end
 
         ent.position
+      end
+
+      def radius_damage_center(ent)
+        mins, maxs = damageable_bounds(ent)
+        return damageable_position(ent) unless mins && maxs
+
+        (mins + maxs) * 0.5
       end
 
       def damageable_brush_entity?(ent)

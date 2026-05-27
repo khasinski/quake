@@ -613,6 +613,7 @@ class BrushEntitiesTest < Minitest::Test
 
     Quake::Game::BrushEntities.new([plat], level_with_model(size: Vec3.new(64.0, 64.0, 64.0)), {})
 
+    assert_equal "plat", plat.classname
     assert_equal 150.0, plat.speed
     assert_vec3 Vec3.new(0.0, 0.0, 72.0), plat.position
     assert_vec3 Vec3.new(0.0, 0.0, 128.0), plat.instance_variable_get(:@open_pos)
@@ -679,6 +680,34 @@ class BrushEntitiesTest < Minitest::Test
     assert_vec3 Vec3.new(0.0, 0.0, 128.0), plat.position
     assert_vec3 Vec3.new(0.0, 0.0, 128.0), plat.instance_variable_get(:@closed_pos)
     assert_vec3 Vec3.new(0.0, 0.0, 72.0), plat.instance_variable_get(:@open_pos)
+  end
+
+  def test_targeted_platform_lowers_once_and_stays_at_bottom_like_quake
+    plat = entity(
+      "classname" => "func_plat",
+      "model" => "*1",
+      "origin" => "0 0 128",
+      "targetname" => "lower_me",
+      "speed" => "100"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [plat], level_with_model(size: Vec3.new(64.0, 64.0, 64.0)),
+      target_map([plat])
+    )
+
+    plat.instance_variable_set(:@triggered, true)
+    brush.update(0.1, Vec3::ORIGIN)
+    brush.update(1.0, Vec3::ORIGIN)
+
+    assert_vec3 Vec3.new(0.0, 0.0, 72.0), plat.position
+    assert_equal :idle, plat.state
+
+    plat.instance_variable_set(:@triggered, true)
+    brush.update(0.1, Vec3::ORIGIN)
+    brush.update(1.0, Vec3::ORIGIN)
+
+    assert_vec3 Vec3.new(0.0, 0.0, 72.0), plat.position
+    assert_equal :idle, plat.state
   end
 
   def test_train_spawns_at_first_path_corner_and_starts_if_untargeted

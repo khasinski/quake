@@ -55,7 +55,7 @@ module Quake
           case ent.classname
           when "func_door"
             update_door(ent, dt, player_pos, player_state)
-          when "func_plat"
+          when "func_plat", "plat"
             update_platform(ent, dt, player_pos, player_state)
           when "func_button"
             update_button(ent, dt, player_pos)
@@ -75,7 +75,7 @@ module Quake
       # moving platform.
       def snap_to_platform(player_pos)
         @brush_entities.each do |ent|
-          next unless ent.classname == "func_plat"
+          next unless ent.classname == "func_plat" || ent.classname == "plat"
           model = @level.models[ent.model_index]
           next unless model
 
@@ -387,6 +387,7 @@ module Quake
       def setup_platform(ent, model)
         ent.sounds = 2 if ent.sounds.zero?
         apply_platform_noise(ent)
+        ent.classname = "plat"
 
         # In Quake, the map origin is the TOP position.
         # See plats.qc func_plat:
@@ -405,6 +406,7 @@ module Quake
           # Targeted: start at top, button press lowers it
           ent.instance_variable_set(:@closed_pos, top_pos)
           ent.instance_variable_set(:@open_pos, bottom_pos)
+          ent.instance_variable_set(:@targeted_platform, true)
         else
           # Normal: start at bottom, player steps on to ride up
           ent.position = bottom_pos
@@ -538,12 +540,13 @@ module Quake
           # Targeted platforms only react to button triggers.
           # Normal platforms also activate when player steps on them.
           should_move = if ent.targetname
-                          triggered
+                          triggered && !ent.instance_variable_get(:@platform_used)
                         else
                           triggered || on_top
                         end
 
           if should_move
+            ent.instance_variable_set(:@platform_used, true) if ent.instance_variable_get(:@targeted_platform)
             ent.state = STATE_OPENING
             ent.instance_variable_set(:@triggered, false)
           end
@@ -551,8 +554,13 @@ module Quake
           move_toward(ent, ent.instance_variable_get(:@open_pos), dt)
           platform_blocked(ent, player_pos, player_state)
           if ent.instance_variable_get(:@move_fraction) >= 1.0
-            ent.state = STATE_OPEN
-            ent.think_time = ent.wait
+            if ent.instance_variable_get(:@targeted_platform)
+              ent.state = STATE_IDLE
+              ent.think_time = 0.0
+            else
+              ent.state = STATE_OPEN
+              ent.think_time = ent.wait
+            end
           end
         when STATE_OPEN
           ent.think_time -= dt

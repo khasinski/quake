@@ -109,6 +109,17 @@ class SoundEventsTest < Minitest::Test
     ], mixer.played
   end
 
+  def test_trigger_teleport_uses_quake_ambient_hum_unless_silent
+    mixer = FakeMixer.new
+    events = Quake::Sound::Events.new(mixer)
+    events.on_ambient_entity(Quake::Entity.new("classname" => "trigger_teleport"))
+    events.on_ambient_entity(Quake::Entity.new("classname" => "trigger_teleport", "spawnflags" => "2"))
+
+    assert_equal [
+      { path: "ambience/hum1.wav", volume: 64, loop_count: -1 }
+    ], mixer.played
+  end
+
   def test_unknown_ambient_entity_does_not_play
     mixer = FakeMixer.new
     events = Quake::Sound::Events.new(mixer)

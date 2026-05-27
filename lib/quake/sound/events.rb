@@ -47,7 +47,8 @@ module Quake
         "ambient_thunder" => ["ambience/thunder1.wav", 0.5],
         "ambient_light_buzz" => ["ambience/fl_hum1.wav", 0.5],
         "ambient_swamp1" => ["ambience/swamp1.wav", 0.5],
-        "ambient_swamp2" => ["ambience/swamp2.wav", 0.5]
+        "ambient_swamp2" => ["ambience/swamp2.wav", 0.5],
+        "trigger_teleport" => ["ambience/hum1.wav", 0.5]
       }.freeze
 
       def initialize(mixer)
@@ -86,6 +87,7 @@ module Quake
 
       def on_ambient_entity(entity)
         return unless @mixer&.loaded?
+        return if entity.classname == "trigger_teleport" && (entity.spawnflags & 2) != 0
 
         sound = AMBIENT_SOUNDS[entity.classname]
         return unless sound

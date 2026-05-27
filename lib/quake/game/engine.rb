@@ -284,7 +284,10 @@ module Quake
       ENTITY_HULL_MAXS = Math::Vec3.new(16.0, 16.0, 32.0)
       GRAVITY = 800.0
       GRENADE_FUSE = 2.5
-      Projectile = Data.define(:kind, :position, :velocity, :damage, :radius_damage, :explode_at)
+      ROCKET_LIFETIME = 5.0
+      Projectile = Data.define(
+        :kind, :position, :velocity, :damage, :damage_variance, :radius_damage, :explode_at
+      )
 
       def build_renderers
         @tex_manager = Renderer::GLTextureManager.new(@level, @palette)
@@ -459,26 +462,16 @@ module Quake
       end
 
       def fire_rocket(event)
-        return unless @level
-
-        src = @player.position + @player.forward * 8.0 + Math::Vec3.new(0.0, 0.0, 16.0)
-        dir = @player.forward
-        solid_brush = @entities.select(&:brush_entity?)
-        trace = Physics::HullTrace.trace_world_and_entities(
-          @level, src, src + dir * event.range, solid_brush, hull_num: 0
+        @projectiles ||= []
+        @projectiles << Projectile.new(
+          kind: :rocket,
+          position: @player.position + @player.forward * 8.0 + Math::Vec3.new(0.0, 0.0, 16.0),
+          velocity: @player.forward * 1000.0,
+          damage: event.damage,
+          damage_variance: event.damage_variance,
+          radius_damage: event.radius_damage,
+          explode_at: @game_time + ROCKET_LIFETIME
         )
-        max_dist = event.range * trace.fraction
-        entity_hit = trace_damageable_entity(src, dir, max_dist)
-        direct_hit = nil
-        impact = trace.end_pos
-
-        if entity_hit
-          direct_hit, impact = entity_hit
-          direct_hit.take_damage(event.damage + rand * event.damage_variance.to_f)
-        end
-
-        apply_radius_damage(impact, event.radius_damage, ignore: direct_hit)
-        @particles&.explosion(impact)
       end
 
       def fire_lightning(event)
@@ -513,6 +506,7 @@ module Quake
           position: @player.position,
           velocity: velocity,
           damage: event.damage,
+          damage_variance: event.damage_variance,
           radius_damage: event.radius_damage,
           explode_at: @game_time + GRENADE_FUSE
         )
@@ -564,11 +558,12 @@ module Quake
         next_projectiles = []
         @projectiles.each do |projectile|
           if @game_time >= projectile.explode_at
-            explode_projectile(projectile, projectile.position)
+            explode_projectile(projectile, projectile.position) if projectile.kind == :grenade
             next
           end
 
-          velocity = projectile.velocity + Math::Vec3.new(0.0, 0.0, -GRAVITY * dt)
+          velocity = projectile.velocity
+          velocity += Math::Vec3.new(0.0, 0.0, -GRAVITY * dt) if projectile.kind == :grenade
           desired = projectile.position + velocity * dt
           trace = Physics::HullTrace.trace_world_and_entities(
             @level, projectile.position, desired, solid_brush, hull_num: 0
@@ -578,14 +573,19 @@ module Quake
           dir = distance.zero? ? Math::Vec3::ORIGIN : segment.normalize
           entity_hit = trace_damageable_entity(projectile.position, dir, distance * trace.fraction)
           if entity_hit
-            _ent, hit_pos = entity_hit
-            explode_projectile(projectile, hit_pos)
+            ent, hit_pos = entity_hit
+            explode_projectile(projectile, hit_pos, direct_hit: ent)
             next
           end
 
           if trace.fraction < 1.0 && trace.plane_normal
-            velocity = bounce_velocity(velocity, trace.plane_normal)
-            desired = trace.end_pos
+            if projectile.kind == :rocket
+              explode_projectile(projectile, trace.end_pos)
+              next
+            else
+              velocity = bounce_velocity(velocity, trace.plane_normal)
+              desired = trace.end_pos
+            end
           end
 
           next_projectiles << Projectile.new(
@@ -593,6 +593,7 @@ module Quake
             position: desired,
             velocity: velocity,
             damage: projectile.damage,
+            damage_variance: projectile.damage_variance,
             radius_damage: projectile.radius_damage,
             explode_at: projectile.explode_at
           )
@@ -600,8 +601,13 @@ module Quake
         @projectiles = next_projectiles
       end
 
-      def explode_projectile(projectile, position)
-        apply_radius_damage(position, projectile.radius_damage)
+      def explode_projectile(projectile, position, direct_hit: nil)
+        if direct_hit && projectile.kind == :rocket
+          direct_hit.take_damage(projectile.damage + rand * projectile.damage_variance.to_f)
+        end
+
+        radius_ignore = projectile.kind == :rocket ? direct_hit : nil
+        apply_radius_damage(position, projectile.radius_damage, ignore: radius_ignore)
         @particles&.explosion(position)
       end
 

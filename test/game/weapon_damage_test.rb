@@ -140,7 +140,22 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 0.0, engine.send(:spike_lateral_offset, :super_nailgun)
   end
 
-  def test_rocket_launcher_applies_quake_direct_and_radius_damage
+  def test_rocket_launcher_spawns_quake_projectile
+    engine = build_engine
+
+    engine.send(:fire_rocket, rocket_event)
+    projectile = engine.instance_variable_get(:@projectiles).first
+
+    assert_equal :rocket, projectile.kind
+    assert_equal Vec3.new(8.0, 0.0, 16.0), projectile.position
+    assert_equal Vec3.new(1000.0, 0.0, 0.0), projectile.velocity
+    assert_equal 100, projectile.damage
+    assert_equal 20, projectile.damage_variance
+    assert_equal 120, projectile.radius_damage
+    assert_equal 5.0, projectile.explode_at
+  end
+
+  def test_rocket_projectile_applies_quake_direct_and_radius_damage_on_touch
     engine = build_engine
     direct = Quake::Entity.new(
       "classname" => "monster_army",
@@ -153,15 +168,17 @@ class WeaponDamageTest < Minitest::Test
       "health" => "150"
     )
     engine.instance_variable_set(:@entities, [direct, splash])
+    engine.send(:fire_rocket, rocket_event)
     engine.stub(:rand, 0.0) do
-      engine.send(:fire_rocket, rocket_event)
+      engine.send(:update_projectiles, 0.1)
     end
 
     assert_equal 50.0, direct.health
     assert_in_delta 58.64, splash.health, 0.01
+    assert_empty engine.instance_variable_get(:@projectiles)
   end
 
-  def test_rocket_radius_damage_ignores_direct_hit
+  def test_rocket_projectile_radius_damage_ignores_direct_hit
     engine = build_engine
     direct = Quake::Entity.new(
       "classname" => "monster_army",
@@ -169,14 +186,16 @@ class WeaponDamageTest < Minitest::Test
       "health" => "150"
     )
     engine.instance_variable_set(:@entities, [direct])
+    engine.send(:fire_rocket, rocket_event)
     engine.stub(:rand, 0.0) do
-      engine.send(:fire_rocket, rocket_event)
+      engine.send(:update_projectiles, 0.1)
     end
 
     assert_equal 50.0, direct.health
+    assert_empty engine.instance_variable_get(:@projectiles)
   end
 
-  def test_rocket_world_impact_applies_radius_damage
+  def test_rocket_projectile_world_impact_applies_radius_damage
     engine = build_engine(level: blocked_level)
     splash = Quake::Entity.new(
       "classname" => "monster_army",
@@ -186,8 +205,27 @@ class WeaponDamageTest < Minitest::Test
     engine.instance_variable_set(:@entities, [splash])
 
     engine.send(:fire_rocket, rocket_event)
+    engine.send(:update_projectiles, 0.1)
 
     assert_in_delta 46.17, splash.health, 0.01
+    assert_empty engine.instance_variable_get(:@projectiles)
+  end
+
+  def test_rocket_projectile_expires_after_quake_lifetime_without_exploding
+    engine = build_engine
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "80 0 0",
+      "health" => "150"
+    )
+    engine.instance_variable_set(:@entities, [target])
+
+    engine.send(:fire_rocket, rocket_event)
+    engine.game_time = 5.0
+    engine.send(:update_projectiles, 0.0)
+
+    assert_equal 150.0, target.health
+    assert_empty engine.instance_variable_get(:@projectiles)
   end
 
   def test_lightning_damages_entity_with_quake_damage
@@ -242,6 +280,7 @@ class WeaponDamageTest < Minitest::Test
     assert_equal Vec3::ORIGIN, projectile.position
     assert_equal Vec3.new(600.0, 0.0, 200.0), projectile.velocity
     assert_equal 120, projectile.damage
+    assert_nil projectile.damage_variance
     assert_equal 120, projectile.radius_damage
     assert_equal 2.5, projectile.explode_at
   end

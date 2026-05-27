@@ -2131,6 +2131,30 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal 0, wall.frame
   end
 
+  def test_static_brush_models_clear_quake_angles_on_spawn
+    wall = entity(
+      "classname" => "func_wall",
+      "model" => "*1",
+      "angle" => "90",
+      "angles" => "0 45 0"
+    )
+    illusionary = entity(
+      "classname" => "func_illusionary",
+      "model" => "*2",
+      "angle" => "180",
+      "angles" => "0 90 0"
+    )
+
+    Quake::Game::BrushEntities.new(
+      [wall, illusionary], level_with_models(2, size: Vec3.new(16.0, 16.0, 16.0)), {}
+    )
+
+    assert_equal 0.0, wall.angle
+    assert_equal Vec3::ORIGIN, wall.angles
+    assert_equal 0.0, illusionary.angle
+    assert_equal Vec3::ORIGIN, illusionary.angles
+  end
+
   def test_use_targets_opens_named_teleporter_for_quake_retouch_window
     relay = entity(
       "classname" => "trigger_relay",
@@ -2277,6 +2301,32 @@ class BrushEntitiesTest < Minitest::Test
 
     refute active_gate.removed?
     assert removed_gate.removed?
+  end
+
+  def test_active_quake_gates_clear_angles_on_spawn
+    episode = entity(
+      "classname" => "func_episodegate",
+      "model" => "*1",
+      "spawnflags" => "2",
+      "angle" => "90",
+      "angles" => "0 45 0"
+    )
+    boss = entity(
+      "classname" => "func_bossgate",
+      "model" => "*2",
+      "angle" => "180",
+      "angles" => "0 90 0"
+    )
+
+    Quake::Game::BrushEntities.new(
+      [episode, boss], level_with_models(2, size: Vec3.new(16.0, 16.0, 16.0)), {},
+      serverflags: 2
+    )
+
+    assert_equal 0.0, episode.angle
+    assert_equal Vec3::ORIGIN, episode.angles
+    assert_equal 0.0, boss.angle
+    assert_equal Vec3::ORIGIN, boss.angles
   end
 
   def test_trigger_counter_waits_for_default_two_uses

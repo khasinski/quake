@@ -255,6 +255,8 @@ module Quake
           setup_button(ent, model)
         when "func_train"
           setup_train(ent, model)
+        when "func_wall", "func_illusionary"
+          setup_static_brush_model(ent)
         when "func_episodegate"
           setup_episode_gate(ent)
         when "func_bossgate"
@@ -517,11 +519,24 @@ module Quake
       end
 
       def setup_episode_gate(ent)
-        remove_entity(ent) if (@serverflags & ent.spawnflags).zero?
+        if (@serverflags & ent.spawnflags).zero?
+          remove_entity(ent)
+        else
+          setup_static_brush_model(ent)
+        end
       end
 
       def setup_boss_gate(ent)
-        remove_entity(ent) if (@serverflags & 15) == 15
+        if (@serverflags & 15) == 15
+          remove_entity(ent)
+        else
+          setup_static_brush_model(ent)
+        end
+      end
+
+      def setup_static_brush_model(ent)
+        ent.angle = 0.0
+        ent.angles = Math::Vec3::ORIGIN
       end
 
       def update_door(ent, dt, player_pos, player_state)

@@ -65,6 +65,25 @@ class EngineTest < Minitest::Test
     assert target.instance_variable_get(:@triggered)
   end
 
+  def test_backpack_pickup_does_not_fire_targets_like_quake
+    engine = Quake::Game::Engine.allocate
+    backpack = Quake::Entity.new(
+      "classname" => "item_backpack",
+      "target" => "relay"
+    )
+    target = Quake::Entity.new(
+      "classname" => "info_notnull",
+      "targetname" => "relay"
+    )
+    entities = [backpack, target]
+    brush_game = Quake::Game::BrushEntities.new(entities, nil, Quake::EntityParser.build_target_map(entities))
+    engine.instance_variable_set(:@brush_game, brush_game)
+
+    engine.send(:process_item_pickup_targets, { entity: backpack, type: :backpack })
+
+    refute target.instance_variable_get(:@triggered)
+  end
+
   def test_setup_ambient_sounds_forwards_map_entities_to_sound_events
     engine = Quake::Game::Engine.allocate
     ambient = Quake::Entity.new("classname" => "ambient_drone")

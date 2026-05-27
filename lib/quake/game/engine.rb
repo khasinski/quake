@@ -138,6 +138,7 @@ module Quake
         # Item pickups
         events = @item_pickups.check_pickups(@player.position, @player_state, game_time: @game_time)
         events.each do |evt|
+          process_item_pickup_targets(evt)
           @sound_events&.on_pickup(evt)
           @particles&.pickup_effect(evt[:entity].position)
           @viewmodel&.set_weapon(@player_state.current_weapon_model)
@@ -361,6 +362,13 @@ module Quake
 
         trigger.instance_variable_set(:@touch_disabled, true)
         @pending_changelevel ||= normalize_map_name(map)
+      end
+
+      def process_item_pickup_targets(event)
+        entity = event[:entity]
+        return unless entity
+
+        @brush_game&.use_targets(entity, activator: entity)
       end
 
       def normalize_map_name(map)

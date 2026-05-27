@@ -46,6 +46,25 @@ class EngineTest < Minitest::Test
     engine&.shutdown
   end
 
+  def test_item_pickup_fires_targets_like_quake_sub_usetargets
+    engine = Quake::Game::Engine.allocate
+    item = Quake::Entity.new(
+      "classname" => "item_health",
+      "target" => "relay"
+    )
+    target = Quake::Entity.new(
+      "classname" => "info_notnull",
+      "targetname" => "relay"
+    )
+    entities = [item, target]
+    brush_game = Quake::Game::BrushEntities.new(entities, nil, Quake::EntityParser.build_target_map(entities))
+    engine.instance_variable_set(:@brush_game, brush_game)
+
+    engine.send(:process_item_pickup_targets, { entity: item })
+
+    assert target.instance_variable_get(:@triggered)
+  end
+
   def test_trigger_teleport_moves_player_to_destination_with_quakec_offset_and_velocity
     engine = build_engine
     skip "pak0.pak not found" unless engine

@@ -251,6 +251,26 @@ class EngineTest < Minitest::Test
     assert_equal "rockets", item.instance_variable_get(:@netname)
   end
 
+  def test_setup_misc_entities_applies_quake_weapon_spawn_fields
+    engine = Quake::Game::Engine.allocate
+    weapons = {
+      Quake::Entity.new("classname" => "weapon_supershotgun") => [2, "Double-barrelled Shotgun"],
+      Quake::Entity.new("classname" => "weapon_nailgun") => [4, "nailgun"],
+      Quake::Entity.new("classname" => "weapon_supernailgun") => [8, "Super Nailgun"],
+      Quake::Entity.new("classname" => "weapon_grenadelauncher") => [3, "Grenade Launcher"],
+      Quake::Entity.new("classname" => "weapon_rocketlauncher") => [3, "Rocket Launcher"],
+      Quake::Entity.new("classname" => "weapon_lightning") => [3, "Thunderbolt"]
+    }
+    engine.instance_variable_set(:@entities, weapons.keys)
+
+    engine.send(:setup_misc_entities)
+
+    weapons.each do |ent, (weapon, netname)|
+      assert_equal weapon, ent.instance_variable_get(:@weapon)
+      assert_equal netname, ent.instance_variable_get(:@netname)
+    end
+  end
+
   def test_trigger_teleport_moves_player_to_destination_with_quakec_offset_and_velocity
     engine = build_engine
     skip "pak0.pak not found" unless engine

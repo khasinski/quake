@@ -885,6 +885,9 @@ module Quake
             setup_health_item(ent)
           when "item_shells", "item_spikes", "item_rockets", "item_cells", "item_weapon"
             setup_ammo_item(ent)
+          when "weapon_supershotgun", "weapon_nailgun", "weapon_supernailgun",
+               "weapon_grenadelauncher", "weapon_rocketlauncher", "weapon_lightning"
+            setup_weapon_item(ent)
           when "info_null", "air_bubbles", "noclass"
             ent.instance_variable_set(:@removed, true)
           when "light"
@@ -972,6 +975,31 @@ module Quake
           { weapon: 2, netname: "spikes", amount: big ? 40 : 20 }
         elsif (flags & 1) != 0
           { weapon: 1, netname: "shells", amount: big ? 40 : 20 }
+        end
+      end
+
+      def setup_weapon_item(ent)
+        weapon = weapon_spawn_fields(ent.classname)
+        return unless weapon
+
+        ent.instance_variable_set(:@weapon, weapon[:weapon])
+        ent.instance_variable_set(:@netname, weapon[:netname])
+      end
+
+      def weapon_spawn_fields(classname)
+        case classname
+        when "weapon_supershotgun"
+          { weapon: 2, netname: "Double-barrelled Shotgun" }
+        when "weapon_nailgun"
+          { weapon: 4, netname: "nailgun" }
+        when "weapon_supernailgun"
+          { weapon: 8, netname: "Super Nailgun" }
+        when "weapon_grenadelauncher"
+          { weapon: 3, netname: "Grenade Launcher" }
+        when "weapon_rocketlauncher"
+          { weapon: 3, netname: "Rocket Launcher" }
+        when "weapon_lightning"
+          { weapon: 3, netname: "Thunderbolt" }
         end
       end
 

@@ -973,6 +973,32 @@ class BrushEntitiesTest < Minitest::Test
     refute trigger.instance_variable_get(:@touch_disabled)
   end
 
+  def test_trigger_multiple_uses_quake_sounds_key_for_noise
+    secret = entity("classname" => "trigger_multiple", "model" => "*1", "sounds" => "1")
+    talk = entity("classname" => "trigger_multiple", "model" => "*2", "sounds" => "2")
+    large_switch = entity("classname" => "trigger_multiple", "model" => "*3", "sounds" => "3")
+    silent = entity("classname" => "trigger_multiple", "model" => "*4")
+    Quake::Game::BrushEntities.new(
+      [secret, talk, large_switch, silent],
+      level_with_models(4, size: Vec3.new(16.0, 16.0, 16.0)),
+      {}
+    )
+
+    assert_equal "misc/secret.wav", secret.instance_variable_get(:@noise)
+    assert_equal "misc/talk.wav", talk.instance_variable_get(:@noise)
+    assert_equal "misc/trigger1.wav", large_switch.instance_variable_get(:@noise)
+    assert_nil silent.instance_variable_get(:@noise)
+  end
+
+  def test_trigger_once_uses_quake_sounds_key_for_noise
+    trigger = entity("classname" => "trigger_once", "model" => "*1", "sounds" => "3")
+    Quake::Game::BrushEntities.new(
+      [trigger], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)), {}
+    )
+
+    assert_equal "misc/trigger1.wav", trigger.instance_variable_get(:@noise)
+  end
+
   def test_trigger_multiple_treats_zero_wait_as_quake_default_wait
     trigger = entity(
       "classname" => "trigger_multiple",

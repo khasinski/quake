@@ -223,6 +223,8 @@ module Quake
         case ent.classname
         when "trigger_setskill"
           remove_entity(ent)
+        when "trigger_once", "trigger_multiple"
+          setup_multi_trigger(ent)
         when "trigger_secret"
           setup_secret_trigger(ent)
         when "func_door"
@@ -259,6 +261,17 @@ module Quake
           ent.instance_variable_set(:@noise, "misc/secret.wav")
         when 2
           ent.instance_variable_set(:@noise, "misc/talk.wav")
+        end
+      end
+
+      def setup_multi_trigger(ent)
+        case ent.sounds
+        when 1
+          ent.instance_variable_set(:@noise, "misc/secret.wav")
+        when 2
+          ent.instance_variable_set(:@noise, "misc/talk.wav")
+        when 3
+          ent.instance_variable_set(:@noise, "misc/trigger1.wav")
         end
       end
 

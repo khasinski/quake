@@ -43,6 +43,18 @@ class WeaponDamageTest < Minitest::Test
     assert_vec3_in_delta Vec3.new(80.0, 0.0, 15.2), particles.bloods.first.fetch(:position)
   end
 
+  def test_shotgun_wall_puff_effect_matches_quake_multi_finish_count_and_position
+    engine = build_engine(level: blocked_level)
+    particles = FakeParticles.new
+    engine.instance_variable_set(:@particles, particles)
+
+    engine.send(:fire_bullets, fire_event(pellets: 2, spread_x: 0.0, spread_y: 0.0))
+
+    assert_equal 1, particles.gunshots.size
+    assert_equal 2, particles.gunshots.first.fetch(:count)
+    assert_vec3_in_delta Vec3.new(46.0, 0.0, 15.2), particles.gunshots.first.fetch(:position), 0.05
+  end
+
   def test_world_trace_blocks_entity_damage
     engine = build_engine(level: blocked_level)
     target = Quake::Entity.new(
@@ -1106,11 +1118,12 @@ class WeaponDamageTest < Minitest::Test
   end
 
   class FakeParticles
-    attr_reader :explosions, :bloods
+    attr_reader :explosions, :bloods, :gunshots
 
     def initialize
       @explosions = []
       @bloods = []
+      @gunshots = []
     end
 
     def explosion(position)
@@ -1119,6 +1132,10 @@ class WeaponDamageTest < Minitest::Test
 
     def blood(position, count:)
       @bloods << { position: position, count: count }
+    end
+
+    def gunshot(position, count:)
+      @gunshots << { position: position, count: count }
     end
   end
 

@@ -1007,6 +1007,13 @@ module Quake
         multi_damage = Hash.new(0.0)
         blood_position = nil
         blood_count = 0
+        puff_position = nil
+        puff_count = 0
+
+        aim_trace = Physics::HullTrace.trace_world_and_entities(
+          @level, src, src + @player.forward * event.range, solid_brush, hull_num: 0
+        )
+        puff_position = aim_trace.end_pos - @player.forward * 4.0
 
         event.pellets.times do
           dir = @player.forward +
@@ -1027,13 +1034,13 @@ module Quake
 
           next if trace.fraction >= 1.0
 
-          impact = trace.end_pos - dir * 4.0
-          @particles&.gunshot(impact, count: 3)
+          puff_count += 1
         end
 
         multi_damage.each do |ent, damage|
           damage_entity(ent, damage)
         end
+        @particles&.gunshot(puff_position, count: puff_count) if puff_count.positive?
         @particles&.blood(blood_position, count: blood_count) if blood_count.positive?
       end
 

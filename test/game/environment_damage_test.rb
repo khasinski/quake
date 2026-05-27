@@ -122,6 +122,23 @@ class EnvironmentDamageTest < Minitest::Test
     assert_equal [:drown1], sound_events.player_events
   end
 
+  def test_killing_drowning_damage_plays_quake_water_death_without_drowning_pain
+    engine = build_engine
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.player_state.health = 4
+    engine.player.water_level = 3
+    engine.player.water_type = Quake::Physics::CONTENTS_WATER
+    engine.instance_variable_set(:@air_finished, 0.0)
+    engine.instance_variable_set(:@player_in_water, true)
+    engine.game_time = 1.0
+
+    engine.stub(:rand, 0.6) { engine.send(:apply_environment_damage) }
+
+    assert_equal 0, engine.player_state.health
+    assert_equal [:water_death], sound_events.player_events
+  end
+
   def test_surfacing_after_low_air_plays_quake_gasp_sound
     engine = build_engine
     sound_events = FakeSoundEvents.new

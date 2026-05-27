@@ -546,8 +546,8 @@ module Quake
 
         @drown_damage += 2.0
         @drown_damage = 10.0 if @drown_damage > 15.0
-        damage_player(@drown_damage)
-        @sound_events&.on_player(rand > 0.5 ? :drown1 : :drown2)
+        result = damage_player(@drown_damage)
+        @sound_events&.on_player(rand > 0.5 ? :drown1 : :drown2) if result[:take].positive? && @player_state.alive?
         @drown_pain_finished = @game_time + 1.0
       end
 

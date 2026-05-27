@@ -102,7 +102,11 @@ module Quake
         # Persistent player state across level loads
         @player_state ||= PlayerState.new
         @item_pickups = ItemPickups.new(@entities)
-        @brush_game = BrushEntities.new(@entities, @level, @target_map, sound_events: @sound_events)
+        @brush_game = BrushEntities.new(
+          @entities, @level, @target_map,
+          sound_events: @sound_events,
+          serverflags: @player_state.serverflags
+        )
 
         # Player + camera (reset position to start)
         @player = Physics::Player.new(position: @player_start, yaw: @player_yaw)
@@ -288,7 +292,7 @@ module Quake
 
       def brush_entity_summaries
         return [] unless @brush_game
-        @entities.select(&:brush_entity?).map do |e|
+        @entities.select { |ent| ent.brush_entity? && !ent.removed? }.map do |e|
           {
             classname: e.classname,
             targetname: e.targetname,

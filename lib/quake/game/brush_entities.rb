@@ -14,12 +14,13 @@ module Quake
 
       attr_reader :total_secrets, :found_secrets
 
-      def initialize(entities, level, target_map, registered: false, sound_events: nil)
+      def initialize(entities, level, target_map, registered: false, sound_events: nil, serverflags: 0)
         @entities = entities
         @level = level
         @target_map = target_map
         @registered = registered
         @sound_events = sound_events
+        @serverflags = serverflags.to_i
         @time = 0.0
         @total_secrets = 0
         @found_secrets = 0
@@ -225,6 +226,10 @@ module Quake
           setup_button(ent, model)
         when "func_train"
           setup_train(ent, model)
+        when "func_episodegate"
+          setup_episode_gate(ent)
+        when "func_bossgate"
+          setup_boss_gate(ent)
         end
       end
 
@@ -338,6 +343,14 @@ module Quake
         ent.position = first.position - model.mins
         ent.target = first.target
         start_train_next(ent) unless ent.targetname
+      end
+
+      def setup_episode_gate(ent)
+        remove_entity(ent) if (@serverflags & ent.spawnflags).zero?
+      end
+
+      def setup_boss_gate(ent)
+        remove_entity(ent) if (@serverflags & 15) == 15
       end
 
       def update_door(ent, dt, player_pos, player_state)

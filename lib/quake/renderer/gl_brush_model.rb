@@ -26,6 +26,7 @@ module Quake
 
         entities.each do |ent|
           next unless ent.brush_entity?
+          next if ent.removed?
           surfaces = @model_surfaces[ent.model_index]
           next unless surfaces
 

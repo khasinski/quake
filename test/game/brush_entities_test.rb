@@ -1160,6 +1160,54 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal 0, wall.frame
   end
 
+  def test_episode_gate_removed_until_matching_quake_serverflag_is_set
+    open_gate = entity(
+      "classname" => "func_episodegate",
+      "model" => "*1",
+      "spawnflags" => "2"
+    )
+    closed_gate = entity(
+      "classname" => "func_episodegate",
+      "model" => "*2",
+      "spawnflags" => "2"
+    )
+
+    Quake::Game::BrushEntities.new(
+      [open_gate], level_with_models(2, size: Vec3.new(16.0, 16.0, 16.0)), {},
+      serverflags: 0
+    )
+    Quake::Game::BrushEntities.new(
+      [closed_gate], level_with_models(2, size: Vec3.new(16.0, 16.0, 16.0)), {},
+      serverflags: 2
+    )
+
+    assert open_gate.removed?
+    refute closed_gate.removed?
+  end
+
+  def test_boss_gate_removed_when_all_quake_episode_serverflags_are_set
+    active_gate = entity(
+      "classname" => "func_bossgate",
+      "model" => "*1"
+    )
+    removed_gate = entity(
+      "classname" => "func_bossgate",
+      "model" => "*2"
+    )
+
+    Quake::Game::BrushEntities.new(
+      [active_gate], level_with_models(2, size: Vec3.new(16.0, 16.0, 16.0)), {},
+      serverflags: 7
+    )
+    Quake::Game::BrushEntities.new(
+      [removed_gate], level_with_models(2, size: Vec3.new(16.0, 16.0, 16.0)), {},
+      serverflags: 15
+    )
+
+    refute active_gate.removed?
+    assert removed_gate.removed?
+  end
+
   def test_trigger_counter_waits_for_default_two_uses
     counter = entity(
       "classname" => "trigger_counter",

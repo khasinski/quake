@@ -145,6 +145,7 @@ module Quake
         end
 
         fire_weapon if @attack_pressed && @game_time >= @attack_finished
+        update_triggered_misc_entities
         update_projectiles(dt)
         run_pending_changelevel if @pending_changelevel
 
@@ -620,6 +621,32 @@ module Quake
           damage_variance: event.damage_variance,
           radius_damage: event.radius_damage,
           explode_at: @game_time + GRENADE_FUSE
+        )
+      end
+
+      def update_triggered_misc_entities
+        @entities.each do |ent|
+          next unless ent.instance_variable_get(:@triggered)
+
+          case ent.classname
+          when "trap_spikeshooter"
+            ent.instance_variable_set(:@triggered, false)
+            fire_spikeshooter(ent)
+          end
+        end
+      end
+
+      def fire_spikeshooter(ent)
+        @projectiles ||= []
+        superspike = (ent.spawnflags & 1) != 0
+        @projectiles << Projectile.new(
+          kind: superspike ? :super_spike : :spike,
+          position: ent.position,
+          velocity: ent.forward_vector * 500.0,
+          damage: superspike ? 18 : 9,
+          damage_variance: nil,
+          radius_damage: nil,
+          explode_at: @game_time + SPIKE_LIFETIME
         )
       end
 

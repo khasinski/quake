@@ -351,6 +351,43 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 0.0, engine.send(:spike_lateral_offset, :super_nailgun)
   end
 
+  def test_triggered_trap_spikeshooter_fires_quake_spike
+    engine = build_engine
+    shooter = Quake::Entity.new(
+      "classname" => "trap_spikeshooter",
+      "origin" => "10 20 30",
+      "angle" => "90"
+    )
+    shooter.instance_variable_set(:@triggered, true)
+    engine.instance_variable_set(:@entities, [shooter])
+
+    engine.send(:update_triggered_misc_entities)
+    projectile = engine.instance_variable_get(:@projectiles).first
+
+    assert_equal :spike, projectile.kind
+    assert_equal Vec3.new(10.0, 20.0, 30.0), projectile.position
+    assert_in_delta 0.0, projectile.velocity.x
+    assert_in_delta 500.0, projectile.velocity.y
+    assert_equal 9, projectile.damage
+    refute shooter.instance_variable_get(:@triggered)
+  end
+
+  def test_triggered_trap_spikeshooter_superspike_uses_quake_damage
+    engine = build_engine
+    shooter = Quake::Entity.new(
+      "classname" => "trap_spikeshooter",
+      "spawnflags" => "1"
+    )
+    shooter.instance_variable_set(:@triggered, true)
+    engine.instance_variable_set(:@entities, [shooter])
+
+    engine.send(:update_triggered_misc_entities)
+    projectile = engine.instance_variable_get(:@projectiles).first
+
+    assert_equal :super_spike, projectile.kind
+    assert_equal 18, projectile.damage
+  end
+
   def test_rocket_launcher_spawns_quake_projectile
     engine = build_engine
 

@@ -4,6 +4,7 @@ require_relative "../test_helper"
 require_relative "../../lib/quake/camera"
 require_relative "../../lib/quake/physics/player"
 require_relative "../../lib/quake/game/player_state"
+require_relative "../../lib/quake/game/brush_entities"
 require_relative "../../lib/quake/game/engine"
 
 class WeaponDamageTest < Minitest::Test
@@ -51,6 +52,30 @@ class WeaponDamageTest < Minitest::Test
 
     assert_equal 0.0, target.health
     refute target.removed?
+  end
+
+  def test_bullets_kill_shootable_trigger_and_fire_targets_like_quake
+    engine = build_engine(level: open_level_with_trigger_model)
+    trigger = Quake::Entity.new(
+      "classname" => "trigger_once",
+      "model" => "*1",
+      "target" => "door1",
+      "health" => "4"
+    )
+    door = Quake::Entity.new(
+      "classname" => "func_door",
+      "targetname" => "door1"
+    )
+    entities = [trigger, door]
+    target_map = Quake::EntityParser.build_target_map(entities)
+    engine.instance_variable_set(:@entities, entities)
+    engine.instance_variable_set(:@brush_game, Quake::Game::BrushEntities.new(entities, engine.level, target_map))
+
+    engine.send(:fire_bullets, fire_event(pellets: 1, spread_x: 0.0, spread_y: 0.0))
+
+    assert_equal 0.0, trigger.health
+    assert trigger.instance_variable_get(:@removed)
+    assert door.instance_variable_get(:@triggered)
   end
 
   def test_fall_damage_matches_quake_landing_threshold
@@ -688,6 +713,20 @@ class WeaponDamageTest < Minitest::Test
     plane = Quake::Bsp::Plane.new(normal: Vec3.new(1.0, 0.0, 0.0), dist: 10_000.0, type: 0)
     clipnode = Quake::Bsp::ClipNode.new(plane_index: 0, children: [-1, -1])
     level_with(planes: [plane], clipnodes: [clipnode])
+  end
+
+  def open_level_with_trigger_model
+    level = open_level
+    level.models << Quake::Bsp::Model.new(
+      mins: Vec3.new(80.0, -16.0, 0.0),
+      maxs: Vec3.new(96.0, 16.0, 32.0),
+      origin: Vec3::ORIGIN,
+      head_nodes: [0, 0, 0, 0],
+      vis_leafs: 0,
+      first_face: 0,
+      num_faces: 0
+    )
+    level
   end
 
   def blocked_level

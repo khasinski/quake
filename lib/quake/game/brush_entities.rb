@@ -100,6 +100,7 @@ module Quake
           next if ent.instance_variable_get(:@removed)
           next if ent.instance_variable_get(:@touch_disabled)
           next if notouch_trigger?(ent)
+          next if health_trigger?(ent)
           next unless trigger_facing_allowed?(ent, player_forward)
           next if trigger_cooldown_active?(ent)
 
@@ -160,6 +161,19 @@ module Quake
         end
       end
 
+      def damage_trigger(ent, amount, activator: nil)
+        return false unless ["trigger_once", "trigger_multiple", "trigger_secret"].include?(ent.classname)
+        return false unless ent.health.positive?
+
+        ent.instance_variable_set(:@max_health, ent.health) unless ent.instance_variable_get(:@max_health)
+        ent.health -= amount.to_f
+        return true if ent.health.positive?
+
+        ent.health = 0.0
+        touch_trigger(ent, activator: activator || ent)
+        true
+      end
+
       private
 
       def init_brush_entity(ent)
@@ -172,6 +186,7 @@ module Quake
         ent.instance_variable_set(:@closed_pos, ent.position)
         ent.instance_variable_set(:@open_pos, ent.position)
         ent.instance_variable_set(:@move_fraction, 0.0)
+        ent.instance_variable_set(:@max_health, ent.health) if health_trigger?(ent)
 
         case ent.classname
         when "func_door"
@@ -503,7 +518,9 @@ module Quake
         return unless ["trigger_multiple", "trigger_hurt"].include?(ent.classname)
         return unless ent.think_time.positive?
 
+        previous = ent.think_time
         ent.think_time = [ent.think_time - dt, 0.0].max
+        restore_health_trigger(ent) if previous.positive? && ent.think_time.zero?
       end
 
       def update_delayed_uses(dt)
@@ -545,6 +562,19 @@ module Quake
         return false unless ent["angle"]
 
         ent["angle"].to_f != 0.0
+      end
+
+      def health_trigger?(ent)
+        ["trigger_once", "trigger_multiple", "trigger_secret"].include?(ent.classname) && ent.health.positive?
+      end
+
+      def restore_health_trigger(ent)
+        return unless ent.classname == "trigger_multiple"
+        max_health = ent.instance_variable_get(:@max_health)
+        return unless max_health
+        return unless ent.health <= 0.0
+
+        ent.health = max_health
       end
 
       def remove_killtargets(target_name)

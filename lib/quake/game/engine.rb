@@ -513,7 +513,7 @@ module Quake
         entity_hit = trace_damageable_entity(src, dir, event.range * trace.fraction)
         if entity_hit
           ent, hit_pos = entity_hit
-          ent.take_damage(player_damage(event.damage))
+          damage_entity(ent, player_damage(event.damage))
           @particles&.blood(hit_pos, count: 20)
           return
         end
@@ -579,7 +579,7 @@ module Quake
           next unless hit
 
           ent, hit_pos = hit
-          ent.take_damage(player_damage(damage))
+          damage_entity(ent, player_damage(damage))
           hit_entities << ent
           @particles&.blood(hit_pos, count: damage)
         end
@@ -649,7 +649,7 @@ module Quake
         end
 
         multi_damage.each do |ent, damage|
-          ent.take_damage(damage)
+          damage_entity(ent, damage)
         end
       end
 
@@ -710,7 +710,7 @@ module Quake
         if projectile.kind == :rocket
           explode_projectile(projectile, position, direct_hit: ent)
         elsif spike_projectile?(projectile)
-          ent.take_damage(player_damage(projectile.damage))
+          damage_entity(ent, player_damage(projectile.damage))
           @particles&.blood(position, count: projectile.damage)
         else
           explode_projectile(projectile, position)
@@ -723,7 +723,7 @@ module Quake
 
       def explode_projectile(projectile, position, direct_hit: nil)
         if direct_hit && projectile.kind == :rocket
-          direct_hit.take_damage(player_damage(projectile.damage + rand * projectile.damage_variance.to_f))
+          damage_entity(direct_hit, player_damage(projectile.damage + rand * projectile.damage_variance.to_f))
         end
 
         radius_ignore = projectile.kind == :rocket ? direct_hit : nil
@@ -751,11 +751,12 @@ module Quake
 
         @entities.each do |ent|
           next unless ent.damageable?
-          next if ent.brush_entity?
+          next if ent.brush_entity? && !ent.classname.start_with?("trigger_")
           next if ent.equal?(ignore)
 
-          points = radius_damage_points(origin, ent.position, damage, radius)
-          ent.take_damage(player_damage(points)) if points.positive? && can_radius_damage_position?(ent.position, origin)
+          damage_pos = damageable_position(ent)
+          points = radius_damage_points(origin, damage_pos, damage, radius)
+          damage_entity(ent, player_damage(points)) if points.positive? && can_radius_damage_position?(damage_pos, origin)
         end
       end
 
@@ -804,16 +805,24 @@ module Quake
         2.0 * (rand - 0.5)
       end
 
+      def damage_entity(ent, amount)
+        return true if ent.brush_entity? && @brush_game&.damage_trigger(ent, amount, activator: @player)
+
+        ent.take_damage(amount)
+      end
+
       def trace_damageable_entity(src, dir, max_dist, ignore: [])
         best_ent = nil
         best_t = max_dist
 
         @entities.each do |ent|
           next unless ent.damageable?
-          next if ent.brush_entity?
           next if ignore.include?(ent)
 
-          hit_t = ray_aabb(src, dir, ent.position + ENTITY_HULL_MINS, ent.position + ENTITY_HULL_MAXS)
+          mins, maxs = damageable_bounds(ent)
+          next unless mins && maxs
+
+          hit_t = ray_aabb(src, dir, mins, maxs)
           next unless hit_t
           next if hit_t.negative? || hit_t > best_t
 
@@ -824,6 +833,28 @@ module Quake
         return nil unless best_ent
 
         [best_ent, src + dir * best_t]
+      end
+
+      def damageable_bounds(ent)
+        if ent.brush_entity?
+          return nil unless ent.classname.start_with?("trigger_")
+
+          model = @level.models[ent.model_index]
+          return nil unless model
+
+          [ent.position + model.mins, ent.position + model.maxs]
+        else
+          [ent.position + ENTITY_HULL_MINS, ent.position + ENTITY_HULL_MAXS]
+        end
+      end
+
+      def damageable_position(ent)
+        if ent.brush_entity? && ent.classname.start_with?("trigger_")
+          model = @level.models[ent.model_index]
+          return ent.position + (model.mins + model.maxs) * 0.5 if model
+        end
+
+        ent.position
       end
 
       def ray_aabb(origin, dir, mins, maxs)

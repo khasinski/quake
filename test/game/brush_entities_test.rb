@@ -554,6 +554,58 @@ class BrushEntitiesTest < Minitest::Test
     assert trigger.instance_variable_get(:@removed)
   end
 
+  def test_health_trigger_multiple_is_not_fired_by_touch
+    trigger = entity(
+      "classname" => "trigger_multiple",
+      "model" => "*1",
+      "target" => "door1",
+      "health" => "10"
+    )
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*2",
+      "targetname" => "door1"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [trigger, door], level_with_models(2, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger, door])
+    )
+
+    touched = []
+    brush.check_triggers(Vec3.new(8.0, 8.0, 8.0)) { |ent| touched << ent }
+
+    assert_empty touched
+    refute door.instance_variable_get(:@triggered)
+  end
+
+  def test_health_trigger_multiple_fires_when_killed_and_restores_after_wait
+    trigger = entity(
+      "classname" => "trigger_multiple",
+      "model" => "*1",
+      "target" => "door1",
+      "health" => "10",
+      "wait" => "0.5"
+    )
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*2",
+      "targetname" => "door1"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [trigger, door], level_with_models(2, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger, door])
+    )
+
+    assert brush.damage_trigger(trigger, 10.0, activator: trigger)
+
+    assert_equal 0.0, trigger.health
+    assert door.instance_variable_get(:@triggered)
+
+    brush.update(0.5, Vec3::ORIGIN)
+
+    assert_equal 10.0, trigger.health
+  end
+
   def test_use_targets_honors_killtarget
     trigger = entity(
       "classname" => "trigger_relay",

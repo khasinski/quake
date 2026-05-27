@@ -30,6 +30,12 @@ class SoundEventsTest < Minitest::Test
     events.on_player(:slime_enter)
     events.on_player(:burn1)
     events.on_player(:burn2)
+    events.on_player(:pain1)
+    events.on_player(:pain2)
+    events.on_player(:pain3)
+    events.on_player(:pain4)
+    events.on_player(:pain5)
+    events.on_player(:pain6)
     events.on_player(:gasp)
     events.on_player(:gasp_deep)
     events.on_player(:drown1)
@@ -60,6 +66,12 @@ class SoundEventsTest < Minitest::Test
     events.on_player(:slime_enter)
     events.on_player(:burn1)
     events.on_player(:burn2)
+    events.on_player(:pain1)
+    events.on_player(:pain2)
+    events.on_player(:pain3)
+    events.on_player(:pain4)
+    events.on_player(:pain5)
+    events.on_player(:pain6)
     events.on_player(:gasp)
     events.on_player(:gasp_deep)
     events.on_player(:drown1)
@@ -86,6 +98,12 @@ class SoundEventsTest < Minitest::Test
       "player/slimbrn2.wav",
       "player/lburn1.wav",
       "player/lburn2.wav",
+      "player/pain1.wav",
+      "player/pain2.wav",
+      "player/pain3.wav",
+      "player/pain4.wav",
+      "player/pain5.wav",
+      "player/pain6.wav",
       "player/gasp1.wav",
       "player/gasp2.wav",
       "player/drown1.wav",

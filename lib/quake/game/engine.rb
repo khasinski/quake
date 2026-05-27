@@ -64,6 +64,7 @@ module Quake
         @air_finished = 12.0
         @drown_damage = 2.0
         @drown_pain_finished = 0.0
+        @pain_sound_finished = 0.0
         @invincible_sound_finished = 0.0
         @swim_sound_finished = 0.0
         @quad_attack_sound_finished = 0.0
@@ -434,7 +435,7 @@ module Quake
 
       def hurt_trigger(trigger)
         dmg = (trigger["dmg"] || "5").to_f
-        damage_player(dmg)
+        damage_player(dmg, pain_sound: true)
         trigger.think_time = 1.0
       end
 
@@ -550,7 +551,7 @@ module Quake
         @drown_pain_finished = @game_time + 1.0
       end
 
-      def damage_player(amount)
+      def damage_player(amount, pain_sound: false)
         if @player_state.invulnerable_to_damage?(game_time: @game_time) &&
            (@invincible_sound_finished || 0.0) < @game_time
           @invincible_sound_finished = @game_time + 2.0
@@ -559,6 +560,7 @@ module Quake
 
         result = @player_state.take_damage(amount, game_time: @game_time)
         play_environment_pain_sound if result[:take].positive?
+        play_generic_pain_sound if pain_sound && result[:take].positive?
         result
       end
 
@@ -567,6 +569,15 @@ module Quake
         when Physics::CONTENTS_LAVA, Physics::CONTENTS_SLIME
           @sound_events&.on_player(rand > 0.5 ? :burn1 : :burn2)
         end
+      end
+
+      def play_generic_pain_sound
+        return if (@pain_sound_finished || 0.0) > @game_time
+
+        @pain_sound_finished = @game_time + 0.5
+        index = ((rand * 5.0) + 1.0).round
+        index = [[index, 1].max, 6].min
+        @sound_events&.on_player(:"pain#{index}")
       end
 
       def check_powerup_warnings

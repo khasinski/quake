@@ -592,6 +592,25 @@ class EngineTest < Minitest::Test
     assert_equal [:pentagram_protect, :pentagram_protect], sound_events.player_events
   end
 
+  def test_trigger_hurt_player_pain_sound_matches_quake_throttle
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    sound_events = FakeSoundEvents.new
+    trigger = Quake::Entity.new("classname" => "trigger_hurt")
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.game_time = 1.0
+
+    engine.stub(:rand, 0.0) { engine.send(:hurt_trigger, trigger) }
+    engine.game_time = 1.4
+    engine.stub(:rand, 0.9) { engine.send(:hurt_trigger, trigger) }
+    engine.game_time = 1.51
+    engine.stub(:rand, 0.9) { engine.send(:hurt_trigger, trigger) }
+
+    assert_equal 85, player_state.health
+    assert_equal [:pain1, :pain6], sound_events.player_events
+  end
+
   private
 
   def build_engine

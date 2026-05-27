@@ -238,8 +238,9 @@ module Quake
         case ent.state
         when STATE_IDLE, STATE_CLOSED
           # Check if player is near or if targeted
-          should_open = near_entity?(ent, player_pos, 128.0) || ent.instance_variable_get(:@triggered)
-          if should_open && unlock_door?(ent, player_state)
+          near_player = near_entity?(ent, player_pos, 128.0)
+          triggered = ent.instance_variable_get(:@triggered)
+          if triggered || (near_player && unlock_door?(ent, player_state))
             ent.state = STATE_OPENING
             ent.instance_variable_set(:@triggered, false)
           end

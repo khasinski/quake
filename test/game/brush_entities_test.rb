@@ -71,6 +71,42 @@ class BrushEntitiesTest < Minitest::Test
     refute player_state.has_key?(:gold)
   end
 
+  def test_triggered_key_door_opens_without_consuming_key_like_quake_use
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "spawnflags" => "8"
+    )
+    player_state = Quake::Game::PlayerState.new
+    player_state.add_key(:gold)
+    brush = Quake::Game::BrushEntities.new(
+      [door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {}
+    )
+    door.instance_variable_set(:@triggered, true)
+
+    brush.update(0.1, Vec3.new(256.0, 256.0, 256.0), player_state: player_state)
+
+    assert_equal :opening, door.state
+    assert player_state.has_key?(:gold)
+  end
+
+  def test_triggered_key_door_opens_without_key_like_quake_use
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "spawnflags" => "8"
+    )
+    player_state = Quake::Game::PlayerState.new
+    brush = Quake::Game::BrushEntities.new(
+      [door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {}
+    )
+    door.instance_variable_set(:@triggered, true)
+
+    brush.update(0.1, Vec3.new(256.0, 256.0, 256.0), player_state: player_state)
+
+    assert_equal :opening, door.state
+  end
+
   def test_blocked_door_applies_quake_damage_and_reverses
     door = entity(
       "classname" => "func_door",

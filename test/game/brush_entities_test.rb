@@ -171,6 +171,24 @@ class BrushEntitiesTest < Minitest::Test
                  [base_chain.instance_variable_get(:@noise1), base_chain.instance_variable_get(:@noise2)]
   end
 
+  def test_door_uses_quake_worldtype_for_key_try_and_use_noises
+    medieval = entity("classname" => "func_door", "model" => "*1")
+    metal = entity("classname" => "func_door", "model" => "*1")
+    base = entity("classname" => "func_door", "model" => "*1")
+
+    level = level_with_model(size: Vec3.new(64.0, 16.0, 16.0))
+    Quake::Game::BrushEntities.new([medieval], level, {}, worldtype: 0)
+    Quake::Game::BrushEntities.new([metal], level, {}, worldtype: 1)
+    Quake::Game::BrushEntities.new([base], level, {}, worldtype: 2)
+
+    assert_equal ["doors/medtry.wav", "doors/meduse.wav"],
+                 [medieval.instance_variable_get(:@noise3), medieval.instance_variable_get(:@noise4)]
+    assert_equal ["doors/runetry.wav", "doors/runeuse.wav"],
+                 [metal.instance_variable_get(:@noise3), metal.instance_variable_get(:@noise4)]
+    assert_equal ["doors/basetry.wav", "doors/baseuse.wav"],
+                 [base.instance_variable_get(:@noise3), base.instance_variable_get(:@noise4)]
+  end
+
   def test_health_door_does_not_open_by_touch_like_quake
     door = entity(
       "classname" => "func_door",

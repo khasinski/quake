@@ -105,7 +105,8 @@ module Quake
         @brush_game = BrushEntities.new(
           @entities, @level, @target_map,
           sound_events: @sound_events,
-          serverflags: @player_state.serverflags
+          serverflags: @player_state.serverflags,
+          worldtype: current_worldtype
         )
 
         # Player + camera (reset position to start)

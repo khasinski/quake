@@ -18,13 +18,14 @@ module Quake
 
       attr_reader :total_secrets, :found_secrets
 
-      def initialize(entities, level, target_map, registered: false, sound_events: nil, serverflags: 0)
+      def initialize(entities, level, target_map, registered: false, sound_events: nil, serverflags: 0, worldtype: 0)
         @entities = entities
         @level = level
         @target_map = target_map
         @registered = registered
         @sound_events = sound_events
         @serverflags = serverflags.to_i
+        @worldtype = worldtype.to_i
         @time = 0.0
         @total_secrets = 0
         @found_secrets = 0
@@ -300,6 +301,7 @@ module Quake
         end
         ent.instance_variable_set(:@max_health, ent.health) if ent.health.positive?
         apply_door_noise(ent)
+        apply_key_door_noise(ent)
 
         if (spawnflags & DOOR_SILVER_KEY) != 0
           ent.instance_variable_set(:@required_key, :silver)
@@ -325,6 +327,19 @@ module Quake
                          end
         ent.instance_variable_set(:@noise1, noise1)
         ent.instance_variable_set(:@noise2, noise2)
+      end
+
+      def apply_key_door_noise(ent)
+        noise3, noise4 = case @worldtype
+                         when 1
+                           ["doors/runetry.wav", "doors/runeuse.wav"]
+                         when 2
+                           ["doors/basetry.wav", "doors/baseuse.wav"]
+                         else
+                           ["doors/medtry.wav", "doors/meduse.wav"]
+                         end
+        ent.instance_variable_set(:@noise3, noise3)
+        ent.instance_variable_set(:@noise4, noise4)
       end
 
       def setup_secret_door(ent, model)

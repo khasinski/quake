@@ -93,7 +93,16 @@ class PlayerStateTest < Minitest::Test
   def test_give_weapon_new
     assert @ps.give_weapon(:nailgun, ammo_type: :nails, ammo_amount: 30)
     assert_includes @ps.weapons_owned, :nailgun
-    assert_equal :nailgun, @ps.current_weapon # auto-switch to new weapon
+    assert_equal :nailgun, @ps.current_weapon # Quake switches to higher-ranked pickup
+    assert_equal 30, @ps.ammo[:nails]
+  end
+
+  def test_give_weapon_new_does_not_switch_to_lower_rank_weapon
+    @ps.give_weapon(:lightning_gun, ammo_type: :cells, ammo_amount: 15)
+
+    assert @ps.give_weapon(:nailgun, ammo_type: :nails, ammo_amount: 30)
+    assert_includes @ps.weapons_owned, :nailgun
+    assert_equal :lightning_gun, @ps.current_weapon
     assert_equal 30, @ps.ammo[:nails]
   end
 

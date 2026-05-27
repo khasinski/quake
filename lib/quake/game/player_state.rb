@@ -266,6 +266,16 @@ module Quake
         rockets: MAX_ROCKETS, cells: MAX_CELLS
       }.freeze
 
+      # QuakeC items.qc RankForWeapon: lower ranks are preferred on pickup.
+      WEAPON_PICKUP_RANK = {
+        lightning_gun: 1,
+        rocket_launcher: 2,
+        super_nailgun: 3,
+        grenade_launcher: 4,
+        super_shotgun: 5,
+        nailgun: 6
+      }.freeze
+
       # Add health, returns true if picked up
       def add_health(amount, mega: false)
         max = mega ? MAX_MEGA_HEALTH : MAX_HEALTH
@@ -345,11 +355,15 @@ module Quake
         end
 
         if !had_weapon
-          @current_weapon = weapon
+          @current_weapon = weapon if weapon_pickup_rank(weapon) < weapon_pickup_rank(@current_weapon)
           true
         else
           ammo_picked
         end
+      end
+
+      def weapon_pickup_rank(weapon)
+        WEAPON_PICKUP_RANK.fetch(weapon, 7)
       end
     end
   end

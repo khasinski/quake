@@ -50,6 +50,20 @@ module Quake
 
     def brush_entity? = !@model_index.nil?
 
+    def removed? = !!@removed
+
+    def damageable?
+      !removed? && @health.positive?
+    end
+
+    def take_damage(amount)
+      return 0.0 unless damageable?
+
+      @health -= amount.to_f
+      @removed = true if @health <= 0
+      amount.to_f
+    end
+
     # Direction vector from the "angle" field (Quake convention)
     def forward_vector
       case @angle.to_i

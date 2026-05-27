@@ -154,6 +154,7 @@ module Quake
         @brush_renderer&.render(@entities)
 
         @entities.each do |ent|
+          next if ent.removed?
           next if @item_pickups.picked_up?(ent)
           model_path = ent["model"]
           next unless model_path&.end_with?(".mdl")
@@ -273,6 +274,9 @@ module Quake
           }
         end
       end
+
+      ENTITY_HULL_MINS = Math::Vec3.new(-16.0, -16.0, -24.0)
+      ENTITY_HULL_MAXS = Math::Vec3.new(16.0, 16.0, 32.0)
 
       def build_renderers
         @tex_manager = Renderer::GLTextureManager.new(@level, @palette)
@@ -398,6 +402,7 @@ module Quake
         right = @player.right
         up = @player.up
         solid_brush = @entities.select(&:brush_entity?)
+        multi_damage = Hash.new(0.0)
 
         event.pellets.times do
           dir = @player.forward +
@@ -407,15 +412,76 @@ module Quake
           trace = Physics::HullTrace.trace_world_and_entities(
             @level, src, src + dir * event.range, solid_brush, hull_num: 0
           )
+          entity_hit = trace_damageable_entity(src, dir, event.range * trace.fraction)
+          if entity_hit
+            ent, hit_pos = entity_hit
+            multi_damage[ent] += event.damage
+            @particles&.blood(hit_pos, count: 5)
+            next
+          end
+
           next if trace.fraction >= 1.0
 
           impact = trace.end_pos - dir * 4.0
           @particles&.gunshot(impact, count: 3)
         end
+
+        multi_damage.each do |ent, damage|
+          ent.take_damage(damage)
+        end
       end
 
       def crandom
         2.0 * (rand - 0.5)
+      end
+
+      def trace_damageable_entity(src, dir, max_dist)
+        best_ent = nil
+        best_t = max_dist
+
+        @entities.each do |ent|
+          next unless ent.damageable?
+          next if ent.brush_entity?
+
+          hit_t = ray_aabb(src, dir, ent.position + ENTITY_HULL_MINS, ent.position + ENTITY_HULL_MAXS)
+          next unless hit_t
+          next if hit_t.negative? || hit_t > best_t
+
+          best_ent = ent
+          best_t = hit_t
+        end
+
+        return nil unless best_ent
+
+        [best_ent, src + dir * best_t]
+      end
+
+      def ray_aabb(origin, dir, mins, maxs)
+        t_min = 0.0
+        t_max = Float::INFINITY
+
+        [:x, :y, :z].each do |axis|
+          o = origin.public_send(axis)
+          d = dir.public_send(axis)
+          min = mins.public_send(axis)
+          max = maxs.public_send(axis)
+
+          if d.abs < 0.000001
+            return nil if o < min || o > max
+            next
+          end
+
+          inv = 1.0 / d
+          t1 = (min - o) * inv
+          t2 = (max - o) * inv
+          t1, t2 = t2, t1 if t1 > t2
+
+          t_min = [t_min, t1].max
+          t_max = [t_max, t2].min
+          return nil if t_min > t_max
+        end
+
+        t_min
       end
     end
   end

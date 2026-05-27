@@ -103,6 +103,23 @@ class EntityParserTest < Minitest::Test
     assert_equal 1000.0, ent.speed
   end
 
+  def test_damageable_entity_takes_damage_and_marks_removed_when_killed
+    ent = Quake::Entity.new(
+      "classname" => "monster_army",
+      "health" => "8"
+    )
+
+    assert ent.damageable?
+    assert_equal 4.0, ent.take_damage(4)
+    assert_equal 4.0, ent.health
+    refute ent.removed?
+
+    ent.take_damage(4)
+    assert_equal 0.0, ent.health
+    assert ent.removed?
+    refute ent.damageable?
+  end
+
   def test_parses_real_bsp_entities
     pak_path = File.join(__dir__, "../data/id1/pak0.pak")
     skip "pak0.pak not found" unless File.exist?(pak_path)

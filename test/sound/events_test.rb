@@ -38,6 +38,8 @@ class SoundEventsTest < Minitest::Test
       spread_x: 0.04,
       spread_y: 0.04,
       damage: 4,
+      damage_variance: nil,
+      radius_damage: nil,
       kick: :small,
       animation_frames: 1..6,
       kind: :bullets

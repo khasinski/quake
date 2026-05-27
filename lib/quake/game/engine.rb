@@ -396,6 +396,8 @@ module Quake
           fire_axe(event)
         when :spike
           fire_spike(event)
+        when :rocket
+          fire_rocket(event)
         else
           fire_bullets(event)
         end
@@ -446,6 +448,29 @@ module Quake
         @particles&.gunshot(impact, count: 1)
       end
 
+      def fire_rocket(event)
+        return unless @level
+
+        src = @player.position + @player.forward * 8.0 + Math::Vec3.new(0.0, 0.0, 16.0)
+        dir = @player.forward
+        solid_brush = @entities.select(&:brush_entity?)
+        trace = Physics::HullTrace.trace_world_and_entities(
+          @level, src, src + dir * event.range, solid_brush, hull_num: 0
+        )
+        max_dist = event.range * trace.fraction
+        entity_hit = trace_damageable_entity(src, dir, max_dist)
+        direct_hit = nil
+        impact = trace.end_pos
+
+        if entity_hit
+          direct_hit, impact = entity_hit
+          direct_hit.take_damage(event.damage + rand * event.damage_variance.to_f)
+        end
+
+        apply_radius_damage(impact, event.radius_damage, ignore: direct_hit)
+        @particles&.explosion(impact)
+      end
+
       def fire_bullets(event)
         return unless @level
 
@@ -482,6 +507,22 @@ module Quake
 
         multi_damage.each do |ent, damage|
           ent.take_damage(damage)
+        end
+      end
+
+      def apply_radius_damage(origin, damage, ignore: nil)
+        radius = damage + 40.0
+        @entities.each do |ent|
+          next unless ent.damageable?
+          next if ent.brush_entity?
+          next if ent.equal?(ignore)
+
+          center = ent.position + (ENTITY_HULL_MINS + ENTITY_HULL_MAXS) * 0.5
+          distance = (origin - center).length
+          next if distance > radius
+
+          points = damage - 0.5 * distance
+          ent.take_damage(points) if points.positive?
         end
       end
 

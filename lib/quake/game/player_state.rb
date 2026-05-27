@@ -94,12 +94,25 @@ module Quake
           kick: :small,
           animation_frames: 1..8,
           kind: :spike
+        },
+        rocket_launcher: {
+          cooldown: 0.8,
+          ammo_type: :rockets,
+          ammo_cost: 1,
+          sound: "weapons/sgun1.wav",
+          range: 1000.0,
+          damage: 100,
+          damage_variance: 20,
+          radius_damage: 120,
+          kick: :small,
+          animation_frames: 1..6,
+          kind: :rocket
         }
       }.freeze
 
       FireResult = Data.define(
         :weapon, :sound, :pellets, :range, :spread_x, :spread_y,
-        :damage, :kick, :animation_frames, :kind
+        :damage, :damage_variance, :radius_damage, :kick, :animation_frames, :kind
       )
 
       attr_accessor :health, :armor, :armor_type, :current_weapon
@@ -185,6 +198,8 @@ module Quake
           spread_x: fire[:spread_x],
           spread_y: fire[:spread_y],
           damage: fire[:damage],
+          damage_variance: fire[:damage_variance],
+          radius_damage: fire[:radius_damage],
           kick: fire[:kick],
           animation_frames: fire[:animation_frames],
           kind: fire[:kind]

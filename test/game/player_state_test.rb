@@ -212,6 +212,33 @@ class PlayerStateTest < Minitest::Test
     assert_equal 1, @ps.ammo[:nails]
   end
 
+  def test_fire_rocket_launcher_matches_quakec_parameters
+    @ps.give_weapon(:rocket_launcher, ammo_type: :rockets, ammo_amount: 5)
+
+    event = @ps.fire_current_weapon
+
+    assert_equal :rocket_launcher, event.weapon
+    assert_equal :rocket, event.kind
+    assert_equal "weapons/sgun1.wav", event.sound
+    assert_equal 1000.0, event.range
+    assert_equal 100, event.damage
+    assert_equal 20, event.damage_variance
+    assert_equal 120, event.radius_damage
+    assert_equal :small, event.kick
+    assert_equal [1, 2, 3, 4, 5, 6], event.animation_frames.to_a
+    assert_nil event.pellets
+    assert_equal 4, @ps.ammo[:rockets]
+    assert_equal 0.8, @ps.current_weapon_cooldown
+  end
+
+  def test_fire_rocket_launcher_requires_rockets
+    @ps.give_weapon(:rocket_launcher, ammo_type: :rockets, ammo_amount: 0)
+
+    refute @ps.can_fire_current_weapon?
+    assert_nil @ps.fire_current_weapon
+    assert_equal 0, @ps.ammo[:rockets]
+  end
+
   def test_take_damage_without_armor
     result = @ps.take_damage(5)
 

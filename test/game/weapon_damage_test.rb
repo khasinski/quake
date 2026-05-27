@@ -140,6 +140,56 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 0.0, engine.send(:spike_lateral_offset, :super_nailgun)
   end
 
+  def test_rocket_launcher_applies_quake_direct_and_radius_damage
+    engine = build_engine
+    direct = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "100 0 0",
+      "health" => "150"
+    )
+    splash = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "140 0 0",
+      "health" => "150"
+    )
+    engine.instance_variable_set(:@entities, [direct, splash])
+    engine.stub(:rand, 0.0) do
+      engine.send(:fire_rocket, rocket_event)
+    end
+
+    assert_equal 50.0, direct.health
+    assert_in_delta 58.64, splash.health, 0.01
+  end
+
+  def test_rocket_radius_damage_ignores_direct_hit
+    engine = build_engine
+    direct = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "100 0 0",
+      "health" => "150"
+    )
+    engine.instance_variable_set(:@entities, [direct])
+    engine.stub(:rand, 0.0) do
+      engine.send(:fire_rocket, rocket_event)
+    end
+
+    assert_equal 50.0, direct.health
+  end
+
+  def test_rocket_world_impact_applies_radius_damage
+    engine = build_engine(level: blocked_level)
+    splash = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "80 0 0",
+      "health" => "150"
+    )
+    engine.instance_variable_set(:@entities, [splash])
+
+    engine.send(:fire_rocket, rocket_event)
+
+    assert_in_delta 46.17, splash.health, 0.01
+  end
+
   private
 
   def build_engine(level: open_level)
@@ -160,6 +210,8 @@ class WeaponDamageTest < Minitest::Test
       spread_x: spread_x,
       spread_y: spread_y,
       damage: 4,
+      damage_variance: nil,
+      radius_damage: nil,
       kick: :small,
       animation_frames: 1..6,
       kind: :bullets
@@ -175,6 +227,8 @@ class WeaponDamageTest < Minitest::Test
       spread_x: nil,
       spread_y: nil,
       damage: 20,
+      damage_variance: nil,
+      radius_damage: nil,
       kick: nil,
       animation_frames: 1..4,
       kind: :axe
@@ -191,9 +245,28 @@ class WeaponDamageTest < Minitest::Test
       spread_x: nil,
       spread_y: nil,
       damage: damage,
+      damage_variance: nil,
+      radius_damage: nil,
       kick: :small,
       animation_frames: 1..8,
       kind: :spike
+    )
+  end
+
+  def rocket_event
+    Quake::Game::PlayerState::FireResult.new(
+      weapon: :rocket_launcher,
+      sound: "weapons/sgun1.wav",
+      pellets: nil,
+      range: 1000.0,
+      spread_x: nil,
+      spread_y: nil,
+      damage: 100,
+      damage_variance: 20,
+      radius_damage: 120,
+      kick: :small,
+      animation_frames: 1..6,
+      kind: :rocket
     )
   end
 

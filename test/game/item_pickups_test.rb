@@ -171,6 +171,48 @@ class ItemPickupsTest < Minitest::Test
     end
   end
 
+  def test_pickup_backpack_adds_all_quake_ammo_fields
+    ent = make_entity(
+      "item_backpack",
+      Vec3.new(0.0, 0.0, 0.0),
+      "ammo_shells" => "30",
+      "ammo_nails" => "40",
+      "ammo_rockets" => "5",
+      "ammo_cells" => "7"
+    )
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+
+    assert_equal 1, events.size
+    assert_equal :backpack, events[0][:type]
+    assert_equal 55, @ps.ammo[:shells]
+    assert_equal 40, @ps.ammo[:nails]
+    assert_equal 5, @ps.ammo[:rockets]
+    assert_equal 7, @ps.ammo[:cells]
+  end
+
+  def test_pickup_backpack_caps_ammo_and_grants_quake_weapon_bit
+    @ps.add_ammo(:shells, 75)
+    ent = make_entity(
+      "item_backpack",
+      Vec3.new(0.0, 0.0, 0.0),
+      "items" => "32",
+      "ammo_shells" => "50",
+      "ammo_rockets" => "10"
+    )
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+
+    assert_equal 1, events.size
+    assert_equal 100, @ps.ammo[:shells]
+    assert_equal 10, @ps.ammo[:rockets]
+    assert_includes @ps.weapons_owned, :rocket_launcher
+    assert_equal :rocket_launcher, @ps.current_weapon
+    assert pickups.picked_up?(ent)
+  end
+
   def test_non_item_entities_ignored
     door = make_entity("func_door", Vec3.new(0.0, 0.0, 0.0))
     player = make_entity("info_player_start", Vec3.new(0.0, 0.0, 0.0))

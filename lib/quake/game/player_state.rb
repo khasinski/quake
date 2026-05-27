@@ -379,6 +379,15 @@ module Quake
         true
       end
 
+      def add_backpack(ammo:, weapon: nil)
+        ammo.each do |type, amount|
+          add_ammo(type, amount) if amount.positive?
+        end
+
+        give_weapon(weapon) if weapon
+        true
+      end
+
       # Give weapon, returns true if picked up (always true for new weapons)
       def give_weapon(weapon, ammo_type: nil, ammo_amount: 0)
         had_weapon = @weapons_owned.include?(weapon)

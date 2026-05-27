@@ -159,6 +159,7 @@ module Quake
       when "item_artifact_envirosuit" then "progs/suit.mdl"
       when "item_artifact_invisibility" then "progs/invisibl.mdl"
       when "item_artifact_super_damage" then "progs/quaddama.mdl"
+      when "item_backpack" then "progs/backpack.mdl"
       end
     end
   end

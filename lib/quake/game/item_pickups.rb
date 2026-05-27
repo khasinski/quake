@@ -55,7 +55,20 @@ module Quake
         "item_artifact_super_damage" => { type: :powerup, powerup: :quad },
         "item_artifact_invulnerability" => { type: :powerup, powerup: :pentagram },
         "item_artifact_envirosuit" => { type: :powerup, powerup: :biosuit },
-        "item_artifact_invisibility" => { type: :powerup, powerup: :ring }
+        "item_artifact_invisibility" => { type: :powerup, powerup: :ring },
+
+        # Dropped by killed players in QuakeC DropBackpack.
+        "item_backpack" => { type: :backpack }
+      }.freeze
+
+      BACKPACK_WEAPONS = {
+        1 => :shotgun,
+        2 => :super_shotgun,
+        4 => :nailgun,
+        8 => :super_nailgun,
+        16 => :grenade_launcher,
+        32 => :rocket_launcher,
+        64 => :lightning_gun
       }.freeze
 
       def initialize(entities)
@@ -128,6 +141,9 @@ module Quake
 
         when :powerup
           ps.add_powerup(defn[:powerup], game_time: game_time)
+
+        when :backpack
+          ps.add_backpack(ammo: backpack_ammo(ent), weapon: backpack_weapon(ent))
         else
           false
         end
@@ -140,6 +156,19 @@ module Quake
         else
           defn[:amount]
         end
+      end
+
+      def backpack_ammo(ent)
+        {
+          shells: ent["ammo_shells"].to_i,
+          nails: ent["ammo_nails"].to_i,
+          rockets: ent["ammo_rockets"].to_i,
+          cells: ent["ammo_cells"].to_i
+        }
+      end
+
+      def backpack_weapon(ent)
+        BACKPACK_WEAPONS[ent["items"].to_i]
       end
     end
   end

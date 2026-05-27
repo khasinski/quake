@@ -58,6 +58,22 @@ class PlayerStateTest < Minitest::Test
     assert_equal 2, @ps.armor_type
   end
 
+  def test_add_armor_uses_quake_protection_value
+    @ps.add_armor(10, 3)
+
+    assert @ps.add_armor(100, 1)
+    assert_equal 100, @ps.armor
+    assert_equal 1, @ps.armor_type
+  end
+
+  def test_add_armor_rejects_equal_quake_protection_value
+    @ps.add_armor(100, 1)
+
+    refute @ps.add_armor(50, 2)
+    assert_equal 100, @ps.armor
+    assert_equal 1, @ps.armor_type
+  end
+
   def test_add_ammo
     assert @ps.add_ammo(:nails, 25)
     assert_equal 25, @ps.ammo[:nails]

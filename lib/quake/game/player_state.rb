@@ -277,9 +277,11 @@ module Quake
 
       # Add armor, returns true if picked up
       def add_armor(points, type)
-        # Only pick up if it's better than current armor
-        # type: 1=green(30%), 2=yellow(60%), 3=red(80%)
-        return false if type < @armor_type && @armor > 0
+        # QuakeC armor_touch compares armortype * armorvalue against
+        # incoming type * value, where armortype is the save fraction.
+        current_protection = ARMOR_SAVE.fetch(@armor_type, 0.0) * @armor
+        incoming_protection = ARMOR_SAVE.fetch(type, 0.0) * points
+        return false if current_protection >= incoming_protection
 
         @armor = [points, MAX_ARMOR].min
         @armor_type = type

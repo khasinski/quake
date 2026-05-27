@@ -312,13 +312,13 @@ module Quake
           if near_entity?(ent, player_pos, 64.0) || ent.instance_variable_get(:@triggered)
             ent.state = STATE_OPENING
             ent.instance_variable_set(:@triggered, false)
-            use_targets(ent, activator: ent)
           end
         when STATE_OPENING
           move_toward(ent, ent.instance_variable_get(:@open_pos), dt)
           if ent.instance_variable_get(:@move_fraction) >= 1.0
             ent.state = STATE_OPEN
             ent.think_time = ent.wait
+            use_targets(ent, activator: ent)
           end
         when STATE_OPEN
           ent.think_time -= dt

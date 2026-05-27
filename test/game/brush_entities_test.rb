@@ -22,6 +22,33 @@ class BrushEntitiesTest < Minitest::Test
     assert_vec3 Vec3.new(60.0, 0.0, 0.0), button.instance_variable_get(:@open_pos)
   end
 
+  def test_button_fires_targets_after_reaching_pressed_position
+    button = entity(
+      "classname" => "func_button",
+      "model" => "*1",
+      "target" => "door1",
+      "angle" => "0",
+      "speed" => "60"
+    )
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*2",
+      "targetname" => "door1"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [button, door], level_with_models(2, size: Vec3.new(64.0, 16.0, 16.0)),
+      target_map([button, door])
+    )
+
+    brush.update(0.1, Vec3.new(32.0, 8.0, 8.0))
+    refute door.instance_variable_get(:@triggered)
+
+    brush.update(1.0, Vec3.new(32.0, 8.0, 8.0))
+
+    assert door.instance_variable_get(:@triggered)
+    assert_equal :open, button.state
+  end
+
   def test_door_uses_quakec_default_wait_lip_and_move_distance
     door = entity(
       "classname" => "func_door",

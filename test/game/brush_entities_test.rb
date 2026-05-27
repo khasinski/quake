@@ -453,6 +453,37 @@ class BrushEntitiesTest < Minitest::Test
     refute player_state.has_key?(:gold)
   end
 
+  def test_key_door_centerprints_quake_worldtype_required_key_message
+    silver = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "spawnflags" => "16"
+    )
+    gold = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "spawnflags" => "8"
+    )
+    silver_state = Quake::Game::PlayerState.new
+    gold_state = Quake::Game::PlayerState.new
+
+    Quake::Game::BrushEntities.new(
+      [silver],
+      level_with_model(size: Vec3.new(64.0, 16.0, 16.0)),
+      {},
+      worldtype: 2
+    ).update(0.1, Vec3.new(32.0, 8.0, 8.0), player_state: silver_state)
+    Quake::Game::BrushEntities.new(
+      [gold],
+      level_with_model(size: Vec3.new(64.0, 16.0, 16.0)),
+      {},
+      worldtype: 1
+    ).update(0.1, Vec3.new(32.0, 8.0, 8.0), player_state: gold_state)
+
+    assert_equal "You need the silver keycard", silver_state.instance_variable_get(:@centerprint)
+    assert_equal "You need the gold runekey", gold_state.instance_variable_get(:@centerprint)
+  end
+
   def test_triggered_key_door_opens_without_consuming_key_like_quake_use
     door = entity(
       "classname" => "func_door",

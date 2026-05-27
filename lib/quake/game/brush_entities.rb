@@ -703,10 +703,31 @@ module Quake
       def unlock_door?(ent, player_state)
         required_key = ent.instance_variable_get(:@required_key)
         return true unless required_key
-        return false unless player_state&.has_key?(required_key)
+        unless player_state&.has_key?(required_key)
+          centerprint_key_required(player_state, required_key)
+          return false
+        end
 
         player_state.consume_key(required_key)
         true
+      end
+
+      def centerprint_key_required(player_state, required_key)
+        return unless player_state
+
+        player_state.instance_variable_set(:@centerprint, key_required_message(required_key))
+      end
+
+      def key_required_message(required_key)
+        key_name = case [required_key, @worldtype]
+                   when [:silver, 1] then "silver runekey"
+                   when [:silver, 2] then "silver keycard"
+                   when [:gold, 1] then "gold runekey"
+                   when [:gold, 2] then "gold keycard"
+                   when [:gold, 0] then "gold key"
+                   else "silver key"
+                   end
+        "You need the #{key_name}"
       end
 
       def update_trigger_cooldown(ent, dt)

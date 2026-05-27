@@ -75,6 +75,40 @@ class EngineTest < Minitest::Test
     engine&.shutdown
   end
 
+  def test_trigger_hurt_applies_default_quake_damage_and_sets_retouch_delay
+    engine = build_engine
+    skip "pak0.pak not found" unless engine
+
+    engine.load_map("maps/e1m1.bsp")
+    trigger = Quake::Entity.new(
+      "classname" => "trigger_hurt"
+    )
+
+    engine.send(:handle_trigger, trigger)
+
+    assert_equal 95, engine.player_state.health
+    assert_equal 1.0, trigger.think_time
+  ensure
+    engine&.shutdown
+  end
+
+  def test_trigger_hurt_honors_dmg_key
+    engine = build_engine
+    skip "pak0.pak not found" unless engine
+
+    engine.load_map("maps/e1m1.bsp")
+    trigger = Quake::Entity.new(
+      "classname" => "trigger_hurt",
+      "dmg" => "25"
+    )
+
+    engine.send(:handle_trigger, trigger)
+
+    assert_equal 75, engine.player_state.health
+  ensure
+    engine&.shutdown
+  end
+
   private
 
   def build_engine

@@ -312,6 +312,8 @@ module Quake
         when "trigger_teleport"
           @brush_game.use_targets(trigger, activator: trigger)
           teleport_trigger(trigger)
+        when "trigger_hurt"
+          hurt_trigger(trigger)
         else
           @brush_game.touch_trigger(trigger, activator: trigger)
         end
@@ -360,6 +362,12 @@ module Quake
         @player.on_ground = false
         @particles&.teleport_splash(old_pos)
         @particles&.teleport_splash(dest_pos)
+      end
+
+      def hurt_trigger(trigger)
+        dmg = (trigger["dmg"] || "5").to_f
+        @player_state.take_damage(dmg)
+        trigger.think_time = 1.0
       end
 
       def fire_weapon

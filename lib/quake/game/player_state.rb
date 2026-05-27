@@ -169,6 +169,13 @@ module Quake
       MAX_ROCKETS = 100
       MAX_CELLS = 100
 
+      ARMOR_SAVE = {
+        0 => 0.0,
+        1 => 0.3,
+        2 => 0.6,
+        3 => 0.8
+      }.freeze
+
       AMMO_CAPS = {
         shells: MAX_SHELLS, nails: MAX_NAILS,
         rockets: MAX_ROCKETS, cells: MAX_CELLS
@@ -192,6 +199,20 @@ module Quake
         @armor = [points, MAX_ARMOR].min
         @armor_type = type
         true
+      end
+
+      def take_damage(amount)
+        amount = amount.to_f
+        save = (ARMOR_SAVE.fetch(@armor_type, 0.0) * amount).ceil
+        if save >= @armor
+          save = @armor
+          @armor_type = 0
+        end
+
+        @armor -= save
+        take = (amount - save).ceil
+        @health -= take
+        { take: take, save: save }
       end
 
       # Add ammo, returns true if picked up

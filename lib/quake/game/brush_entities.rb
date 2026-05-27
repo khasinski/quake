@@ -373,14 +373,14 @@ module Quake
       end
 
       def update_trigger_cooldown(ent, dt)
-        return unless ent.classname == "trigger_multiple"
+        return unless ["trigger_multiple", "trigger_hurt"].include?(ent.classname)
         return unless ent.think_time.positive?
 
         ent.think_time = [ent.think_time - dt, 0.0].max
       end
 
       def trigger_cooldown_active?(ent)
-        ent.classname == "trigger_multiple" && ent.think_time.positive?
+        ["trigger_multiple", "trigger_hurt"].include?(ent.classname) && ent.think_time.positive?
       end
 
       def remove_killtargets(target_name)

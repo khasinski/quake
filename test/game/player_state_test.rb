@@ -152,4 +152,35 @@ class PlayerStateTest < Minitest::Test
     assert_equal 23, @ps.ammo[:shells]
     assert_equal 0.7, @ps.current_weapon_cooldown
   end
+
+  def test_take_damage_without_armor
+    result = @ps.take_damage(5)
+
+    assert_equal({ take: 5, save: 0 }, result)
+    assert_equal 95, @ps.health
+    assert_equal 0, @ps.armor
+    assert_equal 0, @ps.armor_type
+  end
+
+  def test_take_damage_uses_quake_armor_save_fraction
+    @ps.add_armor(100, 2) # yellow armor saves 60%
+
+    result = @ps.take_damage(10)
+
+    assert_equal({ take: 4, save: 6 }, result)
+    assert_equal 96, @ps.health
+    assert_equal 94, @ps.armor
+    assert_equal 2, @ps.armor_type
+  end
+
+  def test_take_damage_clears_armor_type_when_armor_is_depleted
+    @ps.add_armor(5, 3)
+
+    result = @ps.take_damage(10)
+
+    assert_equal({ take: 5, save: 5 }, result)
+    assert_equal 95, @ps.health
+    assert_equal 0, @ps.armor
+    assert_equal 0, @ps.armor_type
+  end
 end

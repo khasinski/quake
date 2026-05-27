@@ -634,16 +634,21 @@ module Quake
               fire_spikeshooter(ent)
             end
             update_trap_shooter(ent) if ent.classname == "trap_shooter"
+          when "fireball"
+            update_fireball_emitter(ent) if ent.instance_variable_get(:@fireball_emitter)
           end
         end
       end
 
       def setup_misc_entities
         @entities.each do |ent|
-          next unless ent.classname == "trap_shooter"
-
-          ent.wait = 1.0 unless ent.wait.positive?
-          ent.think_time = @game_time + ent["nextthink"].to_f + ent.wait
+          case ent.classname
+          when "trap_shooter"
+            ent.wait = 1.0 unless ent.wait.positive?
+            ent.think_time = @game_time + ent["nextthink"].to_f + ent.wait
+          when "misc_fireball"
+            setup_fireball_emitter(ent)
+          end
         end
       end
 
@@ -666,6 +671,37 @@ module Quake
           damage_variance: nil,
           radius_damage: nil,
           explode_at: @game_time + SPIKE_LIFETIME
+        )
+      end
+
+      def setup_fireball_emitter(ent)
+        ent.classname = "fireball"
+        ent.speed = 0.0 unless ent["speed"]
+        ent.think_time = @game_time + rand * 5.0
+        ent.instance_variable_set(:@fireball_emitter, true)
+      end
+
+      def update_fireball_emitter(ent)
+        return if ent.think_time > @game_time
+
+        fire_lava_ball(ent)
+        ent.think_time = @game_time + rand * 5.0 + 3.0
+      end
+
+      def fire_lava_ball(ent)
+        @projectiles ||= []
+        @projectiles << Projectile.new(
+          kind: :fireball,
+          position: ent.position,
+          velocity: Math::Vec3.new(
+            rand * 100.0 - 50.0,
+            rand * 100.0 - 50.0,
+            ent.speed + rand * 200.0
+          ),
+          damage: 20,
+          damage_variance: nil,
+          radius_damage: nil,
+          explode_at: @game_time + 5.0
         )
       end
 
@@ -720,7 +756,7 @@ module Quake
           end
 
           velocity = projectile.velocity
-          velocity += Math::Vec3.new(0.0, 0.0, -GRAVITY * dt) if projectile.kind == :grenade
+          velocity += Math::Vec3.new(0.0, 0.0, -GRAVITY * dt) if toss_projectile?(projectile)
           desired = projectile.position + velocity * dt
           trace = Physics::HullTrace.trace_world_and_entities(
             @level, projectile.position, desired, solid_brush, hull_num: 0
@@ -741,6 +777,8 @@ module Quake
               next
             elsif spike_projectile?(projectile) || laser_projectile?(projectile)
               @particles&.gunshot(trace.end_pos, count: 1)
+              next
+            elsif projectile.kind == :fireball
               next
             else
               velocity = bounce_velocity(velocity, trace.plane_normal)
@@ -767,6 +805,8 @@ module Quake
         elsif spike_projectile?(projectile) || laser_projectile?(projectile)
           damage_entity(ent, player_damage(projectile.damage))
           @particles&.blood(position, count: projectile.damage)
+        elsif projectile.kind == :fireball
+          damage_entity(ent, player_damage(projectile.damage))
         else
           explode_projectile(projectile, position)
         end
@@ -778,6 +818,10 @@ module Quake
 
       def laser_projectile?(projectile)
         projectile.kind == :laser
+      end
+
+      def toss_projectile?(projectile)
+        projectile.kind == :grenade || projectile.kind == :fireball
       end
 
       def explode_projectile(projectile, position, direct_hit: nil)

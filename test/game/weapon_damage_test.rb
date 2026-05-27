@@ -461,6 +461,80 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 2, engine.instance_variable_get(:@projectiles).size
   end
 
+  def test_misc_fireball_sets_quake_emitter_state_and_initial_think
+    engine = build_engine
+    emitter = Quake::Entity.new("classname" => "misc_fireball")
+    engine.instance_variable_set(:@entities, [emitter])
+
+    with_rand_sequence(engine, 0.25) { engine.send(:setup_misc_entities) }
+
+    assert_equal "fireball", emitter.classname
+    assert_equal 0.0, emitter.speed
+    assert_in_delta 1.25, emitter.think_time
+    assert emitter.instance_variable_get(:@fireball_emitter)
+  end
+
+  def test_misc_fireball_spawns_quake_lava_ball_and_reschedules
+    engine = build_engine
+    emitter = Quake::Entity.new(
+      "classname" => "misc_fireball",
+      "origin" => "10 20 30"
+    )
+    engine.instance_variable_set(:@entities, [emitter])
+
+    with_rand_sequence(engine, 0.0, 0.25, 0.75, 0.5, 0.4) do
+      engine.send(:setup_misc_entities)
+      engine.send(:update_triggered_misc_entities)
+    end
+    projectile = engine.instance_variable_get(:@projectiles).first
+
+    assert_equal :fireball, projectile.kind
+    assert_equal Vec3.new(10.0, 20.0, 30.0), projectile.position
+    assert_equal Vec3.new(-25.0, 25.0, 100.0), projectile.velocity
+    assert_equal 20, projectile.damage
+    assert_equal 5.0, projectile.explode_at
+    assert_in_delta 5.0, emitter.think_time
+  end
+
+  def test_misc_fireball_speed_adds_to_quake_vertical_random_velocity
+    engine = build_engine
+    emitter = Quake::Entity.new("classname" => "misc_fireball", "speed" => "900")
+    engine.instance_variable_set(:@entities, [emitter])
+
+    with_rand_sequence(engine, 0.0, 0.5, 0.5, 0.5, 0.0) do
+      engine.send(:setup_misc_entities)
+      engine.send(:update_triggered_misc_entities)
+    end
+    projectile = engine.instance_variable_get(:@projectiles).first
+
+    assert_equal Vec3.new(0.0, 0.0, 1000.0), projectile.velocity
+  end
+
+  def test_fireball_projectile_damages_entity_with_quake_touch_damage
+    engine = build_engine
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "100 0 0",
+      "health" => "30"
+    )
+    engine.instance_variable_set(:@entities, [target])
+    projectile = Quake::Game::Engine::Projectile.new(
+      kind: :fireball,
+      position: Vec3::ORIGIN,
+      velocity: Vec3.new(600.0, 0.0, 0.0),
+      damage: 20,
+      damage_variance: nil,
+      radius_damage: nil,
+      explode_at: 5.0
+    )
+    engine.instance_variable_set(:@projectiles, [projectile])
+
+    engine.send(:update_projectiles, 0.2)
+
+    assert_equal 10.0, target.health
+    assert_empty engine.instance_variable_get(:@projectiles)
+  end
+
   def test_rocket_launcher_spawns_quake_projectile
     engine = build_engine
 
@@ -787,6 +861,14 @@ class WeaponDamageTest < Minitest::Test
     assert_in_delta expected.x, actual.x, delta
     assert_in_delta expected.y, actual.y, delta
     assert_in_delta expected.z, actual.z, delta
+  end
+
+  def with_rand_sequence(engine, *values)
+    sequence = values.dup
+    engine.define_singleton_method(:rand) { sequence.shift || 0.0 }
+    yield
+  ensure
+    engine.singleton_class.remove_method(:rand)
   end
 
   def fire_event(pellets:, spread_x:, spread_y:)

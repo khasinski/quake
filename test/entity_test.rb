@@ -261,6 +261,14 @@ class EntityParserTest < Minitest::Test
     assert_equal 100.0, ent.speed
   end
 
+  def test_light_fluorospark_uses_quake_default_style
+    ent = Quake::Entity.new("classname" => "light_fluorospark")
+    explicit = Quake::Entity.new("classname" => "light_fluorospark", "style" => "7")
+
+    assert_equal 10, ent.style
+    assert_equal 7, explicit.style
+  end
+
   def test_parses_real_bsp_entities
     pak_path = File.join(__dir__, "../data/id1/pak0.pak")
     skip "pak0.pak not found" unless File.exist?(pak_path)

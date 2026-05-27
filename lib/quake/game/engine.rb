@@ -656,6 +656,8 @@ module Quake
             setup_fireball_emitter(ent)
           when "info_null", "air_bubbles"
             ent.instance_variable_set(:@removed, true)
+          when "light"
+            ent.instance_variable_set(:@removed, true) unless ent.targetname
           when "info_teleport_destination"
             setup_teleport_destination(ent)
           end

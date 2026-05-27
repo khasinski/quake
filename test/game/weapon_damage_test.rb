@@ -486,6 +486,18 @@ class WeaponDamageTest < Minitest::Test
     refute notnull.removed?
   end
 
+  def test_light_without_targetname_removes_itself_on_spawn_like_quake
+    engine = build_engine
+    inert = Quake::Entity.new("classname" => "light")
+    targeted = Quake::Entity.new("classname" => "light", "targetname" => "toggle_light")
+    engine.instance_variable_set(:@entities, [inert, targeted])
+
+    engine.send(:setup_misc_entities)
+
+    assert inert.removed?
+    refute targeted.removed?
+  end
+
   def test_air_bubbles_removes_itself_on_spawn_like_quake
     engine = build_engine
     bubbles = Quake::Entity.new("classname" => "air_bubbles")

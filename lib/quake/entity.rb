@@ -9,7 +9,7 @@ module Quake
                   :model_index, :think_time, :state, :move_dir,
                   :target, :targetname, :speed, :wait, :lip, :health,
                   :height, :sounds, :message, :count, :spawnflags, :killtarget,
-                  :frame, :flags, :velocity
+                  :frame, :flags, :velocity, :style
 
     def initialize(properties = {})
       @properties = properties.dup
@@ -50,6 +50,7 @@ module Quake
       @count = quake_int("count", default_count, zero_defaults_for: ["trigger_counter"])
       @frame = quake_int("frame", default_frame)
       @flags = quake_int("flags", "0")
+      @style = quake_int("style", default_style, zero_defaults_for: ["light_fluorospark"])
 
       # Runtime state
       @state = :idle
@@ -151,6 +152,13 @@ module Quake
     def default_count
       case @classname
       when "trigger_counter" then "2"
+      else "0"
+      end
+    end
+
+    def default_style
+      case @classname
+      when "light_fluorospark" then "10"
       else "0"
       end
     end

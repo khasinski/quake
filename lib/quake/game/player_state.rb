@@ -207,6 +207,10 @@ module Quake
         @health > 0
       end
 
+      def classname
+        "player"
+      end
+
       def can_fire_current_weapon?
         _weapon, fire = effective_fire_definition
         return false unless fire

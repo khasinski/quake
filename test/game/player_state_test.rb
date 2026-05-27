@@ -16,6 +16,10 @@ class PlayerStateTest < Minitest::Test
     assert_includes @ps.weapons_owned, :shotgun
   end
 
+  def test_classname_identifies_player_for_quake_activator_paths
+    assert_equal "player", @ps.classname
+  end
+
   def test_add_health
     @ps.health = 80
     assert @ps.add_health(25)

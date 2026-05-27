@@ -365,20 +365,20 @@ module Quake
       def handle_trigger(trigger)
         case trigger.classname
         when "trigger_changelevel"
-          @brush_game.use_targets(trigger, activator: trigger)
+          @brush_game.use_targets(trigger, activator: @player_state)
           queue_changelevel(trigger)
         when "trigger_teleport"
           return if trigger.targetname && trigger.think_time <= @game_time
           return unless @player_state.alive?
 
-          @brush_game.use_targets(trigger, activator: trigger)
+          @brush_game.use_targets(trigger, activator: @player_state)
           teleport_trigger(trigger)
         when "trigger_hurt"
           hurt_trigger(trigger)
         when "trigger_push"
           push_trigger(trigger)
         else
-          @brush_game.touch_trigger(trigger, activator: trigger)
+          @brush_game.touch_trigger(trigger, activator: @player_state)
         end
       end
 
@@ -394,7 +394,7 @@ module Quake
         entity = event[:entity]
         return unless entity
 
-        @brush_game&.use_targets(entity, activator: entity)
+        @brush_game&.use_targets(entity, activator: @player_state)
       end
 
       def normalize_map_name(map)

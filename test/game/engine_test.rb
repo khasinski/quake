@@ -251,6 +251,45 @@ class EngineTest < Minitest::Test
     ], particles.teleport_splashes.map { |pos| [pos.x.round(3), pos.y.round(3), pos.z.round(3)] }
   end
 
+  def test_player_touched_trigger_uses_player_as_quake_activator
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    brush_game = RecordingBrushGame.new
+    trigger = Quake::Entity.new("classname" => "trigger_multiple")
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@brush_game, brush_game)
+
+    engine.send(:handle_trigger, trigger)
+
+    assert_equal [trigger, player_state], brush_game.touched
+  end
+
+  def test_player_touched_changelevel_uses_player_as_quake_activator
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    brush_game = RecordingBrushGame.new
+    trigger = Quake::Entity.new("classname" => "trigger_changelevel", "map" => "e1m2")
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@brush_game, brush_game)
+
+    engine.send(:handle_trigger, trigger)
+
+    assert_equal [trigger, player_state], brush_game.used
+  end
+
+  def test_item_pickup_targets_use_player_as_quake_activator
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    brush_game = RecordingBrushGame.new
+    item = Quake::Entity.new("classname" => "item_health")
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@brush_game, brush_game)
+
+    engine.send(:process_item_pickup_targets, { entity: item })
+
+    assert_equal [item, player_state], brush_game.used
+  end
+
   def test_trigger_teleport_ignores_dead_player_before_firing_targets_like_quake
     engine = build_engine
     skip "pak0.pak not found" unless engine
@@ -799,6 +838,18 @@ class EngineTest < Minitest::Test
 
     def teleport_splash(pos)
       @teleport_splashes << pos
+    end
+  end
+
+  class RecordingBrushGame
+    attr_reader :touched, :used
+
+    def touch_trigger(trigger, activator:)
+      @touched = [trigger, activator]
+    end
+
+    def use_targets(source, activator:)
+      @used = [source, activator]
     end
   end
 end

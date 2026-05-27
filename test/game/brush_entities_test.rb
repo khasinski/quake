@@ -689,6 +689,25 @@ class BrushEntitiesTest < Minitest::Test
     assert trigger.instance_variable_get(:@removed)
   end
 
+  def test_trigger_setskill_removes_itself_on_spawn_like_quake
+    trigger = entity(
+      "classname" => "trigger_setskill",
+      "model" => "*1",
+      "message" => "2"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [trigger], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger])
+    )
+
+    touched = []
+    brush.check_triggers(Vec3.new(8.0, 8.0, 8.0)) { |ent| touched << ent }
+
+    assert trigger.instance_variable_get(:@removed)
+    assert trigger.instance_variable_get(:@touch_disabled)
+    assert_empty touched
+  end
+
   def test_health_trigger_multiple_is_not_fired_by_touch
     trigger = entity(
       "classname" => "trigger_multiple",

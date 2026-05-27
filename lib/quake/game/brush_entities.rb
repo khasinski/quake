@@ -195,6 +195,8 @@ module Quake
         ent.instance_variable_set(:@max_health, ent.health) if health_trigger?(ent)
 
         case ent.classname
+        when "trigger_setskill"
+          remove_entity(ent)
         when "func_door"
           setup_door(ent, model)
         when "func_plat"
@@ -645,9 +647,13 @@ module Quake
         @entities.each do |ent|
           next unless ent.targetname == target_name
 
-          ent.instance_variable_set(:@removed, true)
-          ent.instance_variable_set(:@touch_disabled, true)
+          remove_entity(ent)
         end
+      end
+
+      def remove_entity(ent)
+        ent.instance_variable_set(:@removed, true)
+        ent.instance_variable_set(:@touch_disabled, true)
       end
 
       def fire_use_targets(killtarget, target, activator:)

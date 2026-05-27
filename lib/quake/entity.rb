@@ -248,14 +248,14 @@ module Quake
     end
 
     def sigil_model
-      if (@spawnflags & 1) != 0
-        "progs/end1.mdl"
-      elsif (@spawnflags & 2) != 0
-        "progs/end2.mdl"
+      if (@spawnflags & 8) != 0
+        "progs/end4.mdl"
       elsif (@spawnflags & 4) != 0
         "progs/end3.mdl"
-      elsif (@spawnflags & 8) != 0
-        "progs/end4.mdl"
+      elsif (@spawnflags & 2) != 0
+        "progs/end2.mdl"
+      elsif (@spawnflags & 1) != 0
+        "progs/end1.mdl"
       end
     end
 

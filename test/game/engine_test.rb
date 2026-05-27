@@ -431,6 +431,43 @@ class EngineTest < Minitest::Test
     engine&.shutdown
   end
 
+  def test_named_trigger_teleport_allows_exact_quake_use_window_boundary
+    engine = build_engine
+    skip "pak0.pak not found" unless engine
+
+    engine.load_map("maps/e1m1.bsp")
+    trigger = Quake::Entity.new(
+      "classname" => "trigger_teleport",
+      "targetname" => "teleporter",
+      "target" => "tele_dest"
+    )
+    dest = Quake::Entity.new(
+      "classname" => "info_teleport_destination",
+      "targetname" => "tele_dest",
+      "origin" => "100 200 300",
+      "angles" => "0 90 0"
+    )
+    relay = Quake::Entity.new(
+      "classname" => "trigger_relay",
+      "target" => "teleporter"
+    )
+    engine.entities.concat([trigger, dest, relay])
+    target_map = Quake::EntityParser.build_target_map(engine.entities)
+    engine.instance_variable_set(:@target_map, target_map)
+    engine.instance_variable_set(
+      :@brush_game,
+      Quake::Game::BrushEntities.new(engine.entities, engine.level, target_map)
+    )
+
+    engine.brush_game.use_targets(relay, activator: relay)
+    engine.game_time = 0.2
+    engine.send(:handle_trigger, trigger)
+
+    assert_equal [100.0, 200.0, 327.0], engine.dump_state[:player][:position]
+  ensure
+    engine&.shutdown
+  end
+
   def test_trigger_hurt_applies_default_quake_damage_and_sets_retouch_delay
     engine = build_engine
     skip "pak0.pak not found" unless engine

@@ -370,10 +370,6 @@ module Quake
       end
 
       def take_damage(amount, game_time: nil)
-        if game_time && invulnerable_to_damage?(game_time: game_time)
-          return { take: 0, save: 0 }
-        end
-
         amount = amount.to_f
         save = (ARMOR_SAVE.fetch(@armor_type, 0.0) * amount).ceil
         if save >= @armor
@@ -382,6 +378,10 @@ module Quake
         end
 
         @armor -= save
+        if game_time && invulnerable_to_damage?(game_time: game_time)
+          return { take: 0, save: save }
+        end
+
         take = (amount - save).ceil
         @health -= take
         @health = -99 if @health < -99

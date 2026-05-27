@@ -92,6 +92,7 @@ module Quake
         @entities.each do |ent|
           next unless ent.classname.start_with?("trigger_")
           next unless ent.brush_entity?
+          next if ent.instance_variable_get(:@touch_disabled)
 
           model = @level.models[ent.model_index]
           next unless model

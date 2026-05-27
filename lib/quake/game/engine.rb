@@ -48,6 +48,8 @@ module Quake
         @keys = {}
         @attack_pressed = false
         @attack_finished = 0.0
+        @pending_changelevel = nil
+        @current_map = nil
         @game_time = 0.0
       end
 
@@ -57,6 +59,7 @@ module Quake
         raise "Map not found: #{map_name}" unless bsp_data
 
         @level = Bsp::Reader.new(bsp_data).parse
+        @current_map = map_name
         @entities = EntityParser.parse(@level.entities)
         @target_map = EntityParser.build_target_map(@entities)
 
@@ -123,6 +126,7 @@ module Quake
         end
 
         fire_weapon if @attack_pressed && @game_time >= @attack_finished
+        run_pending_changelevel if @pending_changelevel
 
         # Viewmodel bob (before camera so bob is applied to camera too)
         if @viewmodel
@@ -221,6 +225,7 @@ module Quake
       def dump_state
         {
           time: @game_time,
+          map: @current_map,
           player: {
             position: vec_to_a(@player.position),
             velocity: vec_to_a(@player.velocity),
@@ -302,8 +307,32 @@ module Quake
       def handle_trigger(trigger)
         case trigger.classname
         when "trigger_changelevel"
-          # Will be implemented later (level transitions)
+          queue_changelevel(trigger)
         end
+      end
+
+      def queue_changelevel(trigger)
+        map = trigger["map"]
+        raise "trigger_changelevel doesn't have map" if map.nil? || map.empty?
+
+        trigger.instance_variable_set(:@touch_disabled, true)
+        @pending_changelevel ||= normalize_map_name(map)
+      end
+
+      def normalize_map_name(map)
+        map = map.to_s
+        map = "maps/#{map}" unless map.include?("/")
+        map.end_with?(".bsp") ? map : "#{map}.bsp"
+      end
+
+      def run_pending_changelevel
+        next_map = @pending_changelevel
+        @pending_changelevel = nil
+
+        # QuakeC changelevel_touch saves spawn parms and then Host_Changelevel
+        # spawns the next server.  PlayerState is intentionally persistent in
+        # load_map, while player/camera are reset to the new info_player_start.
+        load_map(next_map)
       end
 
       def fire_weapon

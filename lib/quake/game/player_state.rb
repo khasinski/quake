@@ -349,8 +349,6 @@ module Quake
 
       def add_sigil(flags)
         sigil_flags = flags.to_i & 15
-        return false if sigil_flags.zero?
-
         @serverflags |= sigil_flags
         true
       end

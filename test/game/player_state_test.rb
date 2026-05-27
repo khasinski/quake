@@ -533,8 +533,8 @@ class PlayerStateTest < Minitest::Test
     assert_equal 5, @ps.serverflags
   end
 
-  def test_add_sigil_rejects_missing_quake_spawnflag_bits
-    refute @ps.add_sigil(16)
+  def test_add_sigil_accepts_missing_quake_spawnflag_bits
+    assert @ps.add_sigil(16)
 
     assert_equal 0, @ps.serverflags
   end

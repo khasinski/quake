@@ -731,7 +731,7 @@ module Quake
         if entity_hit
           ent, hit_pos = entity_hit
           damage_entity(ent, player_damage(event.damage))
-          @particles&.blood(hit_pos, count: 20)
+          @particles&.blood(hit_pos - dir * 4.0, count: 20)
           return
         end
 

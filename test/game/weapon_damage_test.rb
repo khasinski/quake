@@ -207,6 +207,24 @@ class WeaponDamageTest < Minitest::Test
     refute target.removed?
   end
 
+  def test_axe_blood_effect_uses_quake_backed_off_trace_position
+    engine = build_engine
+    particles = FakeParticles.new
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "48 0 0",
+      "health" => "30"
+    )
+    engine.instance_variable_set(:@particles, particles)
+    engine.instance_variable_set(:@entities, [target])
+
+    engine.send(:fire_axe, axe_event)
+
+    assert_equal 1, particles.bloods.size
+    assert_vec3_in_delta Vec3.new(28.0, 0.0, 16.0), particles.bloods.first.fetch(:position)
+    assert_equal 20, particles.bloods.first.fetch(:count)
+  end
+
   def test_quad_powerup_multiplies_player_damage_by_four
     engine = build_engine
     engine.instance_variable_get(:@player_state).add_powerup(:quad, game_time: 0.0)
@@ -1070,14 +1088,19 @@ class WeaponDamageTest < Minitest::Test
   end
 
   class FakeParticles
-    attr_reader :explosions
+    attr_reader :explosions, :bloods
 
     def initialize
       @explosions = []
+      @bloods = []
     end
 
     def explosion(position)
       @explosions << position
+    end
+
+    def blood(position, count:)
+      @bloods << { position: position, count: count }
     end
   end
 

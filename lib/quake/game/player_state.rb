@@ -428,7 +428,7 @@ module Quake
         if weapon
           current = @current_weapon
           give_weapon(weapon)
-          @current_weapon = current if weapon == :lightning_gun && water_level > 1
+          @current_weapon = current if weapon == :lightning_gun && water_level.positive?
         end
         true
       end
@@ -440,7 +440,7 @@ module Quake
         add_ammo(ammo_type, ammo_amount) if ammo_type && ammo_amount > 0
 
         if weapon_pickup_rank(weapon) < weapon_pickup_rank(@current_weapon) &&
-           !(weapon == :lightning_gun && water_level > 1)
+           !(weapon == :lightning_gun && water_level.positive?)
           @current_weapon = weapon
         end
         true

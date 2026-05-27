@@ -46,6 +46,7 @@ module Quake
         pentagram_expiring: "items/protect2.wav",
         biosuit_expiring: "items/suit2.wav",
         quad_expiring: "items/damage2.wav",
+        pentagram_protect: "items/protect3.wav",
         ring_idle: ["items/inv3.wav", 0.5]
       }.freeze
 

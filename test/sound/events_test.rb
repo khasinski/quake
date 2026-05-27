@@ -37,6 +37,7 @@ class SoundEventsTest < Minitest::Test
     events.on_player(:pentagram_expiring)
     events.on_player(:biosuit_expiring)
     events.on_player(:quad_expiring)
+    events.on_player(:pentagram_protect)
     events.on_player(:ring_idle)
   end
 
@@ -64,6 +65,7 @@ class SoundEventsTest < Minitest::Test
     events.on_player(:pentagram_expiring)
     events.on_player(:biosuit_expiring)
     events.on_player(:quad_expiring)
+    events.on_player(:pentagram_protect)
     events.on_player(:ring_idle)
 
     assert_equal [
@@ -87,6 +89,7 @@ class SoundEventsTest < Minitest::Test
       "items/protect2.wav",
       "items/suit2.wav",
       "items/damage2.wav",
+      "items/protect3.wav",
       { path: "items/inv3.wav", volume: 64, loop_count: 0 }
     ], mixer.played
   end

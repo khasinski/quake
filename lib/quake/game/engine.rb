@@ -64,6 +64,7 @@ module Quake
         @air_finished = 12.0
         @drown_damage = 2.0
         @drown_pain_finished = 0.0
+        @invincible_sound_finished = 0.0
         @swim_sound_finished = 0.0
         @quad_attack_sound_finished = 0.0
         @ring_idle_sound_finished = 0.0
@@ -433,7 +434,7 @@ module Quake
 
       def hurt_trigger(trigger)
         dmg = (trigger["dmg"] || "5").to_f
-        @player_state.take_damage(dmg, game_time: @game_time)
+        damage_player(dmg)
         trigger.think_time = 1.0
       end
 
@@ -459,12 +460,12 @@ module Quake
         when Physics::CONTENTS_LAVA
           delay = @player_state.powerup_active?(:biosuit, game_time: @game_time) ? 1.0 : 0.2
           @environment_damage_time = @game_time + delay
-          @player_state.take_damage(10.0 * @player.water_level, game_time: @game_time)
+          damage_player(10.0 * @player.water_level)
         when Physics::CONTENTS_SLIME
           return if @player_state.powerup_active?(:biosuit, game_time: @game_time)
 
           @environment_damage_time = @game_time + 1.0
-          @player_state.take_damage(4.0 * @player.water_level, game_time: @game_time)
+          damage_player(4.0 * @player.water_level)
         end
       end
 
@@ -512,7 +513,7 @@ module Quake
           if @player.water_type == Physics::CONTENTS_WATER
             @sound_events&.on_player(:water_land)
           elsif @jump_flag < -650.0
-            @player_state.take_damage(5, game_time: @game_time)
+            damage_player(5)
             @sound_events&.on_player(:land_hurt)
           else
             @sound_events&.on_player(:land)
@@ -544,9 +545,19 @@ module Quake
 
         @drown_damage += 2.0
         @drown_damage = 10.0 if @drown_damage > 15.0
-        @player_state.take_damage(@drown_damage, game_time: @game_time)
+        damage_player(@drown_damage)
         @sound_events&.on_player(rand > 0.5 ? :drown1 : :drown2)
         @drown_pain_finished = @game_time + 1.0
+      end
+
+      def damage_player(amount)
+        if @player_state.invulnerable_to_damage?(game_time: @game_time) &&
+           (@invincible_sound_finished || 0.0) < @game_time
+          @invincible_sound_finished = @game_time + 2.0
+          @sound_events&.on_player(:pentagram_protect)
+        end
+
+        @player_state.take_damage(amount, game_time: @game_time)
       end
 
       def check_powerup_warnings
@@ -1043,7 +1054,7 @@ module Quake
         if @player && @player_state&.alive?
           points = radius_damage_points(origin, @player.position, damage, radius)
           if points.positive? && can_radius_damage_position?(@player.position, origin)
-            @player_state.take_damage(player_damage(points * 0.5), game_time: @game_time)
+            damage_player(player_damage(points * 0.5))
           end
         end
 

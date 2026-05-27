@@ -452,10 +452,19 @@ class PlayerStateTest < Minitest::Test
   def test_take_damage_applies_after_invulnerability_expires
     @ps.add_powerup(:pentagram, game_time: 10.0)
 
-    result = @ps.take_damage(50, game_time: 40.0)
+    result = @ps.take_damage(50, game_time: 40.01)
 
     assert_equal({ take: 50, save: 0 }, result)
     assert_equal 50, @ps.health
+  end
+
+  def test_take_damage_blocks_at_quake_invulnerability_finish_time
+    @ps.add_powerup(:pentagram, game_time: 10.0)
+
+    result = @ps.take_damage(50, game_time: 40.0)
+
+    assert_equal({ take: 0, save: 0 }, result)
+    assert_equal 100, @ps.health
   end
 
   def test_update_powerups_clears_finished_powerups_after_quake_finish_time

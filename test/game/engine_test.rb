@@ -573,6 +573,25 @@ class EngineTest < Minitest::Test
     assert_equal [:swim1, :swim2], sound_events.player_events
   end
 
+  def test_invulnerability_damage_sound_matches_quake_throttle
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    sound_events = FakeSoundEvents.new
+    player_state.add_powerup(:pentagram, game_time: 0.0)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.game_time = 1.0
+
+    engine.send(:damage_player, 25)
+    engine.game_time = 2.99
+    engine.send(:damage_player, 25)
+    engine.game_time = 3.01
+    engine.send(:damage_player, 25)
+
+    assert_equal 100, player_state.health
+    assert_equal [:pentagram_protect, :pentagram_protect], sound_events.player_events
+  end
+
   private
 
   def build_engine

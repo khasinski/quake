@@ -49,6 +49,8 @@ module Quake
             update_button(ent, dt, player_pos)
           when "func_train"
             update_train(ent, dt, player_pos, player_state)
+          when "func_door_secret"
+            update_secret_door(ent)
           end
         end
 
@@ -173,6 +175,7 @@ module Quake
       def damage_brush_entity(ent, amount, activator: nil)
         return damage_button(ent, amount) if ent.classname == "func_button"
         return damage_door(ent, amount) if ent.classname == "func_door"
+        return damage_secret_door(ent, activator: activator) if secret_door?(ent)
         return false unless ["trigger_once", "trigger_multiple", "trigger_secret"].include?(ent.classname)
         return false unless ent.health.positive?
 
@@ -204,6 +207,8 @@ module Quake
           remove_entity(ent)
         when "func_door"
           setup_door(ent, model)
+        when "func_door_secret"
+          setup_secret_door(ent, model)
         when "func_plat"
           setup_platform(ent, model)
         when "func_button"
@@ -217,6 +222,8 @@ module Quake
       DOOR_GOLD_KEY = 8
       DOOR_SILVER_KEY = 16
       DOOR_TOGGLE = 32
+      SECRET_NO_SHOOT = 8
+      SECRET_YES_SHOOT = 16
 
       def setup_door(ent, model)
         # Calculate move direction from angle
@@ -248,6 +255,21 @@ module Quake
           ent.instance_variable_set(:@required_key, :gold)
           ent.wait = -1.0
         end
+      end
+
+      def setup_secret_door(ent, model)
+        ent.sounds = 3 if ent.sounds.zero?
+        ent.speed = 50.0
+        ent.wait = 5.0 unless ent["wait"] && ent.wait.nonzero?
+        ent.instance_variable_set(:@dmg, (ent["dmg"] || "2").to_f)
+        ent.instance_variable_set(:@oldorigin, ent.position)
+        ent.instance_variable_set(:@mangle, ent.angles)
+        ent.instance_variable_set(:@secret_door, true)
+        ent.instance_variable_set(:@secret_size, model.maxs - model.mins)
+        return unless secret_door_shootable?(ent)
+
+        ent.health = 10_000.0
+        ent.instance_variable_set(:@max_health, 10_000.0)
       end
 
       def setup_platform(ent, model)
@@ -658,6 +680,38 @@ module Quake
         ent.state = STATE_OPENING unless [STATE_OPENING, STATE_OPEN].include?(ent.state)
         ent.instance_variable_set(:@move_fraction, 0.0)
         true
+      end
+
+      def damage_secret_door(ent, activator:)
+        return false unless secret_door_shootable?(ent)
+
+        use_secret_door(ent, activator: activator || ent)
+        true
+      end
+
+      def update_secret_door(ent)
+        return unless ent.instance_variable_get(:@triggered)
+
+        ent.instance_variable_set(:@triggered, false)
+        use_secret_door(ent, activator: ent)
+      end
+
+      def use_secret_door(ent, activator:)
+        return if ent.position != ent.instance_variable_get(:@oldorigin)
+
+        ent.health = 10_000.0
+        ent.message = nil
+        use_targets(ent, activator: activator)
+        ent.instance_variable_set(:@shot_disabled, true) unless (ent.spawnflags & SECRET_NO_SHOOT) != 0
+        ent.state = STATE_OPENING
+      end
+
+      def secret_door?(ent)
+        ent.classname == "func_door_secret" || ent.instance_variable_get(:@secret_door)
+      end
+
+      def secret_door_shootable?(ent)
+        !ent.targetname || (ent.spawnflags & SECRET_YES_SHOOT) != 0
       end
 
       def remove_killtargets(target_name)

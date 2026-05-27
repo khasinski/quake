@@ -135,6 +135,81 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal :silver, door.instance_variable_get(:@required_key)
   end
 
+  def test_secret_door_uses_quake_spawn_defaults_and_is_shootable_without_targetname
+    door = entity(
+      "classname" => "func_door_secret",
+      "model" => "*1"
+    )
+
+    Quake::Game::BrushEntities.new([door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {})
+
+    assert_equal 3, door.sounds
+    assert_equal 50.0, door.speed
+    assert_equal 5.0, door.wait
+    assert_equal 10_000.0, door.health
+    assert_equal 2.0, door.instance_variable_get(:@dmg)
+    assert_equal Vec3::ORIGIN, door.instance_variable_get(:@oldorigin)
+    assert door.instance_variable_get(:@secret_door)
+  end
+
+  def test_targetnamed_secret_door_is_not_shootable_without_quake_always_shoot_flag
+    door = entity(
+      "classname" => "func_door_secret",
+      "model" => "*1",
+      "targetname" => "secret"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {}
+    )
+
+    refute brush.damage_brush_entity(door, 1.0, activator: door)
+    assert_equal 0.0, door.health
+    assert_equal :idle, door.state
+  end
+
+  def test_targetnamed_secret_door_with_always_shoot_activates_from_damage
+    door = entity(
+      "classname" => "func_door_secret",
+      "model" => "*1",
+      "targetname" => "secret",
+      "spawnflags" => "16"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {}
+    )
+
+    assert brush.damage_brush_entity(door, 1.0, activator: door)
+
+    assert_equal 10_000.0, door.health
+    assert_equal :opening, door.state
+    assert door.instance_variable_get(:@shot_disabled)
+  end
+
+  def test_secret_door_target_activation_clears_message_and_fires_targets
+    door = entity(
+      "classname" => "func_door_secret",
+      "model" => "*1",
+      "targetname" => "secret",
+      "target" => "relay",
+      "message" => "You found a secret"
+    )
+    target = entity(
+      "classname" => "info_notnull",
+      "targetname" => "relay"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [door, target], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)),
+      target_map([door, target])
+    )
+
+    door.instance_variable_set(:@triggered, true)
+    brush.update(0.1, Vec3::ORIGIN)
+
+    assert_nil door.message
+    assert_equal :opening, door.state
+    assert target.instance_variable_get(:@triggered)
+  end
+
   def test_key_door_requires_and_consumes_matching_key_before_opening
     door = entity(
       "classname" => "func_door",

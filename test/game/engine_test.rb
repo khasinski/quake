@@ -75,6 +75,45 @@ class EngineTest < Minitest::Test
     engine&.shutdown
   end
 
+  def test_trigger_teleport_ignores_dead_player_before_firing_targets_like_quake
+    engine = build_engine
+    skip "pak0.pak not found" unless engine
+
+    engine.load_map("maps/e1m1.bsp")
+    start_pos = engine.player.position
+    engine.player_state.health = 0
+    trigger = Quake::Entity.new(
+      "classname" => "trigger_teleport",
+      "target" => "tele_dest",
+      "killtarget" => "remove_me"
+    )
+    dest = Quake::Entity.new(
+      "classname" => "info_teleport_destination",
+      "targetname" => "tele_dest",
+      "origin" => "100 200 300",
+      "angles" => "0 90 0"
+    )
+    victim = Quake::Entity.new(
+      "classname" => "trigger_once",
+      "model" => "*1",
+      "targetname" => "remove_me"
+    )
+    engine.entities.concat([trigger, dest, victim])
+    target_map = Quake::EntityParser.build_target_map(engine.entities)
+    engine.instance_variable_set(:@target_map, target_map)
+    engine.instance_variable_set(
+      :@brush_game,
+      Quake::Game::BrushEntities.new(engine.entities, engine.level, target_map)
+    )
+
+    engine.send(:handle_trigger, trigger)
+
+    assert_equal start_pos, engine.player.position
+    refute victim.instance_variable_get(:@removed)
+  ensure
+    engine&.shutdown
+  end
+
   def test_named_trigger_teleport_waits_until_fired_like_quake
     engine = build_engine
     skip "pak0.pak not found" unless engine

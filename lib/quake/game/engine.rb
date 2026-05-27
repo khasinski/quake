@@ -341,6 +341,7 @@ module Quake
           queue_changelevel(trigger)
         when "trigger_teleport"
           return if trigger.targetname && !trigger.instance_variable_get(:@triggered)
+          return unless @player_state.alive?
 
           trigger.instance_variable_set(:@triggered, false) if trigger.targetname
           @brush_game.use_targets(trigger, activator: trigger)

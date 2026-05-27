@@ -151,6 +151,8 @@ class EntityParserTest < Minitest::Test
                  Quake::Entity.new("classname" => "item_artifact_super_damage")["model"]
     assert_equal "progs/w_s_key.mdl", Quake::Entity.new("classname" => "item_key1")["model"]
     assert_equal "progs/w_g_key.mdl", Quake::Entity.new("classname" => "item_key2")["model"]
+    assert_equal "progs/end3.mdl",
+                 Quake::Entity.new("classname" => "item_sigil", "spawnflags" => "4")["model"]
   end
 
   def test_parses_real_bsp_entities

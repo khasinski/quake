@@ -145,7 +145,7 @@ module Quake
       )
 
       attr_accessor :health, :armor, :armor_type, :current_weapon
-      attr_reader :ammo, :weapons_owned, :keys_owned, :powerup_finished, :megahealth_rot_time
+      attr_reader :ammo, :weapons_owned, :keys_owned, :serverflags, :powerup_finished, :megahealth_rot_time
 
       def initialize
         @health = 100
@@ -154,6 +154,7 @@ module Quake
         @current_weapon = :shotgun
         @weapons_owned = Set.new([:axe, :shotgun])
         @keys_owned = Set.new
+        @serverflags = 0
         @ammo = { shells: 25, nails: 0, rockets: 0, cells: 0 }
         @powerup_finished = {}
         @megahealth_rot_time = nil
@@ -339,6 +340,14 @@ module Quake
 
       def consume_key(key)
         @keys_owned.delete?(key)
+      end
+
+      def add_sigil(flags)
+        sigil_flags = flags.to_i & 15
+        return false if sigil_flags.zero?
+
+        @serverflags |= sigil_flags
+        true
       end
 
       def powerup_active?(powerup, game_time:)

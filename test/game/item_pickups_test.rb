@@ -207,6 +207,17 @@ class ItemPickupsTest < Minitest::Test
     refute pickups.picked_up?(ent)
   end
 
+  def test_pickup_sigil_adds_low_quake_spawnflag_bits_to_serverflags
+    ent = make_entity("item_sigil", Vec3.new(0.0, 0.0, 0.0), "spawnflags" => "4")
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+
+    assert_equal 1, events.size
+    assert_equal :sigil, events[0][:type]
+    assert_equal 4, @ps.serverflags
+  end
+
   def test_pickup_backpack_adds_all_quake_ammo_fields
     ent = make_entity(
       "item_backpack",

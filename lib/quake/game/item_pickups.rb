@@ -61,6 +61,9 @@ module Quake
         "item_key1" => { type: :key, key: :silver },
         "item_key2" => { type: :key, key: :gold },
 
+        # Episode runes
+        "item_sigil" => { type: :sigil },
+
         # Dropped by killed players in QuakeC DropBackpack.
         "item_backpack" => { type: :backpack }
       }.freeze
@@ -150,6 +153,9 @@ module Quake
 
         when :key
           ps.add_key(defn[:key])
+
+        when :sigil
+          ps.add_sigil(ent.spawnflags)
 
         when :backpack
           ps.add_backpack(ammo: backpack_ammo(ent), weapon: backpack_weapon(ent))

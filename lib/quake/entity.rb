@@ -163,6 +163,19 @@ module Quake
       when "item_backpack" then "progs/backpack.mdl"
       when "item_key1" then "progs/w_s_key.mdl"
       when "item_key2" then "progs/w_g_key.mdl"
+      when "item_sigil" then sigil_model
+      end
+    end
+
+    def sigil_model
+      if (@spawnflags & 1) != 0
+        "progs/end1.mdl"
+      elsif (@spawnflags & 2) != 0
+        "progs/end2.mdl"
+      elsif (@spawnflags & 4) != 0
+        "progs/end3.mdl"
+      elsif (@spawnflags & 8) != 0
+        "progs/end4.mdl"
       end
     end
   end

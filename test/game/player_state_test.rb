@@ -461,6 +461,19 @@ class PlayerStateTest < Minitest::Test
     refute @ps.consume_key(:silver)
   end
 
+  def test_add_sigil_ors_quake_serverflags
+    assert @ps.add_sigil(1)
+    assert @ps.add_sigil(4)
+
+    assert_equal 5, @ps.serverflags
+  end
+
+  def test_add_sigil_rejects_missing_quake_spawnflag_bits
+    refute @ps.add_sigil(16)
+
+    assert_equal 0, @ps.serverflags
+  end
+
   def test_take_damage_uses_quake_armor_save_fraction
     @ps.add_armor(100, 2) # yellow armor saves 60%
 

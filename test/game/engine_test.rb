@@ -165,7 +165,7 @@ class EngineTest < Minitest::Test
     engine.send(:handle_trigger, trigger)
 
     assert_equal 100, engine.player_state.health
-    assert_equal 0.0, trigger.think_time
+    assert_equal 1.0, trigger.think_time
   ensure
     engine&.shutdown
   end

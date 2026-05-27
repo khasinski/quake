@@ -401,8 +401,8 @@ module Quake
 
       def hurt_trigger(trigger)
         dmg = (trigger["dmg"] || "5").to_f
-        result = @player_state.take_damage(dmg, game_time: @game_time)
-        trigger.think_time = 1.0 if result[:take].positive? || result[:save].positive?
+        @player_state.take_damage(dmg, game_time: @game_time)
+        trigger.think_time = 1.0
       end
 
       def push_trigger(trigger)

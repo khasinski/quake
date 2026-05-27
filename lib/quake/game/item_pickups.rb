@@ -57,6 +57,10 @@ module Quake
         "item_artifact_envirosuit" => { type: :powerup, powerup: :biosuit },
         "item_artifact_invisibility" => { type: :powerup, powerup: :ring },
 
+        # Keys
+        "item_key1" => { type: :key, key: :silver },
+        "item_key2" => { type: :key, key: :gold },
+
         # Dropped by killed players in QuakeC DropBackpack.
         "item_backpack" => { type: :backpack }
       }.freeze
@@ -143,6 +147,9 @@ module Quake
 
         when :powerup
           ps.add_powerup(defn[:powerup], game_time: game_time)
+
+        when :key
+          ps.add_key(defn[:key])
 
         when :backpack
           ps.add_backpack(ammo: backpack_ammo(ent), weapon: backpack_weapon(ent))

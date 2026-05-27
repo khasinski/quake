@@ -25,7 +25,7 @@ module Quake
       end
 
       # Update all brush entities. Returns entities that need rendering.
-      def update(dt, player_pos)
+      def update(dt, player_pos, player_state: nil)
         # Save previous positions for platform-riding
         @brush_entities.each do |ent|
           ent.instance_variable_set(:@prev_pos, ent.position)
@@ -36,7 +36,7 @@ module Quake
 
           case ent.classname
           when "func_door"
-            update_door(ent, dt, player_pos)
+            update_door(ent, dt, player_pos, player_state)
           when "func_plat"
             update_platform(ent, dt, player_pos)
           when "func_button"
@@ -163,6 +163,8 @@ module Quake
       end
 
       DOOR_START_OPEN = 1
+      DOOR_GOLD_KEY = 8
+      DOOR_SILVER_KEY = 16
 
       def setup_door(ent, model)
         # Calculate move direction from angle
@@ -184,6 +186,14 @@ module Quake
         else
           ent.instance_variable_set(:@closed_pos, pos1)
           ent.instance_variable_set(:@open_pos, pos2)
+        end
+
+        if (spawnflags & DOOR_SILVER_KEY) != 0
+          ent.instance_variable_set(:@required_key, :silver)
+          ent.wait = -1.0
+        elsif (spawnflags & DOOR_GOLD_KEY) != 0
+          ent.instance_variable_set(:@required_key, :gold)
+          ent.wait = -1.0
         end
       end
 
@@ -222,11 +232,12 @@ module Quake
         ent.instance_variable_set(:@open_pos, ent.position + dir * move_dist)
       end
 
-      def update_door(ent, dt, player_pos)
+      def update_door(ent, dt, player_pos, player_state)
         case ent.state
         when STATE_IDLE, STATE_CLOSED
           # Check if player is near or if targeted
-          if near_entity?(ent, player_pos, 128.0) || ent.instance_variable_get(:@triggered)
+          should_open = near_entity?(ent, player_pos, 128.0) || ent.instance_variable_get(:@triggered)
+          if should_open && unlock_door?(ent, player_state)
             ent.state = STATE_OPENING
             ent.instance_variable_set(:@triggered, false)
           end
@@ -370,6 +381,15 @@ module Quake
           player_pos.x <= ent.position.x + model.maxs.x &&
           player_pos.y >= ent.position.y + model.mins.y &&
           player_pos.y <= ent.position.y + model.maxs.y
+      end
+
+      def unlock_door?(ent, player_state)
+        required_key = ent.instance_variable_get(:@required_key)
+        return true unless required_key
+        return false unless player_state&.has_key?(required_key)
+
+        player_state.consume_key(required_key)
+        true
       end
 
       def update_trigger_cooldown(ent, dt)

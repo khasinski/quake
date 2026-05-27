@@ -145,7 +145,7 @@ module Quake
       )
 
       attr_accessor :health, :armor, :armor_type, :current_weapon
-      attr_reader :ammo, :weapons_owned, :powerup_finished, :megahealth_rot_time
+      attr_reader :ammo, :weapons_owned, :keys_owned, :powerup_finished, :megahealth_rot_time
 
       def initialize
         @health = 100
@@ -153,6 +153,7 @@ module Quake
         @armor_type = 0 # 0=none, 1=green(30%), 2=yellow(60%), 3=red(80%)
         @current_weapon = :shotgun
         @weapons_owned = Set.new([:axe, :shotgun])
+        @keys_owned = Set.new
         @ammo = { shells: 25, nails: 0, rockets: 0, cells: 0 }
         @powerup_finished = {}
         @megahealth_rot_time = nil
@@ -323,6 +324,21 @@ module Quake
         duration = POWERUP_DURATIONS.fetch(powerup)
         @powerup_finished[powerup] = game_time.to_f + duration
         true
+      end
+
+      def add_key(key)
+        return false if @keys_owned.include?(key)
+
+        @keys_owned.add(key)
+        true
+      end
+
+      def has_key?(key)
+        @keys_owned.include?(key)
+      end
+
+      def consume_key(key)
+        @keys_owned.delete?(key)
       end
 
       def powerup_active?(powerup, game_time:)

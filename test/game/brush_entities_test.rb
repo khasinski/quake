@@ -37,6 +37,40 @@ class BrushEntitiesTest < Minitest::Test
     assert_vec3 Vec3.new(56.0, 0.0, 0.0), door.instance_variable_get(:@open_pos)
   end
 
+  def test_key_door_sets_quake_wait_and_required_key
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "spawnflags" => "16"
+    )
+
+    Quake::Game::BrushEntities.new([door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {})
+
+    assert_equal(-1.0, door.wait)
+    assert_equal :silver, door.instance_variable_get(:@required_key)
+  end
+
+  def test_key_door_requires_and_consumes_matching_key_before_opening
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "spawnflags" => "8"
+    )
+    player_state = Quake::Game::PlayerState.new
+    brush = Quake::Game::BrushEntities.new(
+      [door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {}
+    )
+
+    brush.update(0.1, Vec3.new(32.0, 8.0, 8.0), player_state: player_state)
+    assert_equal :idle, door.state
+
+    player_state.add_key(:gold)
+    brush.update(0.1, Vec3.new(32.0, 8.0, 8.0), player_state: player_state)
+
+    assert_equal :opening, door.state
+    refute player_state.has_key?(:gold)
+  end
+
   def test_untargeted_platform_starts_at_bottom_using_model_height_minus_lip
     plat = entity(
       "classname" => "func_plat",

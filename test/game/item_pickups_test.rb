@@ -183,6 +183,30 @@ class ItemPickupsTest < Minitest::Test
     end
   end
 
+  def test_pickup_quake_keys
+    silver = make_entity("item_key1", Vec3.new(0.0, 0.0, 0.0))
+    gold = make_entity("item_key2", Vec3.new(8.0, 0.0, 0.0))
+    pickups = Quake::Game::ItemPickups.new([silver, gold])
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+
+    assert_equal 2, events.size
+    assert_equal [:key, :key], events.map { |event| event[:type] }
+    assert @ps.has_key?(:silver)
+    assert @ps.has_key?(:gold)
+  end
+
+  def test_key_pickup_ignores_already_owned_key
+    ent = make_entity("item_key1", Vec3.new(0.0, 0.0, 0.0))
+    pickups = Quake::Game::ItemPickups.new([ent])
+    @ps.add_key(:silver)
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+
+    assert_empty events
+    refute pickups.picked_up?(ent)
+  end
+
   def test_pickup_backpack_adds_all_quake_ammo_fields
     ent = make_entity(
       "item_backpack",

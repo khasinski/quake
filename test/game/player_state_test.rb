@@ -451,6 +451,16 @@ class PlayerStateTest < Minitest::Test
     refute @ps.powerup_finished.key?(:quad)
   end
 
+  def test_keys_match_quake_single_pickup_and_consumption
+    assert @ps.add_key(:silver)
+    refute @ps.add_key(:silver)
+    assert @ps.has_key?(:silver)
+
+    assert @ps.consume_key(:silver)
+    refute @ps.has_key?(:silver)
+    refute @ps.consume_key(:silver)
+  end
+
   def test_take_damage_uses_quake_armor_save_fraction
     @ps.add_armor(100, 2) # yellow armor saves 60%
 

@@ -161,6 +161,8 @@ module Quake
       when "item_artifact_invisibility" then "progs/invisibl.mdl"
       when "item_artifact_super_damage" then "progs/quaddama.mdl"
       when "item_backpack" then "progs/backpack.mdl"
+      when "item_key1" then "progs/w_s_key.mdl"
+      when "item_key2" then "progs/w_g_key.mdl"
       end
     end
   end

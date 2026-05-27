@@ -391,7 +391,33 @@ module Quake
         @attack_finished = @game_time + @player_state.current_weapon_cooldown
         @sound_events&.on_weapon_fire(event)
         @viewmodel&.play_attack(event.animation_frames)
-        fire_bullets(event)
+        case event.kind
+        when :axe
+          fire_axe(event)
+        else
+          fire_bullets(event)
+        end
+      end
+
+      def fire_axe(event)
+        src = Math::Vec3.new(@player.position.x, @player.position.y, @player.position.z + 16.0)
+        dir = @player.forward
+        solid_brush = @entities.select(&:brush_entity?)
+        trace = Physics::HullTrace.trace_world_and_entities(
+          @level, src, src + dir * event.range, solid_brush, hull_num: 0
+        )
+        entity_hit = trace_damageable_entity(src, dir, event.range * trace.fraction)
+        if entity_hit
+          ent, hit_pos = entity_hit
+          ent.take_damage(event.damage)
+          @particles&.blood(hit_pos, count: 20)
+          return
+        end
+
+        return if trace.fraction >= 1.0
+
+        impact = trace.end_pos - dir * 4.0
+        @particles&.gunshot(impact, count: 3)
       end
 
       def fire_bullets(event)

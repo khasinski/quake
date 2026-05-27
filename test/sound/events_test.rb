@@ -39,7 +39,8 @@ class SoundEventsTest < Minitest::Test
       spread_y: 0.04,
       damage: 4,
       kick: :small,
-      animation_frames: 1..6
+      animation_frames: 1..6,
+      kind: :bullets
     )
 
     events.on_weapon_fire(fire_event)

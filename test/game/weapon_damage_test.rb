@@ -53,6 +53,35 @@ class WeaponDamageTest < Minitest::Test
     refute target.removed?
   end
 
+  def test_axe_hits_damageable_entity_with_quake_damage
+    engine = build_engine
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "48 0 0",
+      "health" => "30"
+    )
+    engine.instance_variable_set(:@entities, [target])
+
+    engine.send(:fire_axe, axe_event)
+
+    assert_equal 10.0, target.health
+    refute target.removed?
+  end
+
+  def test_axe_range_is_limited_to_64_units
+    engine = build_engine
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "100 0 0",
+      "health" => "30"
+    )
+    engine.instance_variable_set(:@entities, [target])
+
+    engine.send(:fire_axe, axe_event)
+
+    assert_equal 30.0, target.health
+  end
+
   private
 
   def build_engine(level: open_level)
@@ -74,7 +103,23 @@ class WeaponDamageTest < Minitest::Test
       spread_y: spread_y,
       damage: 4,
       kick: :small,
-      animation_frames: 1..6
+      animation_frames: 1..6,
+      kind: :bullets
+    )
+  end
+
+  def axe_event
+    Quake::Game::PlayerState::FireResult.new(
+      weapon: :axe,
+      sound: "weapons/ax1.wav",
+      pellets: nil,
+      range: 64.0,
+      spread_x: nil,
+      spread_y: nil,
+      damage: 20,
+      kick: nil,
+      animation_frames: 1..4,
+      kind: :axe
     )
   end
 

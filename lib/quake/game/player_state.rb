@@ -35,6 +35,16 @@ module Quake
 
       # QuakeC weapons.qc: W_Attack/W_FireShotgun.
       WEAPON_FIRE = {
+        axe: {
+          cooldown: 0.5,
+          ammo_type: nil,
+          ammo_cost: 0,
+          sound: "weapons/ax1.wav",
+          range: 64.0,
+          damage: 20,
+          animation_frames: 1..4,
+          kind: :axe
+        },
         shotgun: {
           cooldown: 0.5,
           ammo_type: :shells,
@@ -46,7 +56,8 @@ module Quake
           spread_y: 0.04,
           damage: 4,
           kick: :small,
-          animation_frames: 1..6
+          animation_frames: 1..6,
+          kind: :bullets
         },
         super_shotgun: {
           cooldown: 0.7,
@@ -59,13 +70,14 @@ module Quake
           spread_y: 0.08,
           damage: 4,
           kick: :big,
-          animation_frames: 1..6
+          animation_frames: 1..6,
+          kind: :bullets
         }
       }.freeze
 
       FireResult = Data.define(
         :weapon, :sound, :pellets, :range, :spread_x, :spread_y,
-        :damage, :kick, :animation_frames
+        :damage, :kick, :animation_frames, :kind
       )
 
       attr_accessor :health, :armor, :armor_type, :current_weapon
@@ -152,7 +164,8 @@ module Quake
           spread_y: fire[:spread_y],
           damage: fire[:damage],
           kick: fire[:kick],
-          animation_frames: fire[:animation_frames]
+          animation_frames: fire[:animation_frames],
+          kind: fire[:kind]
         )
       end
 

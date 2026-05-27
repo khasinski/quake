@@ -130,6 +130,23 @@ class PlayerStateTest < Minitest::Test
     assert_equal 0.5, @ps.current_weapon_cooldown
   end
 
+  def test_fire_axe_matches_quakec_parameters
+    @ps.current_weapon = :axe
+
+    event = @ps.fire_current_weapon
+
+    assert_equal :axe, event.weapon
+    assert_equal :axe, event.kind
+    assert_equal "weapons/ax1.wav", event.sound
+    assert_equal 64.0, event.range
+    assert_equal 20, event.damage
+    assert_equal [1, 2, 3, 4], event.animation_frames.to_a
+    assert_nil event.pellets
+    assert_nil event.kick
+    assert_equal 25, @ps.ammo[:shells]
+    assert_equal 0.5, @ps.current_weapon_cooldown
+  end
+
   def test_fire_shotgun_requires_shells
     @ps.ammo[:shells] = 0
 

@@ -29,7 +29,7 @@ module Quake
         @time = 0.0
         @total_secrets = 0
         @found_secrets = 0
-        @brush_entities = entities.select(&:brush_entity?)
+        @brush_entities = entities.select { |ent| ent.brush_entity? || ent.classname == "misc_teleporttrain" }
         @delayed_uses = []
 
         # Initialize movement data for each brush entity
@@ -59,7 +59,7 @@ module Quake
             update_platform(ent, dt, player_pos, player_state)
           when "func_button"
             update_button(ent, dt, player_pos)
-          when "func_train", "train"
+          when "func_train", "train", "misc_teleporttrain"
             update_train(ent, dt, player_pos, player_state)
           when "func_door_secret"
             update_secret_door(ent)
@@ -214,15 +214,18 @@ module Quake
       private
 
       def init_brush_entity(ent)
+        if ent.classname == "misc_teleporttrain"
+          init_moving_entity(ent, Math::Vec3::ORIGIN)
+          setup_teleport_train(ent)
+          return
+        end
+
         return unless ent.model_index
 
         model = @level.models[ent.model_index]
         return unless model
 
-        # Store the closed (original) position
-        ent.instance_variable_set(:@closed_pos, ent.position)
-        ent.instance_variable_set(:@open_pos, ent.position)
-        ent.instance_variable_set(:@move_fraction, 0.0)
+        init_moving_entity(ent, model.mins)
         ent.instance_variable_set(:@max_health, ent.health) if health_trigger?(ent)
 
         case ent.classname
@@ -247,6 +250,13 @@ module Quake
         when "func_bossgate"
           setup_boss_gate(ent)
         end
+      end
+
+      def init_moving_entity(ent, mins)
+        ent.instance_variable_set(:@closed_pos, ent.position)
+        ent.instance_variable_set(:@open_pos, ent.position)
+        ent.instance_variable_set(:@move_fraction, 0.0)
+        ent.instance_variable_set(:@train_mins, mins)
       end
 
       DOOR_START_OPEN = 1
@@ -427,12 +437,26 @@ module Quake
 
       def setup_train(ent, model)
         apply_train_noise(ent)
+        ent.instance_variable_set(:@train_mins, model.mins)
         ent.classname = "train"
 
         first = @target_map[ent.target]&.first
         return unless first
 
         ent.position = first.position - model.mins
+        ent.target = first.target
+        start_train_next(ent) unless ent.targetname
+      end
+
+      def setup_teleport_train(ent)
+        ent.instance_variable_set(:@noise, "misc/null.wav")
+        ent.instance_variable_set(:@noise1, "misc/null.wav")
+        ent.instance_variable_set(:@avelocity, Math::Vec3.new(100.0, 200.0, 300.0))
+
+        first = @target_map[ent.target]&.first
+        return unless first
+
+        ent.position = first.position
         ent.target = first.target
         start_train_next(ent) unless ent.targetname
       end
@@ -606,8 +630,8 @@ module Quake
 
         ent.target = target.target
         ent.wait = target.wait.positive? ? target.wait : 0.0
-        model = @level.models[ent.model_index]
-        ent.instance_variable_set(:@open_pos, target.position - model.mins)
+        mins = ent.instance_variable_get(:@train_mins) || Math::Vec3::ORIGIN
+        ent.instance_variable_set(:@open_pos, target.position - mins)
         ent.instance_variable_set(:@move_fraction, 0.0)
         ent.state = STATE_OPENING
       end

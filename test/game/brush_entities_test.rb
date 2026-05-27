@@ -870,6 +870,74 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal :opening, train.state
   end
 
+  def test_misc_teleporttrain_uses_quake_train_path_and_spin
+    train = entity(
+      "classname" => "misc_teleporttrain",
+      "target" => "corner1"
+    )
+    corner1 = entity(
+      "classname" => "path_corner",
+      "targetname" => "corner1",
+      "target" => "corner2",
+      "origin" => "100 0 0"
+    )
+    corner2 = entity(
+      "classname" => "path_corner",
+      "targetname" => "corner2",
+      "target" => "corner1",
+      "origin" => "200 0 0"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [train, corner1, corner2], level_with_model(size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([train, corner1, corner2])
+    )
+
+    assert_vec3 Vec3.new(100.0, 0.0, 0.0), train.position
+    assert_equal :opening, train.state
+    assert_vec3 Vec3.new(200.0, 0.0, 0.0), train.instance_variable_get(:@open_pos)
+    assert_vec3 Vec3.new(100.0, 200.0, 300.0), train.instance_variable_get(:@avelocity)
+    assert_equal ["misc/null.wav", "misc/null.wav"],
+                 [train.instance_variable_get(:@noise), train.instance_variable_get(:@noise1)]
+
+    brush.update(1.0, Vec3::ORIGIN)
+
+    assert_vec3 Vec3.new(200.0, 0.0, 0.0), train.position
+    assert_equal :open, train.state
+  end
+
+  def test_targeted_misc_teleporttrain_waits_for_trigger_like_quake
+    train = entity(
+      "classname" => "misc_teleporttrain",
+      "target" => "corner1",
+      "targetname" => "train1"
+    )
+    corner1 = entity(
+      "classname" => "path_corner",
+      "targetname" => "corner1",
+      "target" => "corner2",
+      "origin" => "100 0 0"
+    )
+    corner2 = entity(
+      "classname" => "path_corner",
+      "targetname" => "corner2",
+      "target" => "corner1",
+      "origin" => "200 0 0"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [train, corner1, corner2], level_with_model(size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([train, corner1, corner2])
+    )
+
+    brush.update(0.1, Vec3::ORIGIN)
+    assert_equal :idle, train.state
+
+    train.instance_variable_set(:@triggered, true)
+    brush.update(0.1, Vec3::ORIGIN)
+
+    assert_equal :opening, train.state
+    assert_vec3 Vec3.new(200.0, 0.0, 0.0), train.instance_variable_get(:@open_pos)
+  end
+
   def test_trigger_once_fires_targets_and_disables_touch
     trigger = entity(
       "classname" => "trigger_once",

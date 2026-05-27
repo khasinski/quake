@@ -243,6 +243,43 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal :opening, door.state
   end
 
+  def test_targetnamed_door_touch_prints_quake_message_without_opening
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "targetname" => "door1",
+      "message" => "Find another way"
+    )
+    player_state = Quake::Game::PlayerState.new
+    brush = Quake::Game::BrushEntities.new(
+      [door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {}
+    )
+
+    brush.update(0.1, Vec3.new(32.0, 8.0, 8.0), player_state: player_state)
+
+    assert_equal :idle, door.state
+    assert_equal "Find another way", player_state.instance_variable_get(:@centerprint)
+  end
+
+  def test_used_door_clears_quake_touch_message
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "targetname" => "door1",
+      "message" => "Find another way"
+    )
+    player_state = Quake::Game::PlayerState.new
+    brush = Quake::Game::BrushEntities.new(
+      [door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {}
+    )
+
+    door.instance_variable_set(:@triggered, true)
+    brush.update(0.1, Vec3.new(256.0, 256.0, 256.0), player_state: player_state)
+
+    assert_equal :opening, door.state
+    assert_nil door.message
+  end
+
   def test_door_fires_targets_with_quake_activator_when_opening
     opener = entity("classname" => "trigger_relay", "target" => "door1")
     door = entity(

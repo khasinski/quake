@@ -1074,6 +1074,49 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal ["misc/talk.wav"], sound_events.trigger_sounds
   end
 
+  def test_targeted_trigger_multiple_fires_like_quake_multi_use
+    relay = entity("classname" => "trigger_relay", "target" => "multi")
+    trigger = entity(
+      "classname" => "trigger_multiple",
+      "model" => "*1",
+      "targetname" => "multi",
+      "target" => "door1",
+      "sounds" => "3"
+    )
+    door = entity("classname" => "func_door", "model" => "*2", "targetname" => "door1")
+    sound_events = TriggerSoundEvents.new
+    brush = Quake::Game::BrushEntities.new(
+      [relay, trigger, door], level_with_models(2, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([relay, trigger, door]), sound_events: sound_events
+    )
+
+    brush.use_targets(relay, activator: relay)
+
+    assert door.instance_variable_get(:@triggered)
+    assert_equal ["misc/trigger1.wav"], sound_events.trigger_sounds
+    assert_in_delta 0.2, trigger.think_time
+  end
+
+  def test_targeted_trigger_once_removes_after_quake_multi_use
+    relay = entity("classname" => "trigger_relay", "target" => "once")
+    trigger = entity(
+      "classname" => "trigger_once",
+      "model" => "*1",
+      "targetname" => "once",
+      "target" => "door1"
+    )
+    door = entity("classname" => "func_door", "model" => "*2", "targetname" => "door1")
+    brush = Quake::Game::BrushEntities.new(
+      [relay, trigger, door], level_with_models(2, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([relay, trigger, door])
+    )
+
+    brush.use_targets(relay, activator: relay)
+
+    assert door.instance_variable_get(:@triggered)
+    assert trigger.removed?
+  end
+
   def test_trigger_multiple_treats_zero_wait_as_quake_default_wait
     trigger = entity(
       "classname" => "trigger_multiple",

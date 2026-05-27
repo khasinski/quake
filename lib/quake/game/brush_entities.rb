@@ -833,12 +833,16 @@ module Quake
         ["trigger_multiple", "trigger_hurt"].include?(ent.classname) && ent.think_time.positive?
       end
 
+      def multi_trigger?(ent)
+        ["trigger_once", "trigger_multiple", "trigger_secret"].include?(ent.classname)
+      end
+
       def notouch_trigger?(ent)
-        ["trigger_once", "trigger_multiple"].include?(ent.classname) && (ent.spawnflags & 1) != 0
+        multi_trigger?(ent) && ent.classname != "trigger_secret" && (ent.spawnflags & 1) != 0
       end
 
       def trigger_facing_allowed?(ent, player_forward)
-        return true unless ["trigger_once", "trigger_multiple", "trigger_secret"].include?(ent.classname)
+        return true unless multi_trigger?(ent)
         return true unless player_forward
         return true unless trigger_has_angle_restriction?(ent)
 
@@ -853,7 +857,7 @@ module Quake
       end
 
       def health_trigger?(ent)
-        ["trigger_once", "trigger_multiple", "trigger_secret"].include?(ent.classname) && ent.health.positive?
+        multi_trigger?(ent) && ent.health.positive?
       end
 
       def restore_health_trigger(ent)
@@ -1066,6 +1070,11 @@ module Quake
 
           if ent.classname == "trigger_relay"
             use_targets(ent, activator: activator)
+            next
+          end
+
+          if multi_trigger?(ent)
+            touch_trigger(ent, activator: activator)
             next
           end
 

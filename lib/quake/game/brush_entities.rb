@@ -393,12 +393,24 @@ module Quake
       end
 
       def setup_train(ent, model)
+        apply_train_noise(ent)
+
         first = @target_map[ent.target]&.first
         return unless first
 
         ent.position = first.position - model.mins
         ent.target = first.target
         start_train_next(ent) unless ent.targetname
+      end
+
+      def apply_train_noise(ent)
+        noise, noise1 = if ent.sounds == 1
+                          ["plats/train2.wav", "plats/train1.wav"]
+                        else
+                          ["misc/null.wav", "misc/null.wav"]
+                        end
+        ent.instance_variable_set(:@noise, noise)
+        ent.instance_variable_set(:@noise1, noise1)
       end
 
       def button_noise(sounds)

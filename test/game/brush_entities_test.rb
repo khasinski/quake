@@ -662,6 +662,33 @@ class BrushEntitiesTest < Minitest::Test
     assert_vec3 Vec3.new(200.0, 0.0, 0.0), train.instance_variable_get(:@open_pos)
   end
 
+  def test_train_uses_quake_sounds_key_for_noises
+    silent = entity("classname" => "func_train", "model" => "*1", "target" => "corner1")
+    ratchet = entity("classname" => "func_train", "model" => "*2", "target" => "corner1", "sounds" => "1")
+    corner1 = entity(
+      "classname" => "path_corner",
+      "targetname" => "corner1",
+      "target" => "corner2",
+      "origin" => "100 0 0"
+    )
+    corner2 = entity(
+      "classname" => "path_corner",
+      "targetname" => "corner2",
+      "target" => "corner1",
+      "origin" => "200 0 0"
+    )
+
+    Quake::Game::BrushEntities.new(
+      [silent, ratchet, corner1, corner2], level_with_models(2, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([silent, ratchet, corner1, corner2])
+    )
+
+    assert_equal ["misc/null.wav", "misc/null.wav"],
+                 [silent.instance_variable_get(:@noise), silent.instance_variable_get(:@noise1)]
+    assert_equal ["plats/train2.wav", "plats/train1.wav"],
+                 [ratchet.instance_variable_get(:@noise), ratchet.instance_variable_get(:@noise1)]
+  end
+
   def test_targeted_train_waits_until_triggered
     train = entity(
       "classname" => "func_train",

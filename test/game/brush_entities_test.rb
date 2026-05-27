@@ -329,6 +329,37 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal 2.0, train.think_time
   end
 
+  def test_blocked_train_applies_quake_default_damage_without_reversing
+    train = entity(
+      "classname" => "func_train",
+      "model" => "*1",
+      "target" => "corner1",
+      "speed" => "10"
+    )
+    corner1 = entity(
+      "classname" => "path_corner",
+      "targetname" => "corner1",
+      "target" => "corner2",
+      "origin" => "0 0 0"
+    )
+    corner2 = entity(
+      "classname" => "path_corner",
+      "targetname" => "corner2",
+      "target" => "corner1",
+      "origin" => "100 0 0"
+    )
+    player_state = Quake::Game::PlayerState.new
+    brush = Quake::Game::BrushEntities.new(
+      [train, corner1, corner2], level_with_model(size: Vec3.new(64.0, 64.0, 64.0)),
+      target_map([train, corner1, corner2])
+    )
+
+    brush.update(0.1, Vec3.new(32.0, 32.0, 32.0), player_state: player_state)
+
+    assert_equal 98, player_state.health
+    assert_equal :opening, train.state
+  end
+
   def test_trigger_once_fires_targets_and_disables_touch
     trigger = entity(
       "classname" => "trigger_once",

@@ -45,7 +45,7 @@ module Quake
           when "func_button"
             update_button(ent, dt, player_pos)
           when "func_train"
-            update_train(ent, dt)
+            update_train(ent, dt, player_pos, player_state)
           end
         end
 
@@ -357,7 +357,10 @@ module Quake
         end
       end
 
-      def update_train(ent, dt)
+      def update_train(ent, dt, player_pos, player_state = nil)
+        cooldown = ent.instance_variable_get(:@blocked_cooldown).to_f
+        ent.instance_variable_set(:@blocked_cooldown, [cooldown - dt, 0.0].max) if cooldown.positive?
+
         if ent.state == STATE_IDLE && ent.instance_variable_get(:@triggered)
           ent.instance_variable_set(:@triggered, false)
           start_train_next(ent)
@@ -372,6 +375,7 @@ module Quake
         return unless ent.state == STATE_OPENING
 
         move_toward(ent, ent.instance_variable_get(:@open_pos), dt)
+        train_blocked(ent, player_pos, player_state)
         if ent.instance_variable_get(:@move_fraction) >= 1.0
           ent.state = STATE_OPEN
           ent.think_time = ent.wait
@@ -457,6 +461,16 @@ module Quake
         player_state.take_damage(1)
         ent.state = ent.state == STATE_CLOSING ? STATE_OPENING : STATE_CLOSING
         ent.instance_variable_set(:@move_fraction, 0.0)
+      end
+
+      def train_blocked(ent, player_pos, player_state)
+        return unless player_state&.alive?
+        return unless player_blocking_brush?(ent, player_pos)
+        return if ent.instance_variable_get(:@blocked_cooldown).to_f.positive?
+
+        damage = (ent["dmg"] || "2").to_f
+        player_state.take_damage(damage)
+        ent.instance_variable_set(:@blocked_cooldown, 0.5)
       end
 
       def player_blocking_brush?(ent, player_pos)

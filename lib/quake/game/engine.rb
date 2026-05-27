@@ -1299,7 +1299,11 @@ module Quake
       end
 
       def damageable_brush_entity?(ent)
-        ent.classname.start_with?("trigger_") || ent.classname == "func_button" || ent.classname == "func_door"
+        ent.classname.start_with?("trigger_") ||
+          ent.classname == "func_button" ||
+          ent.classname == "func_door" ||
+          ent.instance_variable_get(:@regular_door) ||
+          ent.instance_variable_get(:@secret_door)
       end
 
       def explobox?(ent)

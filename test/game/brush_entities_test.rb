@@ -144,6 +144,7 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal 100.0, door.speed
     assert_equal 3.0, door.wait
     assert_equal 8.0, door.lip
+    assert_equal "door", door.classname
     assert_vec3 Vec3.new(56.0, 0.0, 0.0), door.instance_variable_get(:@open_pos)
   end
 
@@ -248,6 +249,7 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal 3, door.sounds
     assert_equal 50.0, door.speed
     assert_equal 5.0, door.wait
+    assert_equal "door", door.classname
     assert_equal 10_000.0, door.health
     assert_equal 2.0, door.instance_variable_get(:@dmg)
     assert_equal Vec3::ORIGIN, door.instance_variable_get(:@oldorigin)

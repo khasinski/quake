@@ -187,6 +187,7 @@ class WeaponDamageTest < Minitest::Test
 
     engine.send(:fire_bullets, fire_event(pellets: 1, spread_x: 0.0, spread_y: 0.0))
 
+    assert_equal "door", door.classname
     assert_equal 4.0, door.health
     assert_equal :opening, door.state
     refute door.removed?

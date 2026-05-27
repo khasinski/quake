@@ -53,8 +53,12 @@ module Quake
           update_trigger_cooldown(ent, dt)
 
           case ent.classname
-          when "func_door"
-            update_door(ent, dt, player_pos, player_state)
+          when "func_door", "door"
+            if secret_door?(ent)
+              update_secret_door(ent)
+            else
+              update_door(ent, dt, player_pos, player_state)
+            end
           when "func_plat", "plat"
             update_platform(ent, dt, player_pos, player_state)
           when "func_button"
@@ -197,7 +201,7 @@ module Quake
 
       def damage_brush_entity(ent, amount, activator: nil)
         return damage_button(ent, amount) if ent.classname == "func_button"
-        return damage_door(ent, amount) if ent.classname == "func_door"
+        return damage_door(ent, amount) if regular_door?(ent)
         return damage_secret_door(ent, activator: activator) if secret_door?(ent)
         return false unless ["trigger_once", "trigger_multiple", "trigger_secret"].include?(ent.classname)
         return false unless ent.health.positive?
@@ -312,8 +316,10 @@ module Quake
           ent.instance_variable_set(:@open_pos, pos2)
         end
         ent.instance_variable_set(:@max_health, ent.health) if ent.health.positive?
+        ent.instance_variable_set(:@regular_door, true)
         apply_door_noise(ent)
         apply_key_door_noise(ent)
+        ent.classname = "door"
 
         if (spawnflags & DOOR_SILVER_KEY) != 0
           ent.instance_variable_set(:@required_key, :silver)
@@ -364,6 +370,7 @@ module Quake
         ent.instance_variable_set(:@mangle, ent.angles)
         ent.instance_variable_set(:@secret_door, true)
         ent.instance_variable_set(:@secret_size, model.maxs - model.mins)
+        ent.classname = "door"
         return unless secret_door_shootable?(ent)
 
         ent.health = 10_000.0
@@ -907,15 +914,19 @@ module Quake
       end
 
       def shootable_door?(ent)
-        ent.classname == "func_door" && ent.instance_variable_get(:@max_health).to_f.positive?
+        regular_door?(ent) && ent.instance_variable_get(:@max_health).to_f.positive?
       end
 
       def toggle_door?(ent)
-        ent.classname == "func_door" && (ent.spawnflags & DOOR_TOGGLE) != 0
+        regular_door?(ent) && (ent.spawnflags & DOOR_TOGGLE) != 0
       end
 
       def touch_activated_door?(ent)
-        ent.classname == "func_door" && !ent.targetname && !shootable_door?(ent)
+        regular_door?(ent) && !ent.targetname && !shootable_door?(ent)
+      end
+
+      def regular_door?(ent)
+        ent.classname == "func_door" || ent.instance_variable_get(:@regular_door)
       end
 
       def damage_button(ent, amount)

@@ -29,7 +29,9 @@ module Quake
         jump: "player/plyrjmp8.wav",
         land: "player/land.wav",
         water_enter: "player/inh2o.wav",
-        water_exit: "player/inlava.wav"
+        water_exit: "misc/outwater.wav",
+        lava_enter: "player/inlava.wav",
+        slime_enter: "player/slimbrn2.wav"
       }.freeze
 
       AMBIENT_SOUNDS = {

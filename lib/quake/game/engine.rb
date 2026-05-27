@@ -436,6 +436,7 @@ module Quake
 
       def apply_environment_damage
         apply_drowning
+        update_water_transition_sounds
         return if @player.water_level.zero?
         return unless @game_time > (@environment_damage_time || 0.0)
 
@@ -449,6 +450,28 @@ module Quake
 
           @environment_damage_time = @game_time + 1.0
           @player_state.take_damage(4.0 * @player.water_level, game_time: @game_time)
+        end
+      end
+
+      def update_water_transition_sounds
+        if @player.water_level.zero?
+          if @player_in_water
+            @sound_events&.on_player(:water_exit)
+            @player_in_water = false
+          end
+          return
+        end
+
+        return if @player_in_water
+
+        @player_in_water = true
+        case @player.water_type
+        when Physics::CONTENTS_LAVA
+          @sound_events&.on_player(:lava_enter)
+        when Physics::CONTENTS_SLIME
+          @sound_events&.on_player(:slime_enter)
+        when Physics::CONTENTS_WATER
+          @sound_events&.on_player(:water_enter)
         end
       end
 

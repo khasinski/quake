@@ -19,6 +19,27 @@ class SoundEventsTest < Minitest::Test
     events = Quake::Sound::Events.new(nil)
     events.on_player(:jump)
     events.on_player(:land)
+    events.on_player(:water_enter)
+    events.on_player(:water_exit)
+    events.on_player(:lava_enter)
+    events.on_player(:slime_enter)
+  end
+
+  def test_player_water_transition_sounds_match_quake
+    mixer = FakeMixer.new
+    events = Quake::Sound::Events.new(mixer)
+
+    events.on_player(:water_enter)
+    events.on_player(:water_exit)
+    events.on_player(:lava_enter)
+    events.on_player(:slime_enter)
+
+    assert_equal [
+      "player/inh2o.wav",
+      "misc/outwater.wav",
+      "player/inlava.wav",
+      "player/slimbrn2.wav"
+    ], mixer.played
   end
 
   def test_door_sound_mapping

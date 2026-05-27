@@ -210,7 +210,7 @@ module Quake
       def pickup_sound(defn, ent)
         case defn[:type]
         when :health
-          health_sound(ent)
+          ent.instance_variable_get(:@noise) || health_sound(ent)
         when :armor
           "items/armor1.wav"
         when :ammo, :legacy_weapon_ammo, :backpack

@@ -200,6 +200,25 @@ class EngineTest < Minitest::Test
     end
   end
 
+  def test_setup_misc_entities_applies_quake_health_sounds
+    engine = Quake::Game::Engine.allocate
+    health_items = {
+      {} => "items/health1.wav",
+      { "spawnflags" => "1" } => "items/r_item1.wav",
+      { "spawnflags" => "2" } => "items/r_item2.wav",
+      { "spawnflags" => "3" } => "items/r_item1.wav"
+    }.map do |properties, sound|
+      [Quake::Entity.new({ "classname" => "item_health" }.merge(properties)), sound]
+    end
+    engine.instance_variable_set(:@entities, health_items.map(&:first))
+
+    engine.send(:setup_misc_entities)
+
+    health_items.each do |ent, sound|
+      assert_equal sound, ent.instance_variable_get(:@noise)
+    end
+  end
+
   def test_trigger_teleport_moves_player_to_destination_with_quakec_offset_and_velocity
     engine = build_engine
     skip "pak0.pak not found" unless engine

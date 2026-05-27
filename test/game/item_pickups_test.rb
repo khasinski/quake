@@ -24,6 +24,17 @@ class ItemPickupsTest < Minitest::Test
     refute ent.removed?
   end
 
+  def test_pickup_health_uses_spawned_quake_noise
+    ent = make_entity("item_health", Vec3.new(0.0, 0.0, 0.0))
+    ent.instance_variable_set(:@noise, "items/custom_health.wav")
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    @ps.health = 75
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+
+    assert_equal "items/custom_health.wav", events.fetch(0).fetch(:sound)
+  end
+
   def test_pickup_health_already_full
     ent = make_entity("item_health", Vec3.new(100.0, 200.0, 0.0))
     pickups = Quake::Game::ItemPickups.new([ent])

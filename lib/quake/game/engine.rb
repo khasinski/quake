@@ -881,6 +881,8 @@ module Quake
           when "item_artifact_invulnerability", "item_artifact_envirosuit",
                "item_artifact_invisibility", "item_artifact_super_damage"
             setup_powerup_item(ent)
+          when "item_health"
+            setup_health_item(ent)
           when "info_null", "air_bubbles", "noclass"
             ent.instance_variable_set(:@removed, true)
           when "light"
@@ -918,6 +920,20 @@ module Quake
 
       def setup_powerup_item(ent)
         ent.instance_variable_set(:@noise, powerup_sound(ent.classname))
+      end
+
+      def setup_health_item(ent)
+        ent.instance_variable_set(:@noise, health_sound(ent))
+      end
+
+      def health_sound(ent)
+        if (ent.spawnflags & 1) != 0
+          "items/r_item1.wav"
+        elsif (ent.spawnflags & 2) != 0
+          "items/r_item2.wav"
+        else
+          "items/health1.wav"
+        end
       end
 
       def powerup_sound(classname)

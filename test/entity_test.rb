@@ -222,6 +222,23 @@ class EntityParserTest < Minitest::Test
 
   def test_pickup_spawn_defaults_supply_quake_models
     assert_equal "progs/g_nail.mdl", Quake::Entity.new("classname" => "weapon_nailgun")["model"]
+    assert_equal "maps/b_bh25.bsp", Quake::Entity.new("classname" => "item_health")["model"]
+    assert_equal "maps/b_bh10.bsp",
+                 Quake::Entity.new("classname" => "item_health", "spawnflags" => "1")["model"]
+    assert_equal "maps/b_bh100.bsp",
+                 Quake::Entity.new("classname" => "item_health", "spawnflags" => "2")["model"]
+    assert_equal "maps/b_shell0.bsp", Quake::Entity.new("classname" => "item_shells")["model"]
+    assert_equal "maps/b_shell1.bsp",
+                 Quake::Entity.new("classname" => "item_shells", "spawnflags" => "1")["model"]
+    assert_equal "maps/b_nail0.bsp", Quake::Entity.new("classname" => "item_spikes")["model"]
+    assert_equal "maps/b_nail1.bsp",
+                 Quake::Entity.new("classname" => "item_spikes", "spawnflags" => "1")["model"]
+    assert_equal "maps/b_rock0.bsp", Quake::Entity.new("classname" => "item_rockets")["model"]
+    assert_equal "maps/b_rock1.bsp",
+                 Quake::Entity.new("classname" => "item_rockets", "spawnflags" => "1")["model"]
+    assert_equal "maps/b_batt0.bsp", Quake::Entity.new("classname" => "item_cells")["model"]
+    assert_equal "maps/b_batt1.bsp",
+                 Quake::Entity.new("classname" => "item_cells", "spawnflags" => "1")["model"]
     assert_equal "progs/armor.mdl", Quake::Entity.new("classname" => "item_armor2")["model"]
     assert_equal "progs/quaddama.mdl",
                  Quake::Entity.new("classname" => "item_artifact_super_damage")["model"]

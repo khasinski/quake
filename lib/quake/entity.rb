@@ -200,6 +200,11 @@ module Quake
       when "weapon_grenadelauncher" then "progs/g_rock.mdl"
       when "weapon_rocketlauncher" then "progs/g_rock2.mdl"
       when "weapon_lightning" then "progs/g_light.mdl"
+      when "item_health" then health_model
+      when "item_shells" then ammo_box_model("shell")
+      when "item_spikes" then ammo_box_model("nail")
+      when "item_rockets" then ammo_box_model("rock")
+      when "item_cells" then ammo_box_model("batt")
       when "item_armor1", "item_armor2", "item_armorInv" then "progs/armor.mdl"
       when "item_artifact_invulnerability" then "progs/invulner.mdl"
       when "item_artifact_envirosuit" then "progs/suit.mdl"
@@ -225,6 +230,21 @@ module Quake
       when "light_flame_large_yellow" then "1"
       else "0"
       end
+    end
+
+    def health_model
+      if (@spawnflags & 1) != 0
+        "maps/b_bh10.bsp"
+      elsif (@spawnflags & 2) != 0
+        "maps/b_bh100.bsp"
+      else
+        "maps/b_bh25.bsp"
+      end
+    end
+
+    def ammo_box_model(prefix)
+      suffix = (@spawnflags & 1) != 0 ? "1" : "0"
+      "maps/b_#{prefix}#{suffix}.bsp"
     end
 
     def sigil_model

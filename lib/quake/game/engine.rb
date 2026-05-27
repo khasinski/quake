@@ -942,6 +942,8 @@ module Quake
         ent.angles = Math::Vec3::ORIGIN
         ent.properties["model"] = ""
         ent.position += Math::Vec3.new(0.0, 0.0, 27.0)
+        raise "no targetname" if ent.targetname.nil? || ent.targetname.empty?
+
         ent.instance_variable_set(:@teleport_destination_setup, true)
       end
 

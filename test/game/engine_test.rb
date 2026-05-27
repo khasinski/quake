@@ -107,6 +107,7 @@ class EngineTest < Minitest::Test
     engine = Quake::Game::Engine.allocate
     dest = Quake::Entity.new(
       "classname" => "info_teleport_destination",
+      "targetname" => "teleporter",
       "origin" => "100 200 300",
       "angles" => "0 90 0",
       "model" => "progs/old.mdl"
@@ -120,6 +121,14 @@ class EngineTest < Minitest::Test
     assert_equal Quake::Math::Vec3.new(0.0, 90.0, 0.0), dest.instance_variable_get(:@mangle)
     assert_equal Quake::Math::Vec3::ORIGIN, dest.angles
     assert_equal "", dest["model"]
+  end
+
+  def test_setup_misc_entities_requires_quake_teleport_destination_targetname
+    engine = Quake::Game::Engine.allocate
+    dest = Quake::Entity.new("classname" => "info_teleport_destination")
+    engine.instance_variable_set(:@entities, [dest])
+
+    assert_raises(RuntimeError) { engine.send(:setup_misc_entities) }
   end
 
   def test_setup_misc_entities_applies_quake_base_key_models_and_sound

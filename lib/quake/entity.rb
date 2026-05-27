@@ -131,6 +131,7 @@ module Quake
       when "func_button" then "1"
       when "trigger_multiple" then "0.2"
       when "trigger_once", "trigger_secret", "trigger_counter" then "-1"
+      when "path_corner" then "0"
       else "3"
       end
     end

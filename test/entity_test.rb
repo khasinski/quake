@@ -150,6 +150,12 @@ class EntityParserTest < Minitest::Test
     assert_equal 2, counter.count
   end
 
+  def test_path_corner_wait_defaults_to_zero_like_quake
+    ent = Quake::Entity.new("classname" => "path_corner")
+
+    assert_equal 0.0, ent.wait
+  end
+
   def test_damageable_entity_takes_damage_and_marks_removed_when_killed
     ent = Quake::Entity.new(
       "classname" => "monster_army",

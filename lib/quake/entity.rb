@@ -31,8 +31,8 @@ module Quake
 
       # Movement/behavior
       @speed = (properties["speed"] || default_speed).to_f
-      @wait = (properties["wait"] || "3").to_f
-      @lip = (properties["lip"] || "8").to_f
+      @wait = (properties["wait"] || default_wait).to_f
+      @lip = (properties["lip"] || default_lip).to_f
       @health = (properties["health"] || "0").to_f
       @sounds = (properties["sounds"] || "0").to_i
       @message = properties["message"]
@@ -76,6 +76,20 @@ module Quake
       when "func_button" then "40"
       when "func_train" then "100"
       else "100"
+      end
+    end
+
+    def default_wait
+      case @classname
+      when "func_button" then "1"
+      else "3"
+      end
+    end
+
+    def default_lip
+      case @classname
+      when "func_button" then "4"
+      else "8"
       end
     end
   end

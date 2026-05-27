@@ -146,6 +146,7 @@ module Quake
         if delay.positive?
           @delayed_uses << {
             remaining: delay,
+            message: source.message,
             killtarget: source.killtarget,
             target: source.target,
             activator: activator || source
@@ -153,7 +154,7 @@ module Quake
           return
         end
 
-        fire_use_targets(source.killtarget, source.target, activator: activator || source)
+        fire_use_targets(source.killtarget, source.target, activator: activator || source, message: source.message)
       end
 
       def touch_trigger(ent, activator: nil)
@@ -700,7 +701,8 @@ module Quake
           fire_use_targets(
             delayed_use[:killtarget],
             delayed_use[:target],
-            activator: delayed_use[:activator]
+            activator: delayed_use[:activator],
+            message: delayed_use[:message]
           )
         end
       end
@@ -967,9 +969,18 @@ module Quake
         ent.instance_variable_set(:@touch_disabled, true)
       end
 
-      def fire_use_targets(killtarget, target, activator:)
+      def fire_use_targets(killtarget, target, activator:, message: nil)
+        centerprint_use_message(activator, message)
         remove_killtargets(killtarget) if killtarget
         fire_targets(target, activator: activator) if target
+      end
+
+      def centerprint_use_message(activator, message)
+        return unless activator.respond_to?(:classname)
+        return unless activator&.classname == "player"
+        return if message.nil? || message.empty?
+
+        activator.instance_variable_set(:@centerprint, message)
       end
 
       def fire_targets(target_name, activator:)

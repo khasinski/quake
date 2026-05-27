@@ -1375,6 +1375,44 @@ class BrushEntitiesTest < Minitest::Test
     assert victim.instance_variable_get(:@touch_disabled)
   end
 
+  def test_use_targets_centerprints_quake_message_to_player_activator
+    relay = entity(
+      "classname" => "trigger_relay",
+      "message" => "A secret door opens"
+    )
+    player = entity("classname" => "player")
+    brush = Quake::Game::BrushEntities.new(
+      [relay], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([relay])
+    )
+
+    brush.use_targets(relay, activator: player)
+
+    assert_equal "A secret door opens", player.instance_variable_get(:@centerprint)
+  end
+
+  def test_use_targets_delays_quake_message_until_delayed_use_fires
+    relay = entity(
+      "classname" => "trigger_relay",
+      "message" => "Delayed message",
+      "delay" => "0.25"
+    )
+    player = entity("classname" => "player")
+    brush = Quake::Game::BrushEntities.new(
+      [relay], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([relay])
+    )
+
+    brush.use_targets(relay, activator: player)
+    brush.update(0.24, Vec3::ORIGIN)
+
+    assert_nil player.instance_variable_get(:@centerprint)
+
+    brush.update(0.01, Vec3::ORIGIN)
+
+    assert_equal "Delayed message", player.instance_variable_get(:@centerprint)
+  end
+
   def test_use_targets_honors_quake_delay_before_firing_targets
     relay = entity(
       "classname" => "trigger_relay",

@@ -558,7 +558,13 @@ module Quake
           @sound_events&.on_player(:pentagram_protect)
         end
 
+        was_alive = @player_state.alive?
         result = @player_state.take_damage(amount, game_time: @game_time)
+        if was_alive && !@player_state.alive?
+          play_death_sound
+          return result
+        end
+
         play_environment_pain_sound if result[:take].positive?
         play_generic_pain_sound if pain_sound && result[:take].positive?
         result
@@ -578,6 +584,22 @@ module Quake
         index = ((rand * 5.0) + 1.0).round
         index = [[index, 1].max, 6].min
         @sound_events&.on_player(:"pain#{index}")
+      end
+
+      def play_death_sound
+        if @player_state.health < -40
+          @sound_events&.on_player(rand < 0.5 ? :gib : :udeath)
+          return
+        end
+
+        if @player&.water_level == 3
+          @sound_events&.on_player(:water_death)
+          return
+        end
+
+        index = ((rand * 4.0) + 1.0).round
+        index = [[index, 1].max, 5].min
+        @sound_events&.on_player(:"death#{index}")
       end
 
       def check_powerup_warnings

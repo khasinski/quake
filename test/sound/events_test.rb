@@ -36,6 +36,14 @@ class SoundEventsTest < Minitest::Test
     events.on_player(:pain4)
     events.on_player(:pain5)
     events.on_player(:pain6)
+    events.on_player(:death1)
+    events.on_player(:death2)
+    events.on_player(:death3)
+    events.on_player(:death4)
+    events.on_player(:death5)
+    events.on_player(:water_death)
+    events.on_player(:gib)
+    events.on_player(:udeath)
     events.on_player(:gasp)
     events.on_player(:gasp_deep)
     events.on_player(:drown1)
@@ -72,6 +80,14 @@ class SoundEventsTest < Minitest::Test
     events.on_player(:pain4)
     events.on_player(:pain5)
     events.on_player(:pain6)
+    events.on_player(:death1)
+    events.on_player(:death2)
+    events.on_player(:death3)
+    events.on_player(:death4)
+    events.on_player(:death5)
+    events.on_player(:water_death)
+    events.on_player(:gib)
+    events.on_player(:udeath)
     events.on_player(:gasp)
     events.on_player(:gasp_deep)
     events.on_player(:drown1)
@@ -104,6 +120,14 @@ class SoundEventsTest < Minitest::Test
       "player/pain4.wav",
       "player/pain5.wav",
       "player/pain6.wav",
+      "player/death1.wav",
+      "player/death2.wav",
+      "player/death3.wav",
+      "player/death4.wav",
+      "player/death5.wav",
+      "player/h2odeath.wav",
+      "player/gib.wav",
+      "player/udeath.wav",
       "player/gasp1.wav",
       "player/gasp2.wav",
       "player/drown1.wav",

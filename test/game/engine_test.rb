@@ -611,6 +611,69 @@ class EngineTest < Minitest::Test
     assert_equal [:pain1, :pain6], sound_events.player_events
   end
 
+  def test_player_death_sound_matches_quake_selection
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.game_time = 1.0
+
+    engine.stub(:rand, 0.0) { engine.send(:damage_player, 100) }
+
+    assert_equal 0, player_state.health
+    assert_equal [:death1], sound_events.player_events
+  end
+
+  def test_killing_trigger_hurt_plays_death_sound_without_pain_sound
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    sound_events = FakeSoundEvents.new
+    trigger = Quake::Entity.new("classname" => "trigger_hurt", "dmg" => "100")
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.game_time = 1.0
+
+    engine.stub(:rand, 0.0) { engine.send(:hurt_trigger, trigger) }
+
+    assert_equal 0, player_state.health
+    assert_equal [:death1], sound_events.player_events
+  end
+
+  def test_player_water_death_sound_takes_priority_over_normal_death
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player.water_level = 3
+    player_state = Quake::Game::PlayerState.new
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.game_time = 1.0
+
+    engine.stub(:rand, 0.0) { engine.send(:damage_player, 100) }
+
+    assert_equal 0, player_state.health
+    assert_equal [:water_death], sound_events.player_events
+  end
+
+  def test_player_gib_sound_matches_quake_overkill_threshold
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player.water_level = 3
+    player_state = Quake::Game::PlayerState.new
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.game_time = 1.0
+
+    engine.stub(:rand, 0.6) { engine.send(:damage_player, 141) }
+
+    assert_equal(-41, player_state.health)
+    assert_equal [:udeath], sound_events.player_events
+  end
+
   private
 
   def build_engine

@@ -469,6 +469,7 @@ module Quake
       def setup_train(ent, model)
         raise "func_train without a target" if ent.target.nil? || ent.target.empty?
 
+        ent.properties["dmg"] = "2" if ent["dmg"].nil? || ent["dmg"].to_f.zero?
         apply_train_noise(ent)
         ent.instance_variable_set(:@train_mins, model.mins)
         ent.classname = "train"

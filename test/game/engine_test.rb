@@ -165,6 +165,26 @@ class EngineTest < Minitest::Test
     engine&.shutdown
   end
 
+  def test_trigger_push_does_not_launch_dead_player
+    engine = build_engine
+    skip "pak0.pak not found" unless engine
+
+    engine.load_map("maps/e1m1.bsp")
+    engine.player_state.health = 0
+    trigger = Quake::Entity.new(
+      "classname" => "trigger_push",
+      "angle" => "90",
+      "spawnflags" => "1"
+    )
+
+    engine.send(:handle_trigger, trigger)
+
+    assert_equal Quake::Math::Vec3::ORIGIN, engine.player.velocity
+    assert trigger.instance_variable_get(:@removed)
+  ensure
+    engine&.shutdown
+  end
+
   def test_load_map_applies_spawn_defaults_before_model_cache
     engine = build_engine
     skip "pak0.pak not found" unless engine

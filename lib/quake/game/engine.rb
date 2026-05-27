@@ -400,8 +400,10 @@ module Quake
       end
 
       def push_trigger(trigger)
-        @player.velocity = trigger.forward_vector * trigger.speed * 10.0
-        @player.on_ground = false
+        if @player_state.alive?
+          @player.velocity = trigger.forward_vector * trigger.speed * 10.0
+          @player.on_ground = false
+        end
         trigger.instance_variable_set(:@removed, true) if (trigger.spawnflags & 1) != 0
       end
 

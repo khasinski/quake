@@ -90,13 +90,14 @@ module Quake
       end
 
       # Check if player touches any trigger entities
-      def check_triggers(player_pos, player_radius: 16.0)
+      def check_triggers(player_pos, player_radius: 16.0, player_forward: nil)
         @entities.each do |ent|
           next unless ent.classname.start_with?("trigger_")
           next unless ent.brush_entity?
           next if ent.instance_variable_get(:@removed)
           next if ent.instance_variable_get(:@touch_disabled)
           next if notouch_trigger?(ent)
+          next unless trigger_facing_allowed?(ent, player_forward)
           next if trigger_cooldown_active?(ent)
 
           model = @level.models[ent.model_index]
@@ -443,6 +444,21 @@ module Quake
 
       def notouch_trigger?(ent)
         ["trigger_once", "trigger_multiple"].include?(ent.classname) && (ent.spawnflags & 1) != 0
+      end
+
+      def trigger_facing_allowed?(ent, player_forward)
+        return true unless ["trigger_once", "trigger_multiple", "trigger_secret"].include?(ent.classname)
+        return true unless player_forward
+        return true unless trigger_has_angle_restriction?(ent)
+
+        player_forward.dot(ent.forward_vector) >= 0.0
+      end
+
+      def trigger_has_angle_restriction?(ent)
+        return true if ent["angles"] && ent["angles"].split.map(&:to_f) != [0.0, 0.0, 0.0]
+        return false unless ent["angle"]
+
+        ent["angle"].to_f != 0.0
       end
 
       def remove_killtargets(target_name)

@@ -114,7 +114,7 @@ module Quake
         # Brush entities first (so collision uses current positions)
         if @brush_game
           @brush_game.update(dt, @player.position, player_state: @player_state)
-          @brush_game.check_triggers(@player.position) do |trigger|
+          @brush_game.check_triggers(@player.position, player_forward: @player.forward_flat) do |trigger|
             handle_trigger(trigger)
           end
 

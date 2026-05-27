@@ -239,6 +239,74 @@ class BrushEntitiesTest < Minitest::Test
     assert door.instance_variable_get(:@triggered)
   end
 
+  def test_angled_trigger_requires_player_facing_quake_movedir
+    trigger = entity(
+      "classname" => "trigger_once",
+      "model" => "*1",
+      "target" => "door1",
+      "angle" => "90"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [trigger], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger])
+    )
+
+    touched = []
+    brush.check_triggers(
+      Vec3.new(8.0, 8.0, 8.0),
+      player_forward: Vec3.new(0.0, -1.0, 0.0)
+    ) { |ent| touched << ent }
+    assert_empty touched
+
+    brush.check_triggers(
+      Vec3.new(8.0, 8.0, 8.0),
+      player_forward: Vec3.new(0.0, 1.0, 0.0)
+    ) { |ent| touched << ent }
+    assert_equal [trigger], touched
+  end
+
+  def test_trigger_angle_zero_has_no_facing_restriction
+    trigger = entity(
+      "classname" => "trigger_once",
+      "model" => "*1",
+      "target" => "door1",
+      "angle" => "0"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [trigger], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger])
+    )
+
+    touched = []
+    brush.check_triggers(
+      Vec3.new(8.0, 8.0, 8.0),
+      player_forward: Vec3.new(-1.0, 0.0, 0.0)
+    ) { |ent| touched << ent }
+
+    assert_equal [trigger], touched
+  end
+
+  def test_trigger_angle_360_restricts_east_facing_like_quake
+    trigger = entity(
+      "classname" => "trigger_once",
+      "model" => "*1",
+      "target" => "door1",
+      "angle" => "360"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [trigger], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger])
+    )
+
+    touched = []
+    brush.check_triggers(
+      Vec3.new(8.0, 8.0, 8.0),
+      player_forward: Vec3.new(-1.0, 0.0, 0.0)
+    ) { |ent| touched << ent }
+
+    assert_empty touched
+  end
+
   def test_trigger_multiple_uses_quakec_default_wait
     trigger = entity(
       "classname" => "trigger_multiple",

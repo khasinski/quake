@@ -432,6 +432,26 @@ class ItemPickupsTest < Minitest::Test
     assert ent.removed?
   end
 
+  def test_pickup_backpack_uses_dropped_quake_runtime_fields
+    ent = make_entity("item_backpack", Vec3.new(0.0, 0.0, 0.0))
+    ent.instance_variable_set(:@ammo_shells, 11)
+    ent.instance_variable_set(:@ammo_nails, 12)
+    ent.instance_variable_set(:@ammo_rockets, 13)
+    ent.instance_variable_set(:@ammo_cells, 14)
+    ent.instance_variable_set(:@items, 8)
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+
+    assert_equal 1, events.size
+    assert_equal 36, @ps.ammo[:shells]
+    assert_equal 12, @ps.ammo[:nails]
+    assert_equal 13, @ps.ammo[:rockets]
+    assert_equal 14, @ps.ammo[:cells]
+    assert_includes @ps.weapons_owned, :super_nailgun
+    assert_equal :super_nailgun, @ps.current_weapon
+  end
+
   def test_pickup_backpack_caps_ammo_and_grants_quake_weapon_bit
     @ps.add_ammo(:shells, 75)
     ent = make_entity(

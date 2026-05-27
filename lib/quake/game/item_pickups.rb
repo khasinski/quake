@@ -271,15 +271,22 @@ module Quake
 
       def backpack_ammo(ent)
         {
-          shells: ent["ammo_shells"].to_i,
-          nails: ent["ammo_nails"].to_i,
-          rockets: ent["ammo_rockets"].to_i,
-          cells: ent["ammo_cells"].to_i
+          shells: backpack_field(ent, :ammo_shells),
+          nails: backpack_field(ent, :ammo_nails),
+          rockets: backpack_field(ent, :ammo_rockets),
+          cells: backpack_field(ent, :ammo_cells)
         }
       end
 
       def backpack_weapon(ent)
-        BACKPACK_WEAPONS[ent["items"].to_i]
+        BACKPACK_WEAPONS[backpack_field(ent, :items)]
+      end
+
+      def backpack_field(ent, field)
+        value = ent.instance_variable_get(:"@#{field}")
+        return value.to_i if value
+
+        ent[field.to_s].to_i
       end
     end
   end

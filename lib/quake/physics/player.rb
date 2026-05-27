@@ -6,6 +6,7 @@ module Quake
     # ground detection, stair stepping, and swimming.
     class Player
       attr_accessor :position, :velocity, :on_ground, :water_level, :water_type, :noclip
+      attr_reader :jump_held
       attr_reader :yaw, :pitch
 
       # Quake constants

@@ -18,6 +18,8 @@ class SoundEventsTest < Minitest::Test
   def test_player_sound_mapping
     events = Quake::Sound::Events.new(nil)
     events.on_player(:jump)
+    events.on_player(:swim1)
+    events.on_player(:swim2)
     events.on_player(:land)
     events.on_player(:land_hurt)
     events.on_player(:water_land)
@@ -41,6 +43,9 @@ class SoundEventsTest < Minitest::Test
     mixer = FakeMixer.new
     events = Quake::Sound::Events.new(mixer)
 
+    events.on_player(:jump)
+    events.on_player(:swim1)
+    events.on_player(:swim2)
     events.on_player(:land)
     events.on_player(:land_hurt)
     events.on_player(:water_land)
@@ -60,6 +65,9 @@ class SoundEventsTest < Minitest::Test
     events.on_player(:ring_idle)
 
     assert_equal [
+      "player/plyrjmp8.wav",
+      "misc/water1.wav",
+      "misc/water2.wav",
       "player/land.wav",
       "player/land2.wav",
       "player/h2ojump.wav",

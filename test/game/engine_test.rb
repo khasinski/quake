@@ -537,6 +537,42 @@ class EngineTest < Minitest::Test
     assert_equal [:ring_idle, :ring_idle], sound_events.player_events
   end
 
+  def test_jump_sound_matches_quake_ground_jump_release_gate
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@keys, { SDL::SCANCODE_SPACE => true })
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.game_time = 1.0
+    player.on_ground = true
+
+    engine.send(:play_jump_sounds)
+    player.instance_variable_set(:@jump_held, true)
+    engine.send(:play_jump_sounds)
+
+    assert_equal [:jump], sound_events.player_events
+  end
+
+  def test_swim_jump_sounds_match_quake_one_second_throttle
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@keys, { SDL::SCANCODE_SPACE => true })
+    engine.instance_variable_set(:@sound_events, sound_events)
+    player.water_level = 2
+    engine.game_time = 1.0
+
+    engine.stub(:rand, 0.4) { engine.send(:play_jump_sounds) }
+    engine.game_time = 1.99
+    engine.stub(:rand, 0.9) { engine.send(:play_jump_sounds) }
+    engine.game_time = 2.01
+    engine.stub(:rand, 0.9) { engine.send(:play_jump_sounds) }
+
+    assert_equal [:swim1, :swim2], sound_events.player_events
+  end
+
   private
 
   def build_engine

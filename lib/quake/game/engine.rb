@@ -64,6 +64,7 @@ module Quake
         @air_finished = 12.0
         @drown_damage = 2.0
         @drown_pain_finished = 0.0
+        @swim_sound_finished = 0.0
         @quad_attack_sound_finished = 0.0
         @ring_idle_sound_finished = 0.0
         @powerup_warning_finished = {}
@@ -146,6 +147,7 @@ module Quake
         end
 
         solid_brush = @entities.select(&:brush_entity?)
+        play_jump_sounds
         @player.update(dt, @level, @keys, brush_entities: solid_brush)
         apply_fall_damage
         apply_environment_damage
@@ -484,6 +486,23 @@ module Quake
         when Physics::CONTENTS_WATER
           @sound_events&.on_player(:water_enter)
         end
+      end
+
+      def play_jump_sounds
+        return unless @keys[SDL::SCANCODE_SPACE]
+
+        if @player.water_level >= 2
+          return unless (@swim_sound_finished || 0.0) < @game_time
+
+          @swim_sound_finished = @game_time + 1.0
+          @sound_events&.on_player(rand < 0.5 ? :swim1 : :swim2)
+          return
+        end
+
+        return unless @player.on_ground
+        return if @player.jump_held
+
+        @sound_events&.on_player(:jump)
       end
 
       def apply_fall_damage

@@ -27,6 +27,8 @@ module Quake
       # Player sounds
       PLAYER_SOUNDS = {
         jump: "player/plyrjmp8.wav",
+        swim1: "misc/water1.wav",
+        swim2: "misc/water2.wav",
         land: "player/land.wav",
         land_hurt: "player/land2.wav",
         water_land: "player/h2ojump.wav",

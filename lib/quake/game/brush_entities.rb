@@ -342,6 +342,9 @@ module Quake
       end
 
       def setup_platform(ent, model)
+        ent.sounds = 2 if ent.sounds.zero?
+        apply_platform_noise(ent)
+
         # In Quake, the map origin is the TOP position.
         # See plats.qc func_plat:
         #   pos1 = top (authored origin)
@@ -365,6 +368,17 @@ module Quake
           ent.instance_variable_set(:@closed_pos, bottom_pos)
           ent.instance_variable_set(:@open_pos, top_pos)
         end
+      end
+
+      def apply_platform_noise(ent)
+        noise, noise1 = case ent.sounds
+                        when 1
+                          ["plats/plat1.wav", "plats/plat2.wav"]
+                        else
+                          ["plats/medplat1.wav", "plats/medplat2.wav"]
+                        end
+        ent.instance_variable_set(:@noise, noise)
+        ent.instance_variable_set(:@noise1, noise1)
       end
 
       def setup_button(ent, model)

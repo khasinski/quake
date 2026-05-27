@@ -570,6 +570,25 @@ class BrushEntitiesTest < Minitest::Test
     assert_vec3 Vec3.new(0.0, 0.0, 72.0), plat.instance_variable_get(:@closed_pos)
   end
 
+  def test_platform_uses_quake_sounds_key_for_noises
+    default_plat = entity("classname" => "func_plat", "model" => "*1")
+    base_plat = entity("classname" => "func_plat", "model" => "*2", "sounds" => "1")
+    medieval_plat = entity("classname" => "func_plat", "model" => "*3", "sounds" => "2")
+    Quake::Game::BrushEntities.new(
+      [default_plat, base_plat, medieval_plat],
+      level_with_models(3, size: Vec3.new(64.0, 64.0, 64.0)),
+      {}
+    )
+
+    assert_equal 2, default_plat.sounds
+    assert_equal ["plats/medplat1.wav", "plats/medplat2.wav"],
+                 [default_plat.instance_variable_get(:@noise), default_plat.instance_variable_get(:@noise1)]
+    assert_equal ["plats/plat1.wav", "plats/plat2.wav"],
+                 [base_plat.instance_variable_get(:@noise), base_plat.instance_variable_get(:@noise1)]
+    assert_equal ["plats/medplat1.wav", "plats/medplat2.wav"],
+                 [medieval_plat.instance_variable_get(:@noise), medieval_plat.instance_variable_get(:@noise1)]
+  end
+
   def test_platform_height_key_overrides_implicit_model_height
     plat = entity(
       "classname" => "func_plat",

@@ -11,6 +11,10 @@ module Quake
       STATE_OPEN     = :open
       STATE_CLOSING  = :closing
       STATE_CLOSED   = :closed
+      FL_FLY          = 1
+      FL_SWIM         = 2
+      FL_MONSTER      = 32
+      FL_ONGROUND     = 512
 
       attr_reader :total_secrets, :found_secrets
 
@@ -172,6 +176,8 @@ module Quake
           true
         when "trigger_onlyregistered"
           touch_onlyregistered(ent, activator: activator)
+        when "trigger_monsterjump"
+          touch_monsterjump(ent, activator)
         else
           false
         end
@@ -635,6 +641,28 @@ module Quake
         ent.message = ""
         use_targets(ent, activator: activator)
         remove_entity(ent)
+        true
+      end
+
+      def touch_monsterjump(ent, activator)
+        return false unless activator
+        return false unless (activator.flags & (FL_MONSTER | FL_FLY | FL_SWIM)) == FL_MONSTER
+
+        movedir = ent.forward_vector
+        activator.velocity = Math::Vec3.new(
+          movedir.x * ent.speed,
+          movedir.y * ent.speed,
+          activator.velocity.z
+        )
+
+        return true if (activator.flags & FL_ONGROUND).zero?
+
+        activator.flags -= FL_ONGROUND
+        activator.velocity = Math::Vec3.new(
+          activator.velocity.x,
+          activator.velocity.y,
+          ent.height
+        )
         true
       end
 

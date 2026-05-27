@@ -9,7 +9,7 @@ module Quake
                   :model_index, :think_time, :state, :move_dir,
                   :target, :targetname, :speed, :wait, :lip, :health,
                   :height, :sounds, :message, :count, :spawnflags, :killtarget,
-                  :frame
+                  :frame, :flags, :velocity
 
     def initialize(properties = {})
       @properties = properties.dup
@@ -19,6 +19,7 @@ module Quake
 
       # Parse common fields
       @position = parse_vec3(@properties["origin"]) || Math::Vec3::ORIGIN
+      @velocity = parse_vec3(@properties["velocity"]) || Math::Vec3::ORIGIN
       @angle = (@properties["angle"] || "0").to_f
       @angles = parse_vec3(@properties["angles"]) || Math::Vec3::ORIGIN
 
@@ -48,6 +49,7 @@ module Quake
       @message = @properties["message"]
       @count = quake_int("count", default_count, zero_defaults_for: ["trigger_counter"])
       @frame = quake_int("frame", default_frame)
+      @flags = quake_int("flags", "0")
 
       # Runtime state
       @state = :idle

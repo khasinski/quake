@@ -1008,6 +1008,88 @@ class BrushEntitiesTest < Minitest::Test
     assert trigger.instance_variable_get(:@touch_disabled)
   end
 
+  def test_trigger_monsterjump_launches_grounded_walk_monster_like_quake
+    trigger = entity(
+      "classname" => "trigger_monsterjump",
+      "model" => "*1",
+      "angle" => "90",
+      "speed" => "320",
+      "height" => "480"
+    )
+    monster = entity(
+      "classname" => "monster_army",
+      "flags" => (Quake::Game::BrushEntities::FL_MONSTER | Quake::Game::BrushEntities::FL_ONGROUND).to_s,
+      "velocity" => "1 2 3"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [trigger, monster], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger, monster])
+    )
+
+    assert brush.touch_trigger(trigger, activator: monster)
+
+    assert_in_delta 0.0, monster.velocity.x
+    assert_in_delta 320.0, monster.velocity.y
+    assert_in_delta 480.0, monster.velocity.z
+    assert_equal Quake::Game::BrushEntities::FL_MONSTER, monster.flags
+  end
+
+  def test_trigger_monsterjump_airborne_monster_keeps_z_velocity_like_quake
+    trigger = entity(
+      "classname" => "trigger_monsterjump",
+      "model" => "*1",
+      "angle" => "0",
+      "speed" => "320",
+      "height" => "480"
+    )
+    monster = entity(
+      "classname" => "monster_army",
+      "flags" => Quake::Game::BrushEntities::FL_MONSTER.to_s,
+      "velocity" => "1 2 -90"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [trigger, monster], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger, monster])
+    )
+
+    assert brush.touch_trigger(trigger, activator: monster)
+
+    assert_equal Vec3.new(320.0, 0.0, -90.0), monster.velocity
+    assert_equal Quake::Game::BrushEntities::FL_MONSTER, monster.flags
+  end
+
+  def test_trigger_monsterjump_ignores_non_walking_monsters_like_quake
+    trigger = entity(
+      "classname" => "trigger_monsterjump",
+      "model" => "*1",
+      "angle" => "0"
+    )
+    player = entity("classname" => "player", "flags" => "0", "velocity" => "1 2 3")
+    flying_monster = entity(
+      "classname" => "monster_wizard",
+      "flags" => (Quake::Game::BrushEntities::FL_MONSTER | Quake::Game::BrushEntities::FL_FLY).to_s,
+      "velocity" => "4 5 6"
+    )
+    swimming_monster = entity(
+      "classname" => "monster_fish",
+      "flags" => (Quake::Game::BrushEntities::FL_MONSTER | Quake::Game::BrushEntities::FL_SWIM).to_s,
+      "velocity" => "7 8 9"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [trigger, player, flying_monster, swimming_monster],
+      level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger, player, flying_monster, swimming_monster])
+    )
+
+    refute brush.touch_trigger(trigger, activator: player)
+    refute brush.touch_trigger(trigger, activator: flying_monster)
+    refute brush.touch_trigger(trigger, activator: swimming_monster)
+
+    assert_equal Vec3.new(1.0, 2.0, 3.0), player.velocity
+    assert_equal Vec3.new(4.0, 5.0, 6.0), flying_monster.velocity
+    assert_equal Vec3.new(7.0, 8.0, 9.0), swimming_monster.velocity
+  end
+
   def test_health_trigger_multiple_is_not_fired_by_touch
     trigger = entity(
       "classname" => "trigger_multiple",

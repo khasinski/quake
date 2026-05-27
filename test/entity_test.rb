@@ -9,7 +9,9 @@ class EntityParserTest < Minitest::Test
       {
       "classname" "info_player_start"
       "origin" "480 -352 88"
+      "velocity" "10 20 30"
       "angle" "90"
+      "flags" "512"
       }
     ENT
 
@@ -19,7 +21,9 @@ class EntityParserTest < Minitest::Test
     assert_in_delta 480.0, ent.position.x
     assert_in_delta(-352.0, ent.position.y)
     assert_in_delta 88.0, ent.position.z
+    assert_equal Quake::Math::Vec3.new(10.0, 20.0, 30.0), ent.velocity
     assert_in_delta 90.0, ent.angle
+    assert_equal 512, ent.flags
   end
 
   def test_parses_multiple_entities

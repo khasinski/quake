@@ -486,9 +486,15 @@ module Quake
       end
 
       def apply_fall_damage
-        if @jump_flag < -300.0 && @player.on_ground &&
-           @player.water_type != Physics::CONTENTS_WATER
-          @player_state.take_damage(5, game_time: @game_time) if @jump_flag < -650.0
+        if @jump_flag < -300.0 && @player.on_ground
+          if @player.water_type == Physics::CONTENTS_WATER
+            @sound_events&.on_player(:water_land)
+          elsif @jump_flag < -650.0
+            @player_state.take_damage(5, game_time: @game_time)
+            @sound_events&.on_player(:land_hurt)
+          else
+            @sound_events&.on_player(:land)
+          end
         end
 
         @jump_flag = @player.velocity.z

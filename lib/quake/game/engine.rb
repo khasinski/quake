@@ -642,6 +642,8 @@ module Quake
             update_trap_shooter(ent) if ent.classname == "trap_shooter"
           when "fireball"
             update_fireball_emitter(ent) if ent.instance_variable_get(:@fireball_emitter)
+          when "misc_noisemaker"
+            update_noisemaker(ent)
           end
         end
       end
@@ -654,6 +656,8 @@ module Quake
             ent.think_time = @game_time + ent["nextthink"].to_f + ent.wait
           when "misc_fireball"
             setup_fireball_emitter(ent)
+          when "misc_noisemaker"
+            setup_noisemaker(ent)
           when "info_null", "air_bubbles"
             ent.instance_variable_set(:@removed, true)
           when "light"
@@ -674,6 +678,17 @@ module Quake
         return if ent.style < 32
 
         ent.lightstyle = (ent.spawnflags & 1) != 0 ? "a" : "m"
+      end
+
+      def setup_noisemaker(ent)
+        ent.think_time = @game_time + 0.1 + rand
+      end
+
+      def update_noisemaker(ent)
+        return if ent.think_time > @game_time
+
+        @sound_events&.on_misc_noisemaker(ent)
+        ent.think_time = @game_time + 0.5
       end
 
       def setup_teleport_destination(ent)

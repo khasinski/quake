@@ -130,6 +130,23 @@ class SoundEventsTest < Minitest::Test
     assert_empty mixer.played
   end
 
+  def test_misc_noisemaker_plays_quake_sound_burst
+    mixer = FakeMixer.new
+    events = Quake::Sound::Events.new(mixer)
+
+    events.on_misc_noisemaker(Struct.new(:classname).new("misc_noisemaker"))
+
+    assert_equal [
+      "enforcer/enfire.wav",
+      "enforcer/enfstop.wav",
+      "enforcer/sight1.wav",
+      "enforcer/sight2.wav",
+      "enforcer/sight3.wav",
+      "enforcer/sight4.wav",
+      "enforcer/pain1.wav"
+    ], mixer.played
+  end
+
   def test_pickup_sounds_defined
     assert Quake::Sound::Events::PICKUP_SOUNDS[:health]
     assert Quake::Sound::Events::PICKUP_SOUNDS[:weapon]

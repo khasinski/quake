@@ -535,6 +535,28 @@ class WeaponDamageTest < Minitest::Test
     assert bubbles.removed?
   end
 
+  def test_misc_noisemaker_uses_quake_initial_think_and_reschedule
+    engine = build_engine
+    sound_events = NoisemakerSoundEvents.new
+    noisemaker = Quake::Entity.new("classname" => "misc_noisemaker")
+    engine.instance_variable_set(:@entities, [noisemaker])
+    engine.instance_variable_set(:@sound_events, sound_events)
+
+    with_rand_sequence(engine, 0.25) { engine.send(:setup_misc_entities) }
+
+    assert_in_delta 0.35, noisemaker.think_time
+
+    engine.game_time = 0.34
+    engine.send(:update_triggered_misc_entities)
+    assert_empty sound_events.noisemakers
+
+    engine.game_time = 0.35
+    engine.send(:update_triggered_misc_entities)
+
+    assert_equal [noisemaker], sound_events.noisemakers
+    assert_in_delta 0.85, noisemaker.think_time
+  end
+
   def test_misc_fireball_spawns_quake_lava_ball_and_reschedules
     engine = build_engine
     emitter = Quake::Entity.new(
@@ -947,6 +969,18 @@ class WeaponDamageTest < Minitest::Test
       animation_frames: 1..6,
       kind: :bullets
     )
+  end
+
+  class NoisemakerSoundEvents
+    attr_reader :noisemakers
+
+    def initialize
+      @noisemakers = []
+    end
+
+    def on_misc_noisemaker(entity)
+      @noisemakers << entity
+    end
   end
 
   def axe_event

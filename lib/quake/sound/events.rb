@@ -51,6 +51,16 @@ module Quake
         "trigger_teleport" => ["ambience/hum1.wav", 0.5]
       }.freeze
 
+      NOISEMAKER_SOUNDS = [
+        "enforcer/enfire.wav",
+        "enforcer/enfstop.wav",
+        "enforcer/sight1.wav",
+        "enforcer/sight2.wav",
+        "enforcer/sight3.wav",
+        "enforcer/sight4.wav",
+        "enforcer/pain1.wav"
+      ].freeze
+
       def initialize(mixer)
         @mixer = mixer
       end
@@ -83,6 +93,12 @@ module Quake
 
         sound = entity.instance_variable_get(:@noise)
         @mixer.play(sound) if sound
+      end
+
+      def on_misc_noisemaker(_entity)
+        return unless @mixer&.loaded?
+
+        NOISEMAKER_SOUNDS.each { |sound| @mixer.play(sound) }
       end
 
       def on_ambient_entity(entity)

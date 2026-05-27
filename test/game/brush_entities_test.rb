@@ -71,6 +71,62 @@ class BrushEntitiesTest < Minitest::Test
     refute player_state.has_key?(:gold)
   end
 
+  def test_blocked_door_applies_quake_damage_and_reverses
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "dmg" => "6"
+    )
+    player_state = Quake::Game::PlayerState.new
+    brush = Quake::Game::BrushEntities.new(
+      [door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {}
+    )
+
+    brush.update(0.1, Vec3.new(32.0, 8.0, 8.0), player_state: player_state)
+    brush.update(0.1, Vec3.new(32.0, 8.0, 8.0), player_state: player_state)
+
+    assert_equal 94, player_state.health
+    assert_equal :closing, door.state
+  end
+
+  def test_blocked_key_door_with_negative_wait_does_not_reverse
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "spawnflags" => "8"
+    )
+    player_state = Quake::Game::PlayerState.new
+    player_state.add_key(:gold)
+    brush = Quake::Game::BrushEntities.new(
+      [door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {}
+    )
+
+    brush.update(0.1, Vec3.new(32.0, 8.0, 8.0), player_state: player_state)
+    brush.update(0.1, Vec3.new(32.0, 8.0, 8.0), player_state: player_state)
+
+    assert_equal 98, player_state.health
+    assert_equal :opening, door.state
+  end
+
+  def test_blocked_platform_applies_quake_crush_damage_and_reverses
+    plat = entity(
+      "classname" => "func_plat",
+      "model" => "*1",
+      "origin" => "0 0 64"
+    )
+    player_state = Quake::Game::PlayerState.new
+    brush = Quake::Game::BrushEntities.new(
+      [plat], level_with_model(size: Vec3.new(64.0, 64.0, 64.0)), {}
+    )
+    plat.instance_variable_set(:@triggered, true)
+
+    brush.update(0.1, Vec3.new(32.0, 32.0, 32.0), player_state: player_state)
+    brush.update(0.1, Vec3.new(32.0, 32.0, 32.0), player_state: player_state)
+
+    assert_equal 99, player_state.health
+    assert_equal :closing, plat.state
+  end
+
   def test_untargeted_platform_starts_at_bottom_using_model_height_minus_lip
     plat = entity(
       "classname" => "func_plat",

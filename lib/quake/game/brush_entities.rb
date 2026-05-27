@@ -38,7 +38,7 @@ module Quake
           when "func_door"
             update_door(ent, dt, player_pos, player_state)
           when "func_plat"
-            update_platform(ent, dt, player_pos)
+            update_platform(ent, dt, player_pos, player_state)
           when "func_button"
             update_button(ent, dt, player_pos)
           when "func_train"
@@ -243,6 +243,7 @@ module Quake
           end
         when STATE_OPENING
           move_toward(ent, ent.instance_variable_get(:@open_pos), dt)
+          door_blocked(ent, player_pos, player_state)
           if ent.instance_variable_get(:@move_fraction) >= 1.0
             ent.state = STATE_OPEN
             ent.think_time = ent.wait
@@ -254,13 +255,14 @@ module Quake
           end
         when STATE_CLOSING
           move_toward(ent, ent.instance_variable_get(:@closed_pos), dt)
+          door_blocked(ent, player_pos, player_state)
           if ent.instance_variable_get(:@move_fraction) >= 1.0
             ent.state = STATE_CLOSED
           end
         end
       end
 
-      def update_platform(ent, dt, player_pos)
+      def update_platform(ent, dt, player_pos, player_state = nil)
         case ent.state
         when STATE_IDLE
           model = @level.models[ent.model_index]
@@ -281,6 +283,7 @@ module Quake
           end
         when STATE_OPENING
           move_toward(ent, ent.instance_variable_get(:@open_pos), dt)
+          platform_blocked(ent, player_pos, player_state)
           if ent.instance_variable_get(:@move_fraction) >= 1.0
             ent.state = STATE_OPEN
             ent.think_time = ent.wait
@@ -292,6 +295,7 @@ module Quake
           end
         when STATE_CLOSING
           move_toward(ent, ent.instance_variable_get(:@closed_pos), dt)
+          platform_blocked(ent, player_pos, player_state)
           if ent.instance_variable_get(:@move_fraction) >= 1.0
             ent.state = STATE_IDLE
           end
@@ -381,6 +385,39 @@ module Quake
           player_pos.x <= ent.position.x + model.maxs.x &&
           player_pos.y >= ent.position.y + model.mins.y &&
           player_pos.y <= ent.position.y + model.maxs.y
+      end
+
+      def door_blocked(ent, player_pos, player_state)
+        return unless player_state&.alive?
+        return unless player_blocking_brush?(ent, player_pos)
+
+        damage = (ent["dmg"] || "2").to_f
+        player_state.take_damage(damage)
+        return if ent.wait.negative?
+
+        ent.state = ent.state == STATE_CLOSING ? STATE_OPENING : STATE_CLOSING
+        ent.instance_variable_set(:@move_fraction, 0.0)
+      end
+
+      def platform_blocked(ent, player_pos, player_state)
+        return unless player_state&.alive?
+        return unless player_blocking_brush?(ent, player_pos)
+
+        player_state.take_damage(1)
+        ent.state = ent.state == STATE_CLOSING ? STATE_OPENING : STATE_CLOSING
+        ent.instance_variable_set(:@move_fraction, 0.0)
+      end
+
+      def player_blocking_brush?(ent, player_pos)
+        model = @level.models[ent.model_index]
+        return false unless model
+
+        player_pos.x >= ent.position.x + model.mins.x &&
+          player_pos.x <= ent.position.x + model.maxs.x &&
+          player_pos.y >= ent.position.y + model.mins.y &&
+          player_pos.y <= ent.position.y + model.maxs.y &&
+          player_pos.z >= ent.position.z + model.mins.z &&
+          player_pos.z <= ent.position.z + model.maxs.z
       end
 
       def unlock_door?(ent, player_state)

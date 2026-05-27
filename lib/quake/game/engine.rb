@@ -58,6 +58,7 @@ module Quake
         @attack_pressed = false
         @attack_finished = 0.0
         @pending_changelevel = nil
+        @pending_changelevel_time = nil
         @current_map = nil
         @projectiles = []
         @environment_damage_time = 0.0
@@ -171,7 +172,9 @@ module Quake
         fire_weapon if @attack_pressed && @game_time >= @attack_finished
         update_triggered_misc_entities
         update_projectiles(dt)
-        run_pending_changelevel if @pending_changelevel
+        if @pending_changelevel && @game_time + 0.000001 >= @pending_changelevel_time.to_f
+          run_pending_changelevel
+        end
 
         # Viewmodel bob (before camera so bob is applied to camera too)
         if @viewmodel
@@ -387,7 +390,10 @@ module Quake
         raise "trigger_changelevel doesn't have map" if map.nil? || map.empty?
 
         trigger.instance_variable_set(:@touch_disabled, true)
-        @pending_changelevel ||= normalize_map_name(map)
+        unless @pending_changelevel
+          @pending_changelevel = normalize_map_name(map)
+          @pending_changelevel_time = @game_time.to_f + 0.1
+        end
       end
 
       def process_item_pickup_targets(event)
@@ -407,6 +413,7 @@ module Quake
       def run_pending_changelevel
         next_map = @pending_changelevel
         @pending_changelevel = nil
+        @pending_changelevel_time = nil
 
         # QuakeC changelevel_touch saves spawn parms and then Host_Changelevel
         # spawns the next server.  PlayerState is intentionally persistent in

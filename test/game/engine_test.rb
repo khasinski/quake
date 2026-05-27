@@ -26,6 +26,12 @@ class EngineTest < Minitest::Test
     engine.send(:handle_trigger, trigger)
     engine.tick(0.0)
 
+    assert_equal "maps/e1m1.bsp", engine.dump_state[:map]
+    engine.tick(0.09)
+
+    assert_equal "maps/e1m1.bsp", engine.dump_state[:map]
+    engine.tick(0.01)
+
     assert_equal "maps/e1m2.bsp", engine.dump_state[:map]
     assert_includes engine.player_state.weapons_owned, :rocket_launcher
     assert_equal 5, engine.player_state.ammo[:rockets]

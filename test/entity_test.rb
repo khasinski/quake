@@ -120,6 +120,18 @@ class EntityParserTest < Minitest::Test
     refute ent.damageable?
   end
 
+  def test_damageable_entity_clamps_overkill_health_to_quake_minimum
+    ent = Quake::Entity.new(
+      "classname" => "monster_army",
+      "health" => "8"
+    )
+
+    ent.take_damage(250)
+
+    assert_equal(-99.0, ent.health)
+    assert ent.removed?
+  end
+
   def test_monster_spawn_defaults_supply_quake_model_and_health
     army = Quake::Entity.new("classname" => "monster_army")
     dog = Quake::Entity.new("classname" => "monster_dog")

@@ -472,4 +472,10 @@ class PlayerStateTest < Minitest::Test
     assert_equal 0, @ps.armor
     assert_equal 0, @ps.armor_type
   end
+
+  def test_take_damage_clamps_overkill_health_to_quake_minimum
+    @ps.take_damage(250)
+
+    assert_equal(-99, @ps.health)
+  end
 end

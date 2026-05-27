@@ -349,6 +349,7 @@ module Quake
         @armor -= save
         take = (amount - save).ceil
         @health -= take
+        @health = -99 if @health < -99
         { take: take, save: save }
       end
 

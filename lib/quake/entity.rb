@@ -61,6 +61,7 @@ module Quake
       return 0.0 unless damageable?
 
       @health -= amount.to_f
+      @health = -99.0 if @health < -99.0
       @removed = true if @health <= 0
       amount.to_f
     end

@@ -79,6 +79,8 @@ module Quake
       # Check for pickups near player position. Returns array of pickup
       # event hashes (for sound/effect triggering).
       def check_pickups(player_pos, player_state, game_time: 0.0)
+        return [] unless player_state.alive?
+
         events = []
 
         @item_entities.each do |ent|

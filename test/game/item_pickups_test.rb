@@ -107,6 +107,18 @@ class ItemPickupsTest < Minitest::Test
     assert_equal 45, @ps.ammo[:shells]
   end
 
+  def test_dead_player_cannot_pick_up_items
+    ent = make_entity("item_shells", Vec3.new(0.0, 0.0, 0.0))
+    pickups = Quake::Game::ItemPickups.new([ent])
+    @ps.health = 0
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+
+    assert_empty events
+    refute pickups.picked_up?(ent)
+    assert_equal 25, @ps.ammo[:shells]
+  end
+
   def test_pickup_multiple_items
     shells = make_entity("item_shells", Vec3.new(0.0, 0.0, 0.0))
     nails = make_entity("item_spikes", Vec3.new(5.0, 0.0, 0.0))

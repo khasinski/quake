@@ -726,7 +726,10 @@ module Quake
         return true if ent.instance_variable_get(:@attack_finished).to_f > @time
 
         ent.instance_variable_set(:@attack_finished, @time + 2.0)
-        return true unless @registered
+        unless @registered
+          centerprint_use_message(activator, ent.message)
+          return true
+        end
 
         ent.message = ""
         use_targets(ent, activator: activator)

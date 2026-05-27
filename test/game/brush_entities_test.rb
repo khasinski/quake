@@ -1167,6 +1167,40 @@ class BrushEntitiesTest < Minitest::Test
     assert_in_delta 2.0, trigger.instance_variable_get(:@attack_finished)
   end
 
+  def test_trigger_onlyregistered_centerprints_unregistered_message_to_player_like_quake
+    trigger = entity(
+      "classname" => "trigger_onlyregistered",
+      "model" => "*1",
+      "message" => "You need the registered version"
+    )
+    player = entity("classname" => "player")
+    brush = Quake::Game::BrushEntities.new(
+      [trigger], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger])
+    )
+
+    assert brush.touch_trigger(trigger, activator: player)
+
+    assert_equal "You need the registered version", player.instance_variable_get(:@centerprint)
+  end
+
+  def test_trigger_onlyregistered_does_not_centerprint_non_player_activator_like_quake
+    trigger = entity(
+      "classname" => "trigger_onlyregistered",
+      "model" => "*1",
+      "message" => "You need the registered version"
+    )
+    monster = entity("classname" => "monster_army")
+    brush = Quake::Game::BrushEntities.new(
+      [trigger], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger])
+    )
+
+    assert brush.touch_trigger(trigger, activator: monster)
+
+    assert_nil monster.instance_variable_get(:@centerprint)
+  end
+
   def test_trigger_onlyregistered_throttles_unregistered_touches_like_quake
     trigger = entity(
       "classname" => "trigger_onlyregistered",

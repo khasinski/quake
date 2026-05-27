@@ -156,6 +156,12 @@ class EntityParserTest < Minitest::Test
     assert_equal 0.0, ent.wait
   end
 
+  def test_trap_shooter_wait_defaults_to_one_like_quake
+    ent = Quake::Entity.new("classname" => "trap_shooter", "wait" => "0")
+
+    assert_equal 1.0, ent.wait
+  end
+
   def test_damageable_entity_takes_damage_and_marks_removed_when_killed
     ent = Quake::Entity.new(
       "classname" => "monster_army",

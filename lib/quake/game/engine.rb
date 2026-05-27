@@ -76,6 +76,7 @@ module Quake
         @drown_damage = 2.0
         @drown_pain_finished = 0.0
         @jump_flag = 0.0
+        setup_misc_entities
 
         # Find player start
         player_ent = @entities.find { |e| e.classname == "info_player_start" }
@@ -626,14 +627,31 @@ module Quake
 
       def update_triggered_misc_entities
         @entities.each do |ent|
-          next unless ent.instance_variable_get(:@triggered)
-
           case ent.classname
-          when "trap_spikeshooter"
-            ent.instance_variable_set(:@triggered, false)
-            fire_spikeshooter(ent)
+          when "trap_spikeshooter", "trap_shooter"
+            if ent.instance_variable_get(:@triggered)
+              ent.instance_variable_set(:@triggered, false)
+              fire_spikeshooter(ent)
+            end
+            update_trap_shooter(ent) if ent.classname == "trap_shooter"
           end
         end
+      end
+
+      def setup_misc_entities
+        @entities.each do |ent|
+          next unless ent.classname == "trap_shooter"
+
+          ent.wait = 1.0 unless ent.wait.positive?
+          ent.think_time = @game_time + ent["nextthink"].to_f + ent.wait
+        end
+      end
+
+      def update_trap_shooter(ent)
+        return if ent.think_time > @game_time
+
+        fire_spikeshooter(ent)
+        ent.think_time = @game_time + ent.wait
       end
 
       def fire_spikeshooter(ent)

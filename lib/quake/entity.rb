@@ -38,7 +38,7 @@ module Quake
                              "trigger_push", "trigger_monsterjump"
                            ])
       @wait = quake_float("wait", default_wait, zero_defaults_for: [
-                            "func_door", "func_button", "trigger_multiple"
+                            "func_door", "func_button", "trigger_multiple", "trap_shooter"
                           ])
       @lip = quake_float("lip", default_lip, zero_defaults_for: ["func_door", "func_button"])
       @health = (@properties["health"] || default_health).to_f
@@ -132,6 +132,7 @@ module Quake
       when "trigger_multiple" then "0.2"
       when "trigger_once", "trigger_secret", "trigger_counter" then "-1"
       when "path_corner" then "0"
+      when "trap_shooter" then "1"
       else "3"
       end
     end

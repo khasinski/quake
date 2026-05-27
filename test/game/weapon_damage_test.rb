@@ -388,6 +388,35 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 18, projectile.damage
   end
 
+  def test_trap_shooter_fires_after_quake_wait_and_repeats
+    engine = build_engine
+    shooter = Quake::Entity.new(
+      "classname" => "trap_shooter",
+      "angle" => "90",
+      "wait" => "0.5",
+      "nextthink" => "0.25"
+    )
+    engine.instance_variable_set(:@entities, [shooter])
+    engine.send(:setup_misc_entities)
+
+    engine.game_time = 0.74
+    engine.send(:update_triggered_misc_entities)
+    assert_empty Array(engine.instance_variable_get(:@projectiles))
+
+    engine.game_time = 0.75
+    engine.send(:update_triggered_misc_entities)
+    projectile = engine.instance_variable_get(:@projectiles).first
+
+    assert_equal :spike, projectile.kind
+    assert_in_delta 500.0, projectile.velocity.y
+    assert_in_delta 1.25, shooter.think_time
+
+    engine.game_time = 1.25
+    engine.send(:update_triggered_misc_entities)
+
+    assert_equal 2, engine.instance_variable_get(:@projectiles).size
+  end
+
   def test_rocket_launcher_spawns_quake_projectile
     engine = build_engine
 

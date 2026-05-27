@@ -513,6 +513,47 @@ class BrushEntitiesTest < Minitest::Test
     refute trigger.instance_variable_get(:@touch_disabled)
   end
 
+  def test_trigger_multiple_treats_zero_wait_as_quake_default_wait
+    trigger = entity(
+      "classname" => "trigger_multiple",
+      "model" => "*1",
+      "wait" => "0"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [trigger], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger])
+    )
+
+    assert brush.touch_trigger(trigger, activator: trigger)
+
+    assert_in_delta 0.2, trigger.think_time
+    refute trigger.instance_variable_get(:@touch_disabled)
+  end
+
+  def test_trigger_multiple_with_negative_wait_removes_after_firing_like_quake
+    trigger = entity(
+      "classname" => "trigger_multiple",
+      "model" => "*1",
+      "target" => "door1",
+      "wait" => "-1"
+    )
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*2",
+      "targetname" => "door1"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [trigger, door], level_with_models(2, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger, door])
+    )
+
+    assert brush.touch_trigger(trigger, activator: trigger)
+
+    assert door.instance_variable_get(:@triggered)
+    assert trigger.instance_variable_get(:@touch_disabled)
+    assert trigger.instance_variable_get(:@removed)
+  end
+
   def test_use_targets_honors_killtarget
     trigger = entity(
       "classname" => "trigger_relay",

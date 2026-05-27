@@ -148,7 +148,12 @@ module Quake
           true
         when "trigger_multiple"
           use_targets(ent, activator: activator)
-          ent.think_time = ent.wait.positive? ? ent.wait : 0.2
+          if ent.wait.negative?
+            ent.instance_variable_set(:@touch_disabled, true)
+            ent.instance_variable_set(:@removed, true)
+          else
+            ent.think_time = ent.wait.positive? ? ent.wait : 0.2
+          end
           true
         else
           false

@@ -209,6 +209,7 @@ module Quake
       DOOR_START_OPEN = 1
       DOOR_GOLD_KEY = 8
       DOOR_SILVER_KEY = 16
+      DOOR_TOGGLE = 32
 
       def setup_door(ent, model)
         # Calculate move direction from angle
@@ -288,6 +289,13 @@ module Quake
       end
 
       def update_door(ent, dt, player_pos, player_state)
+        if toggle_door?(ent) && ent.instance_variable_get(:@triggered) &&
+           [STATE_OPENING, STATE_OPEN].include?(ent.state)
+          ent.instance_variable_set(:@triggered, false)
+          ent.state = STATE_CLOSING
+          ent.instance_variable_set(:@move_fraction, 0.0)
+        end
+
         case ent.state
         when STATE_IDLE, STATE_CLOSED
           # Check if player is near or if targeted
@@ -306,7 +314,7 @@ module Quake
           end
         when STATE_OPEN
           ent.think_time -= dt
-          if ent.think_time <= 0 && ent.wait >= 0
+          if ent.think_time <= 0 && ent.wait >= 0 && !toggle_door?(ent)
             ent.health = ent.instance_variable_get(:@max_health) if shootable_door?(ent)
             ent.instance_variable_set(:@shot_disabled, false)
             ent.state = STATE_CLOSING
@@ -595,6 +603,10 @@ module Quake
 
       def shootable_door?(ent)
         ent.classname == "func_door" && ent.instance_variable_get(:@max_health).to_f.positive?
+      end
+
+      def toggle_door?(ent)
+        ent.classname == "func_door" && (ent.spawnflags & DOOR_TOGGLE) != 0
       end
 
       def damage_button(ent, amount)

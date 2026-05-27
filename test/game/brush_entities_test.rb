@@ -172,6 +172,34 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal :opening, door.state
   end
 
+  def test_toggle_door_waits_open_until_triggered_again_like_quake
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "targetname" => "toggle",
+      "spawnflags" => "32",
+      "speed" => "56"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {}
+    )
+
+    door.instance_variable_set(:@triggered, true)
+    brush.update(0.1, Vec3.new(256.0, 256.0, 256.0))
+    brush.update(1.0, Vec3.new(256.0, 256.0, 256.0))
+
+    assert_equal :open, door.state
+
+    brush.update(10.0, Vec3.new(256.0, 256.0, 256.0))
+
+    assert_equal :open, door.state
+
+    door.instance_variable_set(:@triggered, true)
+    brush.update(0.1, Vec3.new(256.0, 256.0, 256.0))
+
+    assert_equal :closing, door.state
+  end
+
   def test_blocked_door_applies_quake_damage_and_reverses
     door = entity(
       "classname" => "func_door",

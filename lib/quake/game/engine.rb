@@ -859,7 +859,7 @@ module Quake
       end
 
       def damageable_brush_entity?(ent)
-        ent.classname.start_with?("trigger_") || ent.classname == "func_button"
+        ent.classname.start_with?("trigger_") || ent.classname == "func_button" || ent.classname == "func_door"
       end
 
       def ray_aabb(origin, dir, mins, maxs)

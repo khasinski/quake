@@ -167,6 +167,7 @@ module Quake
 
       def damage_brush_entity(ent, amount, activator: nil)
         return damage_button(ent, amount) if ent.classname == "func_button"
+        return damage_door(ent, amount) if ent.classname == "func_door"
         return false unless ["trigger_once", "trigger_multiple", "trigger_secret"].include?(ent.classname)
         return false unless ent.health.positive?
 
@@ -230,6 +231,7 @@ module Quake
           ent.instance_variable_set(:@closed_pos, pos1)
           ent.instance_variable_set(:@open_pos, pos2)
         end
+        ent.instance_variable_set(:@max_health, ent.health) if ent.health.positive?
 
         if (spawnflags & DOOR_SILVER_KEY) != 0
           ent.instance_variable_set(:@required_key, :silver)
@@ -291,7 +293,7 @@ module Quake
           # Check if player is near or if targeted
           near_player = near_entity?(ent, player_pos, 128.0)
           triggered = ent.instance_variable_get(:@triggered)
-          if triggered || (near_player && unlock_door?(ent, player_state))
+          if triggered || (!shootable_door?(ent) && near_player && unlock_door?(ent, player_state))
             ent.state = STATE_OPENING
             ent.instance_variable_set(:@triggered, false)
           end
@@ -305,6 +307,8 @@ module Quake
         when STATE_OPEN
           ent.think_time -= dt
           if ent.think_time <= 0 && ent.wait >= 0
+            ent.health = ent.instance_variable_get(:@max_health) if shootable_door?(ent)
+            ent.instance_variable_set(:@shot_disabled, false)
             ent.state = STATE_CLOSING
           end
         when STATE_CLOSING
@@ -589,8 +593,26 @@ module Quake
         ent.classname == "func_button" && ent.instance_variable_get(:@max_health).to_f.positive?
       end
 
+      def shootable_door?(ent)
+        ent.classname == "func_door" && ent.instance_variable_get(:@max_health).to_f.positive?
+      end
+
       def damage_button(ent, amount)
         return false unless shootable_button?(ent)
+        return true if ent.instance_variable_get(:@shot_disabled)
+
+        ent.health -= amount.to_f
+        return true if ent.health.positive?
+
+        ent.health = ent.instance_variable_get(:@max_health)
+        ent.instance_variable_set(:@shot_disabled, true)
+        ent.state = STATE_OPENING unless [STATE_OPENING, STATE_OPEN].include?(ent.state)
+        ent.instance_variable_set(:@move_fraction, 0.0)
+        true
+      end
+
+      def damage_door(ent, amount)
+        return false unless shootable_door?(ent)
         return true if ent.instance_variable_get(:@shot_disabled)
 
         ent.health -= amount.to_f

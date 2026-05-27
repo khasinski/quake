@@ -53,6 +53,7 @@ module Quake
         @pending_changelevel = nil
         @current_map = nil
         @projectiles = []
+        @environment_damage_time = 0.0
         @game_time = 0.0
       end
 
@@ -66,6 +67,7 @@ module Quake
         @entities = EntityParser.parse(@level.entities)
         @target_map = EntityParser.build_target_map(@entities)
         @projectiles = []
+        @environment_damage_time = 0.0
 
         # Find player start
         player_ent = @entities.find { |e| e.classname == "info_player_start" }
@@ -120,6 +122,7 @@ module Quake
 
         solid_brush = @entities.select(&:brush_entity?)
         @player.update(dt, @level, @keys, brush_entities: solid_brush)
+        apply_environment_damage
 
         # Item pickups
         events = @item_pickups.check_pickups(@player.position, @player_state, game_time: @game_time)
@@ -392,6 +395,23 @@ module Quake
         @player.velocity = trigger.forward_vector * trigger.speed * 10.0
         @player.on_ground = false
         trigger.instance_variable_set(:@removed, true) if (trigger.spawnflags & 1) != 0
+      end
+
+      def apply_environment_damage
+        return if @player.water_level.zero?
+        return unless @game_time > (@environment_damage_time || 0.0)
+
+        case @player.water_type
+        when Physics::CONTENTS_LAVA
+          delay = @player_state.powerup_active?(:biosuit, game_time: @game_time) ? 1.0 : 0.2
+          @environment_damage_time = @game_time + delay
+          @player_state.take_damage(10.0 * @player.water_level, game_time: @game_time)
+        when Physics::CONTENTS_SLIME
+          return if @player_state.powerup_active?(:biosuit, game_time: @game_time)
+
+          @environment_damage_time = @game_time + 1.0
+          @player_state.take_damage(4.0 * @player.water_level, game_time: @game_time)
+        end
       end
 
       def fire_weapon

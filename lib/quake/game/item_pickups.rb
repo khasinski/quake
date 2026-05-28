@@ -350,12 +350,14 @@ module Quake
         when :backpack
           return pickup_deathmatch_four_backpack(ps, ent, game_time: game_time) if deathmatch_four?
 
-          ps.add_backpack(
+          picked = ps.add_backpack(
             ammo: backpack_ammo(ent),
             weapon: backpack_weapon(ent),
             water_level: water_level,
             game_time: game_time
           )
+          apply_deathmatch_rocket_backpack_minimum(ps, ent) if picked
+          picked
         else
           false
         end
@@ -525,6 +527,14 @@ module Quake
 
       def backpack_weapon(ent)
         BACKPACK_WEAPONS[backpack_field(ent, :items)]
+      end
+
+      def apply_deathmatch_rocket_backpack_minimum(ps, ent)
+        return unless deathmatch_fast_ammo_respawn?
+        return unless [16, 32].include?(backpack_field(ent, :items))
+        return unless ps.ammo[:rockets] < 5
+
+        ps.ammo[:rockets] = 5
       end
 
       def pickup_deathmatch_four_backpack(ps, ent, game_time:)

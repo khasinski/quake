@@ -2407,6 +2407,7 @@ module Quake
           inflictor: explosion_inflictor,
           deathtype: projectile_radius_deathtype(projectile)
         )
+        play_temp_explosion_sound
         @particles&.explosion(explosion_effect_position(projectile, position))
       end
 
@@ -2787,7 +2788,12 @@ module Quake
         ent.instance_variable_set(:@takedamage, 0)
         ent.classname = "explo_box"
         apply_radius_damage(ent.position, 160.0, ignore: ent, attacker_player: false, attacker: ent, inflictor: ent)
+        play_temp_explosion_sound
         @particles&.explosion(ent.position + Math::Vec3.new(0.0, 0.0, 32.0))
+      end
+
+      def play_temp_explosion_sound
+        @sound_events&.on_weapon_fire(WeaponSound.new(sound: "weapons/r_exp3.wav"))
       end
 
       def ray_aabb(origin, dir, mins, maxs)

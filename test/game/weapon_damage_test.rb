@@ -149,6 +149,21 @@ class WeaponDamageTest < Minitest::Test
     assert target.health < 200.0
   end
 
+  def test_explobox_death_plays_quake_temp_explosion_sound
+    engine = build_engine
+    sound_events = FakeSoundEvents.new
+    box = Quake::Entity.new(
+      "classname" => "misc_explobox",
+      "origin" => "0 0 0"
+    )
+    engine.instance_variable_set(:@entities, [box])
+    engine.instance_variable_set(:@sound_events, sound_events)
+
+    engine.send(:damage_entity, box, 20.0)
+
+    assert_equal ["weapons/r_exp3.wav"], sound_events.weapon_sounds
+  end
+
   def test_explobox_radius_damage_does_not_apply_player_attacker_half_damage
     engine = build_engine
     box = Quake::Entity.new(
@@ -1868,6 +1883,17 @@ class WeaponDamageTest < Minitest::Test
     assert_vec3_in_delta Vec3.new(42.0, 0.0, 16.0), particles.explosions.first, 0.05
   end
 
+  def test_rocket_explosion_plays_quake_temp_explosion_sound
+    engine = build_engine(level: blocked_level)
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@sound_events, sound_events)
+
+    engine.send(:fire_rocket, rocket_event)
+    engine.send(:update_projectiles, 0.1)
+
+    assert_equal ["weapons/r_exp3.wav"], sound_events.weapon_sounds
+  end
+
   def test_rocket_splash_applies_quake_half_damage_to_attacker
     engine = build_engine(level: blocked_level)
 
@@ -2167,6 +2193,18 @@ class WeaponDamageTest < Minitest::Test
     assert_same engine.player_state, target.instance_variable_get(:@enemy)
     assert_equal "grenade", target.instance_variable_get(:@deathtype)
     assert_empty engine.instance_variable_get(:@projectiles)
+  end
+
+  def test_grenade_explosion_plays_quake_temp_explosion_sound
+    engine = build_engine
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@sound_events, sound_events)
+
+    engine.send(:fire_grenade, grenade_event)
+    engine.game_time = 2.5
+    engine.send(:update_projectiles, 0.0)
+
+    assert_equal ["weapons/r_exp3.wav"], sound_events.weapon_sounds
   end
 
   def test_grenade_splash_applies_quake_half_damage_to_attacker

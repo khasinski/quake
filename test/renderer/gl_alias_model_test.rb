@@ -172,6 +172,15 @@ class GLAliasModelTest < Minitest::Test
     )
   end
 
+  def test_alias_shadedot_matches_glquake_yaw_quantized_normal_table
+    shadedot = Quake::Renderer::GLAliasModel.alias_shadedot(yaw: 0.0, normal_index: 0)
+    next_yaw_shadedot = Quake::Renderer::GLAliasModel.alias_shadedot(yaw: 22.5, normal_index: 0)
+
+    assert_in_delta 1.23, shadedot, 0.005
+    assert_in_delta 1.26, next_yaw_shadedot, 0.005
+    assert_equal 1.0, Quake::Renderer::GLAliasModel.alias_shadedot(yaw: 0.0, normal_index: 162)
+  end
+
   def test_alias_render_uses_glquake_shading_and_texture_env
     renderer = Quake::Renderer::GLAliasModel.allocate
     frame = Quake::Mdl::Frame.new(
@@ -227,15 +236,16 @@ class GLAliasModelTest < Minitest::Test
     ) do
       renderer.render(frame_index: 0, ambient_light: 128.0, shade_light: 64.0)
     end
+    expected_light = Quake::Renderer::GLAliasModel.alias_shadedot(yaw: 0.0, normal_index: 0) * 0.32
 
     assert_equal [
       :push,
       [:shade, GL::SMOOTH],
       [:texenv, GL::MODULATE],
       :begin,
-      [:color, 0.32, 0.32, 0.32],
-      [:color, 0.32, 0.32, 0.32],
-      [:color, 0.32, 0.32, 0.32],
+      [:color, expected_light, expected_light, expected_light],
+      [:color, expected_light, expected_light, expected_light],
+      [:color, expected_light, expected_light, expected_light],
       :end,
       [:texenv, GL::REPLACE],
       [:shade, GL::FLAT],

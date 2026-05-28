@@ -670,15 +670,24 @@ class ItemPickupsTest < Minitest::Test
   end
 
   def test_powerup_pickup_uses_quake_regen_delays
-    quad = make_entity("item_artifact_super_damage", Vec3.new(0.0, 0.0, 0.0))
-    ring = make_entity("item_artifact_invisibility", Vec3.new(100.0, 0.0, 0.0))
+    quad = make_entity("item_artifact_super_damage", Vec3.new(0.0, 0.0, 0.0), "model" => "progs/quaddama.mdl")
+    ring = make_entity("item_artifact_invisibility", Vec3.new(100.0, 0.0, 0.0), "model" => "progs/invisibl.mdl")
+    [quad, ring].each { |ent| ent.instance_variable_set(:@solid, 1) }
     pickups = Quake::Game::ItemPickups.new([quad, ring])
 
     pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 5.0)
     pickups.check_pickups(Vec3.new(100.0, 0.0, 0.0), @ps, game_time: 5.0)
 
+    assert_equal "", quad["model"]
+    assert_equal "", ring["model"]
+    assert_equal 0, quad.instance_variable_get(:@solid)
+    assert_equal 0, ring.instance_variable_get(:@solid)
+    assert_equal "progs/quaddama.mdl", quad.instance_variable_get(:@mdl)
+    assert_equal "progs/invisibl.mdl", ring.instance_variable_get(:@mdl)
     assert_equal 65.0, quad.think_time
     assert_equal 305.0, ring.think_time
+    assert_equal :sub_regen, quad.instance_variable_get(:@think)
+    assert_equal :sub_regen, ring.instance_variable_get(:@think)
   end
 
   def test_powerup_pickup_uses_spawned_quake_items_field

@@ -237,6 +237,7 @@ module Quake
         return unless @enable_render
 
         @world_renderer.update(dt) if @world_renderer.respond_to?(:update)
+        @lightmap&.update(@game_time, lightstyles: current_lightstyles)
         @particles&.update(dt)
 
         render

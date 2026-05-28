@@ -28,7 +28,7 @@ module Quake
         63 => "a"
       }.freeze
 
-      LightmapInfo = Data.define(:gl_texture, :s_offset, :t_offset, :width, :height)
+      LightmapInfo = Data.define(:gl_texture, :block_index, :s_offset, :t_offset, :width, :height)
 
       attr_reader :face_lightmaps # face_index -> LightmapInfo
 
@@ -39,6 +39,8 @@ module Quake
         @block_textures = []    # GL texture ids for each block
         @block_allocated = []   # row allocation per block column
         @block_pixels = []      # RGBA pixel data per block
+        @face_lightmap_faces = {}
+        @uploaded = false
         @lightstyles = self.class.default_lightstyles
         Array(lightstyles).each_with_index { |map, style| @lightstyles[style] = map if map }
         animate_lightstyles(0.0)
@@ -68,6 +70,27 @@ module Quake
           @lightstyle_values[style] = (map.getbyte(frame % map.length) - "a".ord) * 22
         end
         @lightstyle_values
+      end
+
+      def update(time, lightstyles: nil)
+        self.lightstyles = lightstyles if lightstyles
+        old_values = @lightstyle_values || Array.new(MAX_LIGHTSTYLES, 256)
+        new_values = animate_lightstyles(time)
+        changed_styles = (0...MAX_LIGHTSTYLES).select { |style| old_values[style] != new_values[style] }
+        return false if changed_styles.empty?
+
+        changed_blocks = {}
+        @face_lightmap_faces.each do |face_index, face|
+          next unless face_uses_styles?(face, changed_styles)
+
+          info = @face_lightmaps[face_index]
+          next unless info
+
+          write_face_lightmap(face, info)
+          changed_blocks[info.block_index] = true
+        end
+        upload_changed_blocks(changed_blocks.keys) if @uploaded
+        !changed_blocks.empty?
       end
 
       def build_all
@@ -214,7 +237,7 @@ module Quake
         extents = calc_extents(face)
         return unless extents
 
-        tex_min_s, tex_min_t, extent_s, extent_t = extents
+        _tex_min_s, _tex_min_t, extent_s, extent_t = extents
         lm_width = (extent_s / 16) + 1
         lm_height = (extent_t / 16) + 1
 
@@ -224,12 +247,23 @@ module Quake
         @extents_cache ||= {}
         @extents_cache[face_index] = extents
 
-        # Read lightmap data from lighting lump
-        lm_size = lm_width * lm_height
+        block_idx, s_off, t_off = find_space(lm_width, lm_height)
+        info = LightmapInfo.new(
+          gl_texture: nil,
+          block_index: block_idx,
+          s_offset: s_off, t_offset: t_off,
+          width: lm_width, height: lm_height
+        )
+
+        @face_lightmaps[face_index] = info
+        @face_lightmap_faces[face_index] = face
+        write_face_lightmap(face, info)
+      end
+
+      def write_face_lightmap(face, info)
+        lm_size = info.width * info.height
         lighting = @level.lighting
         offset = face.light_offset
-
-        # Accumulate light from all styles
         blocklights = Array.new(lm_size, 0)
 
         4.times do |style_idx|
@@ -237,7 +271,6 @@ module Quake
           break if style == 255 # end of styles
 
           scale = @lightstyle_values.fetch(style, 256)
-
           lm_size.times do |j|
             byte = lighting.getbyte(offset + j)
             blocklights[j] += byte * scale if byte
@@ -245,19 +278,15 @@ module Quake
           offset += lm_size
         end
 
-        # Find space in lightmap atlas
-        block_idx, s_off, t_off = find_space(lm_width, lm_height)
-
-        # Write pixels into atlas block
-        pixels = @block_pixels[block_idx]
-        lm_height.times do |row|
-          lm_width.times do |col|
-            src_idx = row * lm_width + col
+        pixels = @block_pixels[info.block_index]
+        info.height.times do |row|
+          info.width.times do |col|
+            src_idx = row * info.width + col
             # Shift right 7 (overbright by 2x) to match Quake's gamma
             val = (blocklights[src_idx] >> 7).clamp(0, 255)
 
-            dst_x = s_off + col
-            dst_y = t_off + row
+            dst_x = info.s_offset + col
+            dst_y = info.t_offset + row
             dst_idx = (dst_y * LIGHTMAP_BLOCK_WIDTH + dst_x) * 4
             pixels.setbyte(dst_idx, val)
             pixels.setbyte(dst_idx + 1, val)
@@ -265,12 +294,24 @@ module Quake
             pixels.setbyte(dst_idx + 3, 255)
           end
         end
+      end
 
-        @face_lightmaps[face_index] = LightmapInfo.new(
-          gl_texture: block_idx, # Will be replaced with actual GL id after upload
-          s_offset: s_off, t_offset: t_off,
-          width: lm_width, height: lm_height
-        )
+      def face_uses_styles?(face, changed_styles)
+        face.styles.any? { |style| style != 255 && changed_styles.include?(style) }
+      end
+
+      def upload_changed_blocks(block_indices)
+        block_indices.each do |block_index|
+          info = @face_lightmaps.values.find { |face_info| face_info.block_index == block_index }
+          next unless info&.gl_texture
+
+          GL.BindTexture(GL::TEXTURE_2D, info.gl_texture)
+          GL.TexSubImage2D(
+            GL::TEXTURE_2D, 0, 0, 0,
+            LIGHTMAP_BLOCK_WIDTH, LIGHTMAP_BLOCK_HEIGHT,
+            GL::RGBA, GL::UNSIGNED_BYTE, @block_pixels[block_index]
+          )
+        end
       end
 
       def upload_blocks
@@ -294,11 +335,13 @@ module Quake
         # Update face lightmap infos with actual GL texture ids
         @face_lightmaps.each do |face_index, info|
           @face_lightmaps[face_index] = LightmapInfo.new(
-            gl_texture: gl_ids[info.gl_texture],
+            gl_texture: gl_ids[info.block_index],
+            block_index: info.block_index,
             s_offset: info.s_offset, t_offset: info.t_offset,
             width: info.width, height: info.height
           )
         end
+        @uploaded = true
       end
     end
   end

@@ -893,6 +893,7 @@ class WeaponDamageTest < Minitest::Test
 
   def test_triggered_trap_spikeshooter_fires_quake_spike
     engine = build_engine
+    sound_events = FakeSoundEvents.new
     shooter = Quake::Entity.new(
       "classname" => "trap_spikeshooter",
       "origin" => "10 20 30",
@@ -900,6 +901,7 @@ class WeaponDamageTest < Minitest::Test
     )
     shooter.instance_variable_set(:@triggered, true)
     engine.instance_variable_set(:@entities, [shooter])
+    engine.instance_variable_set(:@sound_events, sound_events)
     engine.send(:setup_misc_entities)
 
     engine.send(:update_triggered_misc_entities)
@@ -912,6 +914,7 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 9, projectile.damage
     assert_same shooter, projectile.owner
     refute shooter.instance_variable_get(:@triggered)
+    assert_equal ["weapons/spike2.wav"], sound_events.weapon_sounds
   end
 
   def test_trap_spikeshooter_sets_quake_movedir_use_and_clears_angles
@@ -968,6 +971,7 @@ class WeaponDamageTest < Minitest::Test
 
   def test_triggered_trap_spikeshooter_laser_uses_quake_velocity_and_damage
     engine = build_engine
+    sound_events = FakeSoundEvents.new
     shooter = Quake::Entity.new(
       "classname" => "trap_spikeshooter",
       "spawnflags" => "2",
@@ -975,6 +979,7 @@ class WeaponDamageTest < Minitest::Test
     )
     shooter.instance_variable_set(:@triggered, true)
     engine.instance_variable_set(:@entities, [shooter])
+    engine.instance_variable_set(:@sound_events, sound_events)
     engine.send(:setup_misc_entities)
 
     engine.send(:update_triggered_misc_entities)
@@ -990,6 +995,7 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 2, projectile.solid
     assert_equal 8, projectile.effects
     assert_same shooter, projectile.owner
+    assert_equal ["enforcer/enfire.wav"], sound_events.weapon_sounds
   end
 
   def test_trap_projectile_ignores_owner_touch_like_quake

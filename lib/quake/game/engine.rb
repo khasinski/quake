@@ -1957,6 +1957,7 @@ module Quake
         laser = (ent.spawnflags & 2) != 0
         superspike = (ent.spawnflags & 1) != 0
         move_dir = ent.move_dir == Math::Vec3::ORIGIN ? ent.forward_vector : ent.move_dir
+        @sound_events&.on_weapon_fire(WeaponSound.new(sound: laser ? "enforcer/enfire.wav" : "weapons/spike2.wav"))
         @projectiles << Projectile.new(
           kind: laser ? :laser : (superspike ? :super_spike : :spike),
           position: ent.position,

@@ -110,7 +110,7 @@ module Quake
             regen_item(ent)
             events << { classname: ent.classname, type: :respawn, entity: ent, sound: SUB_REGEN_SOUND }
           when :item_megahealth_rot
-            update_megahealth_item(ent, game_time, player_state)
+            update_megahealth_item(ent, game_time)
           end
         end
         events
@@ -205,8 +205,8 @@ module Quake
         @picked_up.delete(ent.object_id)
       end
 
-      def update_megahealth_item(ent, game_time, player_state)
-        owner = player_state || ent.instance_variable_get(:@owner)
+      def update_megahealth_item(ent, game_time)
+        owner = ent.instance_variable_get(:@owner)
         if owner && owner.health > PlayerState::MAX_HEALTH
           owner.health -= 1
           ent.think_time = game_time.to_f + 1.0

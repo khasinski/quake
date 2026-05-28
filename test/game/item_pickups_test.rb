@@ -130,6 +130,23 @@ class ItemPickupsTest < Minitest::Test
     assert_equal 28.0, ent.think_time
   end
 
+  def test_megahealth_rot_uses_quake_owner_instead_of_update_player_state
+    ent = make_entity("item_health", Vec3.new(0.0, 0.0, 0.0), "spawnflags" => "2")
+    pickups = Quake::Game::ItemPickups.new([ent])
+    other = Quake::Game::PlayerState.new
+
+    pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 2.0)
+
+    @ps.health = 150
+    other.health = 175
+    pickups.update(7.0, player_state: other)
+
+    assert_equal 149, @ps.health
+    assert_equal 175, other.health
+    assert_equal :item_megahealth_rot, ent.instance_variable_get(:@think)
+    assert_equal 8.0, ent.think_time
+  end
+
   def test_pickup_health_uses_spawned_quake_noise
     ent = make_entity("item_health", Vec3.new(0.0, 0.0, 0.0))
     ent.instance_variable_set(:@noise, "items/custom_health.wav")

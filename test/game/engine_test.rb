@@ -288,6 +288,25 @@ class EngineTest < Minitest::Test
     end
   end
 
+  def test_setup_misc_entities_applies_quake_start_item_think_state
+    engine = Quake::Game::Engine.allocate
+    health = Quake::Entity.new("classname" => "item_health")
+    armor = Quake::Entity.new("classname" => "item_armor1")
+    weapon = Quake::Entity.new("classname" => "weapon_nailgun")
+    backpack = Quake::Entity.new("classname" => "item_backpack")
+    engine.instance_variable_set(:@game_time, 3.0)
+    engine.instance_variable_set(:@entities, [health, armor, weapon, backpack])
+
+    engine.send(:setup_misc_entities)
+
+    [health, armor, weapon].each do |ent|
+      assert_equal 3.2, ent.think_time
+      assert_equal :place_item, ent.instance_variable_get(:@think)
+    end
+    assert_equal 0.0, backpack.think_time
+    assert_nil backpack.instance_variable_get(:@think)
+  end
+
   def test_trigger_teleport_moves_player_to_destination_with_quakec_offset_and_velocity
     engine = build_engine
     skip "pak0.pak not found" unless engine

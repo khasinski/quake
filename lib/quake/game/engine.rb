@@ -16,6 +16,16 @@ module Quake
         quad: :quad_expiring
       }.freeze
 
+      START_ITEM_CLASSNAMES = %w[
+        item_health item_armor1 item_armor2 item_armorInv
+        weapon_supershotgun weapon_nailgun weapon_supernailgun
+        weapon_grenadelauncher weapon_rocketlauncher weapon_lightning
+        item_shells item_spikes item_rockets item_cells item_weapon
+        item_key1 item_key2 item_sigil
+        item_artifact_invulnerability item_artifact_envirosuit
+        item_artifact_invisibility item_artifact_super_damage
+      ].freeze
+
       attr_reader :pak, :palette, :wad, :window, :level, :entities,
                   :player, :player_state, :camera,
                   :viewmodel, :hud, :particles, :sound_events,
@@ -901,7 +911,18 @@ module Quake
           when "info_teleport_destination"
             setup_teleport_destination(ent)
           end
+
+          setup_start_item(ent) if start_item?(ent)
         end
+      end
+
+      def start_item?(ent)
+        START_ITEM_CLASSNAMES.include?(ent.classname)
+      end
+
+      def setup_start_item(ent)
+        ent.think_time = (@game_time || 0.0) + 0.2
+        ent.instance_variable_set(:@think, :place_item)
       end
 
       def setup_key_item(ent)

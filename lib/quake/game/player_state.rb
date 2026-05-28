@@ -491,6 +491,7 @@ module Quake
         @view_offset = DEFAULT_VIEW_OFFSET
         @weapon_model = nil
         @face_anim_time = 0.0
+        @show_hostile = 0.0
         @weapon_gettime.clear
         clear_temporary_powerups
       end

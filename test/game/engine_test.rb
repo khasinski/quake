@@ -239,6 +239,24 @@ class EngineTest < Minitest::Test
     assert_equal 0.0, engine.instance_variable_get(:@bonus_cshift_percent)
   end
 
+  def test_quake_damage_flash_cshift_decays_at_view_palette_rate
+    engine = Quake::Game::Engine.allocate
+    engine.instance_variable_set(
+      :@damage_cshift,
+      Quake::Renderer::GLViewBlend::CShift.new(color: [255, 0, 0], percent: 90.0)
+    )
+
+    engine.send(:update_view_cshifts, 0.2)
+
+    shift = engine.instance_variable_get(:@damage_cshift)
+    assert_equal [255, 0, 0], shift.color
+    assert_equal 60.0, shift.percent
+
+    engine.send(:update_view_cshifts, 1.0)
+
+    assert_equal 0.0, engine.instance_variable_get(:@damage_cshift).percent
+  end
+
   def test_item_pickup_feedback_happens_before_quake_sub_usetargets
     log = []
     engine = Quake::Game::Engine.allocate
@@ -1862,6 +1880,43 @@ class EngineTest < Minitest::Test
 
     assert_empty player_state.powerup_finished
     assert_equal 0, player_state.effects
+  end
+
+  def test_damage_player_triggers_quake_damage_view_flash
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.armor = 100
+    player_state.armor_type = 2
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, FakeSoundEvents.new)
+    engine.game_time = 1.0
+
+    engine.stub(:rand, 0.0) { engine.send(:damage_player, 10) }
+
+    shift = engine.instance_variable_get(:@damage_cshift)
+    assert_equal [200, 100, 100], shift.color
+    assert_equal 30.0, shift.percent
+  end
+
+  def test_current_view_blend_includes_quake_damage_cshift
+    engine = Quake::Game::Engine.allocate
+    engine.game_time = 2.0
+    engine.instance_variable_set(:@player_state, Quake::Game::PlayerState.new)
+    engine.instance_variable_set(:@camera, Quake::Camera.new)
+    engine.instance_variable_set(:@bonus_cshift_percent, 0.0)
+    engine.instance_variable_set(
+      :@damage_cshift,
+      Quake::Renderer::GLViewBlend::CShift.new(color: [255, 0, 0], percent: 30.0)
+    )
+
+    engine.stub(:point_contents, Quake::Physics::CONTENTS_EMPTY) do
+      blend = engine.send(:current_view_blend)
+
+      assert_in_delta 1.0, blend[0], 0.0001
+      assert_in_delta 0.0, blend[1], 0.0001
+      assert_in_delta 0.0, blend[2], 0.0001
+      assert_in_delta 30.0 / 255.0, blend[3], 0.0001
+    end
   end
 
   def test_lethal_damage_drops_quake_backpack_with_player_ammo_and_weapon

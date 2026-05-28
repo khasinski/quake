@@ -54,6 +54,33 @@ class GLViewBlendTest < Minitest::Test
     assert_equal 50.0, shift.percent
   end
 
+  def test_damage_cshift_matches_quake_blood_only_damage
+    shift = Quake::Renderer::GLViewBlend.damage_cshift(armor: 0, blood: 5)
+
+    assert_equal [255, 0, 0], shift.color
+    assert_equal 30.0, shift.percent
+  end
+
+  def test_damage_cshift_matches_quake_armor_and_mixed_colors
+    armor = Quake::Renderer::GLViewBlend.damage_cshift(armor: 20, blood: 5)
+    mixed = Quake::Renderer::GLViewBlend.damage_cshift(armor: 5, blood: 20)
+
+    assert_equal [200, 100, 100], armor.color
+    assert_equal 37.5, armor.percent
+    assert_equal [220, 50, 50], mixed.color
+    assert_equal 37.5, mixed.percent
+  end
+
+  def test_damage_cshift_accumulates_and_clamps_like_quake
+    shift = Quake::Renderer::GLViewBlend.damage_cshift(
+      armor: 80,
+      blood: 80,
+      current_percent: 100
+    )
+
+    assert_equal 150.0, shift.percent
+  end
+
   def test_calc_blend_matches_glquake_accumulation
     blend = Quake::Renderer::GLViewBlend.calc_blend(
       [

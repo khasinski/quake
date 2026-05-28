@@ -115,6 +115,7 @@ module Quake
         @ring_idle_sound_finished = 0.0
         @powerup_warning_finished = {}
         @bonus_cshift_percent = 0.0
+        @damage_cshift = Renderer::GLViewBlend::CShift.new(color: [0, 0, 0], percent: 0.0)
         @jump_flag = 0.0
         @game_time = 0.0
       end
@@ -137,6 +138,7 @@ module Quake
         @drown_pain_finished = 0.0
         @player_in_water = false
         @bonus_cshift_percent = 0.0
+        @damage_cshift = Renderer::GLViewBlend::CShift.new(color: [0, 0, 0], percent: 0.0)
         @attack_finished = @game_time
         @jump_flag = 0.0
         setup_misc_entities
@@ -821,6 +823,7 @@ module Quake
 
         was_alive = @player_state.alive?
         result = @player_state.take_damage(amount, game_time: @game_time)
+        trigger_damage_flash(result)
         if was_alive && !@player_state.alive?
           drop_player_powerups
           drop_player_backpack
@@ -2762,7 +2765,7 @@ module Quake
         Renderer::GLViewBlend.calc_blend(
           [
             Renderer::GLViewBlend.contents_cshift(contents),
-            Renderer::GLViewBlend::CShift.new(color: [0, 0, 0], percent: 0),
+            @damage_cshift || Renderer::GLViewBlend::CShift.new(color: [0, 0, 0], percent: 0),
             Renderer::GLViewBlend.bonus_cshift(@bonus_cshift_percent.to_f),
             Renderer::GLViewBlend.powerup_cshift(@player_state, game_time: @game_time.to_f)
           ]
@@ -2776,6 +2779,23 @@ module Quake
 
       def update_view_cshifts(dt)
         @bonus_cshift_percent = [@bonus_cshift_percent.to_f - dt.to_f * 100.0, 0.0].max
+        damage = @damage_cshift || Renderer::GLViewBlend::CShift.new(color: [0, 0, 0], percent: 0.0)
+        @damage_cshift = Renderer::GLViewBlend::CShift.new(
+          color: damage.color,
+          percent: [damage.percent.to_f - dt.to_f * 150.0, 0.0].max
+        )
+      end
+
+      def trigger_damage_flash(result)
+        armor = result[:save].to_f
+        blood = result[:take].to_f
+        return if armor <= 0.0 && blood <= 0.0
+
+        @damage_cshift = Renderer::GLViewBlend.damage_cshift(
+          armor: armor,
+          blood: blood,
+          current_percent: @damage_cshift&.percent.to_f
+        )
       end
 
       def build_dynamic_lights

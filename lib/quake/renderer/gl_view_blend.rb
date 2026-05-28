@@ -14,6 +14,9 @@ module Quake
       SLIME_CSHIFT = CShift.new(color: [0, 25, 5], percent: 150)
       LAVA_CSHIFT = CShift.new(color: [255, 80, 0], percent: 150)
       BONUS_COLOR = [215, 186, 69].freeze
+      DAMAGE_ARMOR_COLOR = [200, 100, 100].freeze
+      DAMAGE_MIXED_COLOR = [220, 50, 50].freeze
+      DAMAGE_BLOOD_COLOR = [255, 0, 0].freeze
 
       def self.contents_cshift(contents)
         case contents
@@ -44,6 +47,22 @@ module Quake
 
       def self.bonus_cshift(percent)
         CShift.new(color: BONUS_COLOR, percent: percent.to_f.clamp(0.0, 50.0))
+      end
+
+      def self.damage_cshift(armor:, blood:, current_percent: 0.0)
+        armor = armor.to_f
+        blood = blood.to_f
+        count = blood * 0.5 + armor * 0.5
+        count = 10.0 if count < 10.0
+        percent = (current_percent.to_f + 3.0 * count).clamp(0.0, 150.0)
+        color = if armor > blood
+                  DAMAGE_ARMOR_COLOR
+                elsif armor.positive?
+                  DAMAGE_MIXED_COLOR
+                else
+                  DAMAGE_BLOOD_COLOR
+                end
+        CShift.new(color: color, percent: percent)
       end
 
       def self.calc_blend(cshifts, cshift_percent: 100.0)

@@ -2135,6 +2135,7 @@ module Quake
               explode_projectile(projectile, trace.end_pos)
               next
             elsif laser_projectile?(projectile)
+              play_laser_impact_sound
               @particles&.gunshot(laser_impact_position(projectile, trace.end_pos), count: 5)
               next
             elsif spike_projectile?(projectile)
@@ -2187,6 +2188,7 @@ module Quake
             @particles&.gunshot(position, count: 1)
           end
         elsif laser_projectile?(projectile)
+          play_laser_impact_sound
           impact = laser_impact_position(projectile, position)
           if ent.health.positive?
             ent.instance_variable_set(:@deathtype, "laser")
@@ -2196,7 +2198,7 @@ module Quake
               attacker: projectile.owner,
               inflictor: touch_inflictor
             )
-            @particles&.blood(impact, count: 1)
+            @particles&.blood(impact, count: 15)
           else
             @particles&.gunshot(impact, count: 5)
           end
@@ -2223,6 +2225,10 @@ module Quake
 
       def laser_projectile?(projectile)
         projectile.kind == :laser
+      end
+
+      def play_laser_impact_sound
+        @sound_events&.on_weapon_fire(WeaponSound.new(sound: "enforcer/enfstop.wav"))
       end
 
       def laser_impact_position(projectile, position)

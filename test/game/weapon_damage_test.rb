@@ -1075,6 +1075,7 @@ class WeaponDamageTest < Minitest::Test
   def test_laser_projectile_blood_uses_quake_backed_off_impact_position
     engine = build_engine
     particles = FakeParticles.new
+    sound_events = FakeSoundEvents.new
     target = Quake::Entity.new(
       "classname" => "monster_army",
       "origin" => "100 0 0",
@@ -1099,18 +1100,22 @@ class WeaponDamageTest < Minitest::Test
       owner: nil
     )
     engine.instance_variable_set(:@projectiles, [projectile])
+    engine.instance_variable_set(:@sound_events, sound_events)
 
     engine.send(:update_projectiles, 0.2)
 
     assert_equal 1, particles.bloods.size
     assert_vec3_in_delta Vec3.new(76.0, 0.0, 0.0), particles.bloods.first.fetch(:position)
-    assert_equal 1, particles.bloods.first.fetch(:count)
+    assert_equal 15, particles.bloods.first.fetch(:count)
+    assert_equal ["enforcer/enfstop.wav"], sound_events.weapon_sounds
   end
 
   def test_laser_projectile_wall_puff_uses_quake_backed_off_position_and_count
     engine = build_engine(level: blocked_level)
     particles = FakeParticles.new
+    sound_events = FakeSoundEvents.new
     engine.instance_variable_set(:@particles, particles)
+    engine.instance_variable_set(:@sound_events, sound_events)
     projectile = Quake::Game::Engine::Projectile.new(
       kind: :laser,
       position: Vec3::ORIGIN,
@@ -1134,6 +1139,7 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 1, particles.gunshots.size
     assert_vec3_in_delta Vec3.new(42.0, 0.0, 0.0), particles.gunshots.first.fetch(:position), 0.05
     assert_equal 5, particles.gunshots.first.fetch(:count)
+    assert_equal ["enforcer/enfstop.wav"], sound_events.weapon_sounds
   end
 
   def test_laser_projectile_removes_on_solid_trigger_touch_like_quake

@@ -949,6 +949,39 @@ class EngineTest < Minitest::Test
     assert_equal 30.0, bystander.health
   end
 
+  def test_trigger_teleport_skips_zero_health_takedamage_entity_at_destination_like_quake
+    engine = Quake::Game::Engine.allocate
+    engine.instance_variable_set(:@player, Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN))
+    engine.instance_variable_set(:@player_state, Quake::Game::PlayerState.new)
+    engine.instance_variable_set(:@camera, Quake::Camera.new)
+    engine.instance_variable_set(:@particles, FakeParticles.new)
+    engine.game_time = 1.0
+    trigger = Quake::Entity.new(
+      "classname" => "trigger_teleport",
+      "target" => "tele_dest"
+    )
+    dest = Quake::Entity.new(
+      "classname" => "info_teleport_destination",
+      "targetname" => "tele_dest",
+      "origin" => "100 200 300",
+      "angles" => "0 90 0"
+    )
+    corpse = Quake::Entity.new(
+      "classname" => "info_notnull",
+      "origin" => "100 200 327",
+      "health" => "0",
+      "takedamage" => "1"
+    )
+    engine.instance_variable_set(:@entities, [trigger, dest, corpse])
+    engine.instance_variable_set(:@target_map, Quake::EntityParser.build_target_map(engine.entities))
+
+    engine.send(:teleport_trigger, trigger)
+
+    refute corpse.removed?
+    assert_equal 0.0, corpse.health
+    assert_nil corpse.instance_variable_get(:@enemy)
+  end
+
   def test_trigger_teleport_destination_splash_uses_quake_forward_offset
     engine = Quake::Game::Engine.allocate
     engine.instance_variable_set(:@player, Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN))

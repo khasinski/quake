@@ -563,6 +563,7 @@ module Quake
 
         @entities.each do |ent|
           next unless ent.damageable?
+          next if ent.health.to_f.zero?
 
           ent_mins, ent_maxs = damageable_bounds(ent)
           next unless ent_mins && ent_maxs

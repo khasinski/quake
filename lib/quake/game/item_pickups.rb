@@ -159,7 +159,6 @@ module Quake
       def regen_item(ent)
         ent.properties["model"] = ent.instance_variable_get(:@mdl).to_s
         ent.instance_variable_set(:@solid, 1)
-        ent.instance_variable_set(:@think, nil)
         ent.think_time = 0.0
         ent.instance_variable_set(:@respawn_sound, SUB_REGEN_SOUND)
         @picked_up.delete(ent.object_id)

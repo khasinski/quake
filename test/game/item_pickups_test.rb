@@ -53,6 +53,7 @@ class ItemPickupsTest < Minitest::Test
     refute pickups.picked_up?(ent)
     assert_equal "maps/b_shell0.bsp", ent["model"]
     assert_equal 1, ent.instance_variable_get(:@solid)
+    assert_equal :sub_regen, ent.instance_variable_get(:@think)
     assert_equal "items/itembk2.wav", ent.instance_variable_get(:@respawn_sound)
     assert_equal "items/itembk2.wav", events.fetch(0).fetch(:sound)
   end

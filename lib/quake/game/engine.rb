@@ -615,7 +615,11 @@ module Quake
       end
 
       def trigger_movedir(trigger)
-        trigger.move_dir == Math::Vec3::ORIGIN ? trigger.forward_vector : trigger.move_dir
+        return trigger.move_dir if trigger.move_dir != Math::Vec3::ORIGIN
+        return trigger.forward_vector if trigger["angles"] && trigger["angles"].split.map(&:to_f) != [0.0, 0.0, 0.0]
+        return trigger.forward_vector if trigger["angle"] && trigger["angle"].to_f != 0.0
+
+        Math::Vec3::ORIGIN
       end
 
       def apply_environment_damage

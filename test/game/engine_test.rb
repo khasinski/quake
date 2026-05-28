@@ -1494,6 +1494,23 @@ class EngineTest < Minitest::Test
     engine&.shutdown
   end
 
+  def test_trigger_push_without_direction_uses_quake_zero_movedir
+    engine = build_engine
+    skip "pak0.pak not found" unless engine
+
+    engine.load_map("maps/e1m1.bsp")
+    engine.player.velocity = Quake::Math::Vec3.new(1.0, 2.0, 3.0)
+    trigger = Quake::Entity.new(
+      "classname" => "trigger_push"
+    )
+
+    engine.send(:handle_trigger, trigger)
+
+    assert_equal Quake::Math::Vec3::ORIGIN, engine.player.velocity
+  ensure
+    engine&.shutdown
+  end
+
   def test_trigger_push_uses_quake_inittrigger_movedir
     engine = build_engine
     skip "pak0.pak not found" unless engine

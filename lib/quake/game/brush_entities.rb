@@ -393,7 +393,7 @@ module Quake
       def setup_monsterjump_trigger(ent)
         ent.speed = 200.0 unless ent["speed"]
         ent.height = 200.0 unless ent["height"]
-        if ent.angles == Math::Vec3::ORIGIN && ent["angle"].nil?
+        if ent.angles == Math::Vec3::ORIGIN && (!ent["angle"] || ent["angle"].to_f.zero?)
           ent.angles = Math::Vec3.new(0.0, 360.0, 0.0)
         end
         setup_init_trigger(ent)
@@ -1882,7 +1882,11 @@ module Quake
       end
 
       def trigger_movedir(ent)
-        ent.move_dir == Math::Vec3::ORIGIN ? ent.forward_vector : ent.move_dir
+        return ent.move_dir if ent.move_dir != Math::Vec3::ORIGIN
+        return ent.forward_vector if ent["angles"] && ent["angles"].split.map(&:to_f) != [0.0, 0.0, 0.0]
+        return ent.forward_vector if ent["angle"] && ent["angle"].to_f != 0.0
+
+        Math::Vec3::ORIGIN
       end
 
       def trigger_model_index(ent)

@@ -3093,7 +3093,9 @@ class BrushEntitiesTest < Minitest::Test
 
     assert brush.touch_trigger(trigger, activator: monster)
 
-    assert_equal Vec3.new(320.0, 0.0, -90.0), monster.velocity
+    assert_in_delta 320.0, monster.velocity.x
+    assert_in_delta 0.0, monster.velocity.y
+    assert_in_delta(-90.0, monster.velocity.z)
     assert_equal Quake::Game::BrushEntities::FL_MONSTER, monster.flags
   end
 
@@ -3172,11 +3174,28 @@ class BrushEntitiesTest < Minitest::Test
     assert_in_delta 0.0, grenade.velocity.z
   end
 
+  def test_trigger_push_without_authored_direction_uses_quake_zero_movedir
+    trigger = entity(
+      "classname" => "trigger_push",
+      "model" => "*1",
+      "speed" => "500"
+    )
+    grenade = entity("classname" => "grenade", "velocity" => "1 2 3")
+    brush = Quake::Game::BrushEntities.new(
+      [trigger, grenade], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger, grenade])
+    )
+
+    assert brush.touch_trigger(trigger, activator: grenade)
+
+    assert_equal Vec3::ORIGIN, grenade.velocity
+  end
+
   def test_trigger_push_pushes_living_entity_and_removes_push_once_like_quake
     trigger = entity(
       "classname" => "trigger_push",
       "model" => "*1",
-      "angle" => "0",
+      "angle" => "90",
       "speed" => "300",
       "spawnflags" => "1"
     )
@@ -3188,7 +3207,9 @@ class BrushEntitiesTest < Minitest::Test
 
     assert brush.touch_trigger(trigger, activator: monster)
 
-    assert_equal Vec3.new(3000.0, 0.0, 0.0), monster.velocity
+    assert_in_delta 0.0, monster.velocity.x
+    assert_in_delta 3000.0, monster.velocity.y
+    assert_in_delta 0.0, monster.velocity.z
     assert trigger.removed?
     assert trigger.instance_variable_get(:@touch_disabled)
   end

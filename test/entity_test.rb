@@ -12,6 +12,7 @@ class EntityParserTest < Minitest::Test
       "velocity" "10 20 30"
       "angle" "90"
       "flags" "512"
+      "effects" "32"
       }
     ENT
 
@@ -24,6 +25,7 @@ class EntityParserTest < Minitest::Test
     assert_equal Quake::Math::Vec3.new(10.0, 20.0, 30.0), ent.velocity
     assert_in_delta 90.0, ent.angle
     assert_equal 512, ent.flags
+    assert_equal 32, ent.effects
   end
 
   def test_parses_multiple_entities

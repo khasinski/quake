@@ -9,7 +9,7 @@ module Quake
                   :model_index, :think_time, :state, :move_dir,
                   :target, :targetname, :speed, :wait, :lip, :health,
                   :height, :sounds, :message, :count, :spawnflags, :killtarget,
-                  :frame, :skin, :flags, :velocity, :style, :lightstyle
+                  :frame, :skin, :flags, :effects, :velocity, :style, :lightstyle
 
     def initialize(properties = {})
       @properties = properties.dup
@@ -51,6 +51,7 @@ module Quake
       @frame = quake_int("frame", default_frame)
       @skin = quake_int("skin", default_skin)
       @flags = quake_int("flags", "0")
+      @effects = quake_int("effects", "0") if @properties.key?("effects")
       @style = quake_int("style", default_style, zero_defaults_for: ["light_fluorospark"])
 
       # Runtime state

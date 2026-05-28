@@ -26,15 +26,26 @@ module Quake
         [(s + 0.5) / skin_width, (t + 0.5) / skin_height]
       end
 
+      def self.resolve_frame_entry(entry, time: 0.0)
+        case entry
+        when Mdl::Frame
+          entry
+        when Mdl::FrameGroup
+          interval = entry.intervals.first.to_f
+          pose = (time.to_f / interval).to_i % entry.frames.size
+          entry.frames[pose]
+        end
+      end
+
       # Render the model at a given frame (interpolation between two frames).
       # frame_index: current frame number
       # lerp: 0.0-1.0 interpolation factor to next frame
       # position: Vec3 world position
       # yaw: rotation angle in degrees
       def render(frame_index:, lerp: 0.0, position: Math::Vec3::ORIGIN, yaw: 0.0, pitch: 0.0,
-                 scale: 1.0, skin_index: 0)
-        frame = resolve_frame(frame_index)
-        next_frame = resolve_frame(frame_index + 1)
+                 scale: 1.0, skin_index: 0, time: 0.0)
+        frame = resolve_frame(frame_index, time: time)
+        next_frame = resolve_frame(frame_index + 1, time: time)
 
         GL.PushMatrix
         GL.Translatef(position.x, position.y, position.z)
@@ -90,13 +101,10 @@ module Quake
 
       private
 
-      def resolve_frame(index)
+      def resolve_frame(index, time: 0.0)
         return nil if @model.frames.empty?
         entry = @model.frames[index % @model.frames.size]
-        case entry
-        when Mdl::Frame then entry
-        when Mdl::FrameGroup then entry.frames[0] # first frame of group
-        end
+        self.class.resolve_frame_entry(entry, time: time)
       end
 
       def upload_skins

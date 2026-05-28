@@ -3488,6 +3488,34 @@ class EngineTest < Minitest::Test
     assert_equal [:death5], sound_events.player_events
   end
 
+  def test_player_death_animation_random_rolls_match_quake_frame_sequences
+    sequences = {
+      0.00 => (50..60).to_a,
+      0.20 => (61..69).to_a,
+      0.40 => (70..84).to_a,
+      0.55 => (85..93).to_a,
+      0.80 => (94..102).to_a
+    }
+
+    sequences.each do |roll, frames|
+      engine = Quake::Game::Engine.allocate
+      player_state = Quake::Game::PlayerState.new
+      player_state.health = 1
+      player_state.current_weapon = :shotgun
+      player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+      engine.instance_variable_set(:@player_state, player_state)
+      engine.instance_variable_set(:@player, player)
+      engine.game_time = 7.0
+
+      engine.stub(:rand, roll) { engine.send(:select_player_death_animation) }
+
+      assert_equal frames.fetch(0), player.instance_variable_get(:@frame)
+      assert_equal frames, player.instance_variable_get(:@death_animation_frames)
+      assert_equal 0, player.instance_variable_get(:@death_animation_index)
+      assert_in_delta 7.1, player.instance_variable_get(:@nextthink)
+    end
+  end
+
   def test_axe_death_starts_quake_axdeth_sequence
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new

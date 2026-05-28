@@ -4,6 +4,15 @@ require_relative "../test_helper"
 require_relative "../../lib/quake/renderer/gl_hud"
 
 class GLHudTest < Minitest::Test
+  def test_draw_inventory_draws_quake_inventory_bar_background
+    hud = TestHud.new
+    player_state = Quake::Game::PlayerState.new
+
+    hud.draw_test_sbar(player_state, time: 20.0)
+
+    assert_includes hud.pics, [0, 24, "ibar"]
+  end
+
   def test_draw_inventory_uses_quake_active_and_owned_weapon_icons
     hud = TestHud.new
     player_state = Quake::Game::PlayerState.new

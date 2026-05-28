@@ -135,6 +135,8 @@ module Quake
       end
 
       def draw_inventory(ps, time: 0.0)
+        draw_pic(0, SBAR_HEIGHT, "ibar")
+
         WEAPON_ICONS.each_with_index do |(weapon, icon), index|
           next unless ps.weapons_owned.include?(weapon)
 
@@ -305,6 +307,7 @@ module Quake
 
         # Status bar background
         upload_wad_pic("sbar")
+        upload_wad_pic("ibar")
         upload_wad_pic("scorebar")
 
         # Big numbers (0-9) and alternate (red) numbers

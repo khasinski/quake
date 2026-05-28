@@ -637,6 +637,38 @@ class EngineTest < Minitest::Test
     engine&.shutdown
   end
 
+  def test_quake_teleport_time_blocks_backward_movement_until_expired
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player.instance_variable_set(:@teleport_time, 12.7)
+    keys = { SDL::SCANCODE_S => true, SDL::SCANCODE_A => true }
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@keys, keys)
+    engine.game_time = 12.0
+
+    movement_keys = engine.send(:quake_player_movement_keys)
+
+    refute movement_keys[SDL::SCANCODE_S]
+    assert movement_keys[SDL::SCANCODE_A]
+    assert keys[SDL::SCANCODE_S]
+
+    engine.game_time = 12.8
+
+    assert_same keys, engine.send(:quake_player_movement_keys)
+  end
+
+  def test_quake_teleport_time_preserves_neutral_forward_input
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player.instance_variable_set(:@teleport_time, 12.7)
+    keys = { SDL::SCANCODE_W => true, SDL::SCANCODE_S => true }
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@keys, keys)
+    engine.game_time = 12.0
+
+    assert_same keys, engine.send(:quake_player_movement_keys)
+  end
+
   def test_trigger_teleport_uses_destination_mangle_not_angle_key_like_quake
     engine = build_engine
     skip "pak0.pak not found" unless engine

@@ -937,9 +937,18 @@ module Quake
         return if @player_state.deadflag == PlayerState::DEAD_DYING
 
         play_jump_sounds
-        @player.update(dt, @level, @keys, brush_entities: solid_brush)
+        @player.update(dt, @level, quake_player_movement_keys, brush_entities: solid_brush)
         apply_fall_damage
         apply_environment_damage
+      end
+
+      def quake_player_movement_keys
+        keys = @keys || {}
+        teleport_time = @player.instance_variable_get(:@teleport_time).to_f
+        return keys unless @game_time.to_f < teleport_time
+        return keys if keys[SDL::SCANCODE_W] || !keys[SDL::SCANCODE_S]
+
+        keys.merge(SDL::SCANCODE_S => false)
       end
 
       def player_death_think

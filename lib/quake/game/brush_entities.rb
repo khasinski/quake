@@ -987,6 +987,7 @@ module Quake
         if ent.instance_variable_get(:@move_fraction) >= 1.0
           ent.state = STATE_OPEN
           ent.think_time = ent.wait.nonzero? ? ent.wait : 0.1
+          play_brush_noise(ent, :@noise) if ent.wait.nonzero?
         end
       end
 
@@ -1003,6 +1004,7 @@ module Quake
         mins = ent.instance_variable_get(:@train_mins) || Math::Vec3::ORIGIN
         ent.instance_variable_set(:@open_pos, target.position - mins)
         ent.instance_variable_set(:@move_fraction, 0.0)
+        play_brush_noise(ent, :@noise1)
         ent.state = STATE_OPENING
       end
 

@@ -1962,6 +1962,46 @@ class BrushEntitiesTest < Minitest::Test
                  [ratchet.instance_variable_get(:@noise), ratchet.instance_variable_get(:@noise1)]
   end
 
+  def test_train_plays_quake_start_and_wait_noises
+    relay = entity("classname" => "trigger_relay", "target" => "train1")
+    train = entity(
+      "classname" => "func_train",
+      "model" => "*1",
+      "target" => "corner1",
+      "targetname" => "train1",
+      "sounds" => "1",
+      "speed" => "100"
+    )
+    corner1 = entity(
+      "classname" => "path_corner",
+      "targetname" => "corner1",
+      "target" => "corner2",
+      "origin" => "0 0 0"
+    )
+    corner2 = entity(
+      "classname" => "path_corner",
+      "targetname" => "corner2",
+      "target" => "corner1",
+      "origin" => "100 0 0",
+      "wait" => "2"
+    )
+    sound_events = TriggerSoundEvents.new
+    brush = Quake::Game::BrushEntities.new(
+      [relay, train, corner1, corner2], level_with_model(size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([relay, train, corner1, corner2]), sound_events: sound_events
+    )
+
+    brush.use_targets(relay, activator: relay)
+    brush.update(1.0, Vec3::ORIGIN)
+    brush.update(2.0, Vec3::ORIGIN)
+
+    assert_equal [
+      "plats/train1.wav",
+      "plats/train2.wav",
+      "plats/train1.wav"
+    ], sound_events.trigger_sounds
+  end
+
   def test_func_train_requires_quake_target_on_spawn
     train = entity(
       "classname" => "func_train",

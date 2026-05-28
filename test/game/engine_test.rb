@@ -3130,6 +3130,25 @@ class EngineTest < Minitest::Test
     assert_equal ["weapons/guncock.wav"], sound_events.weapon_sounds
   end
 
+  def test_fire_weapon_keeps_quake_ammo_in_deathmatch_four
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player_state = Quake::Game::PlayerState.new
+    sound_events = FakeSoundEvents.new
+    engine.deathmatch = 4
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.instance_variable_set(:@attack_finished, 0.0)
+    engine.game_time = 10.0
+
+    engine.send(:fire_weapon)
+
+    assert_equal 25, player_state.ammo[:shells]
+    assert_in_delta 10.5, engine.instance_variable_get(:@attack_finished)
+    assert_equal ["weapons/guncock.wav"], sound_events.weapon_sounds
+  end
+
   def test_fire_weapon_applies_quake_small_weapon_punch
     engine = Quake::Game::Engine.allocate
     player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)

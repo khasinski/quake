@@ -365,6 +365,14 @@ class PlayerStateTest < Minitest::Test
     assert_equal :axe, @ps.current_weapon
   end
 
+  def test_fire_shotgun_keeps_quake_ammo_in_deathmatch_four
+    event = @ps.fire_current_weapon(deathmatch: 4)
+
+    assert_equal :shotgun, event.weapon
+    assert_equal 25, @ps.ammo[:shells]
+    assert_equal 0.5, @ps.current_weapon_cooldown
+  end
+
   def test_fire_super_shotgun_matches_quakec_parameters
     @ps.give_weapon(:super_shotgun, ammo_type: :shells, ammo_amount: 0)
 
@@ -390,6 +398,18 @@ class PlayerStateTest < Minitest::Test
     assert_equal "weapons/guncock.wav", event.sound
     assert_equal 6, event.pellets
     assert_equal 0, @ps.ammo[:shells]
+    assert_equal :super_shotgun, @ps.current_weapon
+    assert_equal 0.7, @ps.current_weapon_cooldown
+  end
+
+  def test_fire_super_shotgun_fallback_keeps_quake_ammo_in_deathmatch_four
+    @ps.give_weapon(:super_shotgun, ammo_type: :shells, ammo_amount: 0)
+    @ps.ammo[:shells] = 1
+
+    event = @ps.fire_current_weapon(deathmatch: 4)
+
+    assert_equal :shotgun, event.weapon
+    assert_equal 1, @ps.ammo[:shells]
     assert_equal :super_shotgun, @ps.current_weapon
     assert_equal 0.7, @ps.current_weapon_cooldown
   end

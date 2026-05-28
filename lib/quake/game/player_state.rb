@@ -252,7 +252,7 @@ module Quake
         ammo_type.nil? || @ammo[ammo_type] >= fire[:ammo_cost]
       end
 
-      def fire_current_weapon(water_level: 0)
+      def fire_current_weapon(water_level: 0, deathmatch: 0)
         weapon, fire = effective_fire_definition
         return nil unless fire
         unless can_fire_current_weapon?
@@ -261,7 +261,7 @@ module Quake
         end
 
         ammo_type = fire[:ammo_type]
-        @ammo[ammo_type] -= fire[:ammo_cost] if ammo_type
+        @ammo[ammo_type] -= fire[:ammo_cost] if ammo_type && deathmatch.to_i != 4
 
         FireResult.new(
           weapon: weapon,

@@ -213,8 +213,8 @@ module Quake
           @player.position, @player_state, game_time: @game_time, water_level: @player.water_level
         )
         events.each do |evt|
-          process_item_pickup_targets(evt)
           process_item_pickup_feedback(evt)
+          process_item_pickup_targets(evt)
         end
 
         if player_postthink_active?

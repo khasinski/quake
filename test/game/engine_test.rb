@@ -224,6 +224,39 @@ class EngineTest < Minitest::Test
     assert_equal ["items/armor1.wav"], sound_events.pickup_sounds
   end
 
+  def test_item_pickup_feedback_happens_before_quake_sub_usetargets
+    log = []
+    engine = Quake::Game::Engine.allocate
+    item = Quake::Entity.new(
+      "classname" => "item_health",
+      "origin" => "0 0 0",
+      "target" => "relay"
+    )
+    target = Quake::Entity.new(
+      "classname" => "info_notnull",
+      "targetname" => "relay"
+    )
+    entities = [item, target]
+    player_state = Quake::Game::PlayerState.new
+    player_state.health = 50
+    player_state.view_offset = Quake::Math::Vec3::ORIGIN
+    engine.game_time = 0.0
+    engine.instance_variable_set(:@enable_render, false)
+    engine.instance_variable_set(:@entities, entities)
+    engine.instance_variable_set(:@player, Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN))
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@keys, {})
+    engine.instance_variable_set(:@camera, Quake::Camera.new)
+    engine.instance_variable_set(:@item_pickups, Quake::Game::ItemPickups.new([item]))
+    engine.instance_variable_set(:@sound_events, OrderedSoundEvents.new(log))
+    engine.instance_variable_set(:@brush_game, OrderedBrushGame.new(log, target))
+
+    engine.tick(0.1)
+
+    assert_equal [:pickup, :bonus_flash, :targets], log
+    assert target.instance_variable_get(:@triggered)
+  end
+
   def test_setup_ambient_sounds_forwards_map_entities_to_sound_events
     engine = Quake::Game::Engine.allocate
     ambient = Quake::Entity.new("classname" => "ambient_drone")
@@ -2195,6 +2228,39 @@ class EngineTest < Minitest::Test
 
     def use_targets(source, activator:)
       @used = [source, activator]
+    end
+  end
+
+  class OrderedSoundEvents
+    def initialize(log)
+      @log = log
+    end
+
+    def on_pickup(_event)
+      @log << :pickup
+    end
+
+    def on_player(event)
+      @log << event
+    end
+  end
+
+  class OrderedBrushGame
+    def initialize(log, target)
+      @log = log
+      @target = target
+    end
+
+    def update(*, **); end
+
+    def check_triggers(*, **); end
+
+    def snap_to_platform(*, **); end
+
+    def use_targets(source, activator:)
+      @log << :targets
+      source.instance_variable_set(:@ordered_activator, activator)
+      @target.instance_variable_set(:@triggered, true)
     end
   end
 end

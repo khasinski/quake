@@ -2997,6 +2997,20 @@ class EngineTest < Minitest::Test
     assert_equal :rocket_launcher, player_state.current_weapon
   end
 
+  def test_no_ammo_weapon_switch_keeps_quake_axe
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.give_weapon(:rocket_launcher, ammo_type: :rockets, ammo_amount: 5)
+    player_state.current_weapon = :axe
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@attack_finished, 10.0)
+    engine.game_time = 10.01
+
+    engine.send(:check_no_ammo_weapon_switch)
+
+    assert_equal :axe, player_state.current_weapon
+  end
+
   def test_fire_weapon_skips_dead_player_like_quake_prethink
     engine = Quake::Game::Engine.allocate
     player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)

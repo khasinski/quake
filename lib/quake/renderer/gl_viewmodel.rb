@@ -73,7 +73,8 @@ module Quake
           lerp: 0.0,
           position: pos,
           yaw: camera.yaw,
-          pitch: camera.pitch
+          pitch: -camera.pitch,
+          roll: camera.roll
         )
 
         GL.DepthRange(0.0, 1.0)

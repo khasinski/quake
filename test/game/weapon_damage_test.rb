@@ -55,6 +55,27 @@ class WeaponDamageTest < Minitest::Test
     assert_vec3_in_delta Vec3.new(46.0, 0.0, 15.2), particles.gunshots.first.fetch(:position), 0.05
   end
 
+  def test_shotgun_puffs_on_solid_non_damageable_entity_like_quake
+    engine = build_engine
+    particles = FakeParticles.new
+    blocker = Quake::Entity.new(
+      "classname" => "func_illusionary",
+      "origin" => "48 0 0"
+    )
+    blocker.instance_variable_set(:@solid, 2)
+    blocker.instance_variable_set(:@takedamage, 0)
+    engine.instance_variable_set(:@particles, particles)
+    engine.instance_variable_set(:@entities, [blocker])
+
+    engine.send(:fire_bullets, fire_event(pellets: 2, spread_x: 0.0, spread_y: 0.0))
+
+    assert_empty particles.bloods
+    assert_equal 1, particles.gunshots.size
+    assert_equal 2, particles.gunshots.first.fetch(:count)
+    assert_vec3_in_delta Vec3.new(28.0, 0.0, 15.2), particles.gunshots.first.fetch(:position)
+    refute blocker.removed?
+  end
+
   def test_world_trace_blocks_entity_damage
     engine = build_engine(level: blocked_level)
     target = Quake::Entity.new(

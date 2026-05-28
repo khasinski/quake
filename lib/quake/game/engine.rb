@@ -1465,7 +1465,8 @@ module Quake
         aim_trace = Physics::HullTrace.trace_world_and_entities(
           @level, src, src + @player.forward * event.range, solid_brush, hull_num: 0
         )
-        puff_position = aim_trace.end_pos - @player.forward * 4.0
+        aim_entity_hit = trace_bullet_touch_entity(src, @player.forward, event.range * aim_trace.fraction)
+        puff_position = ((aim_entity_hit&.last) || aim_trace.end_pos) - @player.forward * 4.0
 
         event.pellets.times do
           dir = @player.forward +
@@ -1475,12 +1476,16 @@ module Quake
           trace = Physics::HullTrace.trace_world_and_entities(
             @level, src, src + dir * event.range, solid_brush, hull_num: 0
           )
-          entity_hit = trace_damageable_entity(src, dir, event.range * trace.fraction)
+          entity_hit = trace_bullet_touch_entity(src, dir, event.range * trace.fraction)
           if entity_hit
             ent, hit_pos = entity_hit
-            multi_damage[ent] += player_damage(event.damage)
-            blood_position = hit_pos - dir * 4.0
-            blood_count += 1
+            if ent.damageable?
+              multi_damage[ent] += player_damage(event.damage)
+              blood_position = hit_pos - dir * 4.0
+              blood_count += 1
+            else
+              puff_count += 1
+            end
             next
           end
 
@@ -1783,6 +1788,30 @@ module Quake
       end
 
       def trace_axe_touch_entity(src, dir, max_dist)
+        best_ent = nil
+        best_t = max_dist
+
+        @entities.each do |ent|
+          next if ent.removed?
+          next unless ent.damageable? || ent.instance_variable_get(:@solid).to_i.positive?
+
+          mins, maxs = damageable_bounds(ent)
+          next unless mins && maxs
+
+          hit_t = ray_aabb(src, dir, mins, maxs)
+          next unless hit_t
+          next if hit_t.negative? || hit_t > best_t
+
+          best_ent = ent
+          best_t = hit_t
+        end
+
+        return nil unless best_ent
+
+        [best_ent, src + dir * best_t]
+      end
+
+      def trace_bullet_touch_entity(src, dir, max_dist)
         best_ent = nil
         best_t = max_dist
 

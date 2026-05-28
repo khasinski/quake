@@ -509,6 +509,29 @@ class WeaponDamageTest < Minitest::Test
     refute_empty engine.instance_variable_get(:@projectiles)
   end
 
+  def test_spike_projectile_voids_on_solid_trigger_without_health_like_quake
+    engine = build_engine
+    trigger = Quake::Entity.new(
+      "classname" => "trigger_once",
+      "origin" => "40 0 0"
+    )
+    trigger.instance_variable_set(:@solid, 1)
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "100 0 0",
+      "health" => "30"
+    )
+    engine.instance_variable_set(:@entities, [trigger, target])
+
+    engine.send(:fire_spike, spike_event(:nailgun))
+    engine.send(:update_projectiles, 0.1)
+
+    assert_equal 30.0, target.health
+    projectile = engine.instance_variable_get(:@projectiles).first
+    assert projectile.voided
+    assert_in_delta 24.0, projectile.position.x
+  end
+
   def test_spike_projectile_expires_after_quake_lifetime_without_damage
     engine = build_engine
     target = Quake::Entity.new(

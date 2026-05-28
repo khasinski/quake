@@ -223,6 +223,20 @@ class EngineTest < Minitest::Test
 
     assert_equal [:bonus_flash], sound_events.player_events
     assert_equal ["items/armor1.wav"], sound_events.pickup_sounds
+    assert_equal 50.0, engine.instance_variable_get(:@bonus_cshift_percent)
+  end
+
+  def test_quake_bonus_flash_cshift_decays_at_view_palette_rate
+    engine = Quake::Game::Engine.allocate
+    engine.instance_variable_set(:@bonus_cshift_percent, 50.0)
+
+    engine.send(:update_view_cshifts, 0.2)
+
+    assert_equal 30.0, engine.instance_variable_get(:@bonus_cshift_percent)
+
+    engine.send(:update_view_cshifts, 1.0)
+
+    assert_equal 0.0, engine.instance_variable_get(:@bonus_cshift_percent)
   end
 
   def test_item_pickup_feedback_happens_before_quake_sub_usetargets
@@ -1133,6 +1147,23 @@ class EngineTest < Minitest::Test
       assert_in_delta 0.2479, blend[1], 0.0001
       assert_in_delta 0.3648, blend[2], 0.0001
       assert_in_delta 0.56055, blend[3], 0.0001
+    end
+  end
+
+  def test_current_view_blend_includes_quake_bonus_flash_cshift
+    engine = Quake::Game::Engine.allocate
+    engine.game_time = 2.0
+    engine.instance_variable_set(:@player_state, Quake::Game::PlayerState.new)
+    engine.instance_variable_set(:@camera, Quake::Camera.new)
+    engine.instance_variable_set(:@bonus_cshift_percent, 50.0)
+
+    engine.stub(:point_contents, Quake::Physics::CONTENTS_EMPTY) do
+      blend = engine.send(:current_view_blend)
+
+      assert_in_delta 215.0 / 255.0, blend[0], 0.0001
+      assert_in_delta 186.0 / 255.0, blend[1], 0.0001
+      assert_in_delta 69.0 / 255.0, blend[2], 0.0001
+      assert_in_delta 50.0 / 255.0, blend[3], 0.0001
     end
   end
 

@@ -47,6 +47,13 @@ class GLViewBlendTest < Minitest::Test
     end
   end
 
+  def test_bonus_cshift_matches_quake_bonus_flash
+    shift = Quake::Renderer::GLViewBlend.bonus_cshift(50)
+
+    assert_equal [215, 186, 69], shift.color
+    assert_equal 50.0, shift.percent
+  end
+
   def test_calc_blend_matches_glquake_accumulation
     blend = Quake::Renderer::GLViewBlend.calc_blend(
       [

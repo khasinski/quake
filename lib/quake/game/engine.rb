@@ -114,6 +114,7 @@ module Quake
         @quad_attack_sound_finished = 0.0
         @ring_idle_sound_finished = 0.0
         @powerup_warning_finished = {}
+        @bonus_cshift_percent = 0.0
         @jump_flag = 0.0
         @game_time = 0.0
       end
@@ -135,6 +136,7 @@ module Quake
         @drown_damage = 2.0
         @drown_pain_finished = 0.0
         @player_in_water = false
+        @bonus_cshift_percent = 0.0
         @attack_finished = @game_time
         @jump_flag = 0.0
         setup_misc_entities
@@ -240,6 +242,7 @@ module Quake
         @world_renderer.update(dt) if @world_renderer.respond_to?(:update)
         @lightmap&.update(@game_time, lightstyles: current_lightstyles)
         @particles&.update(dt)
+        update_view_cshifts(dt)
 
         render
       end
@@ -542,7 +545,7 @@ module Quake
 
       def process_item_pickup_feedback(event)
         @sound_events&.on_pickup(event)
-        @sound_events&.on_player(:bonus_flash)
+        trigger_bonus_flash
         @particles&.pickup_effect(event[:entity].position)
         @viewmodel&.set_weapon(@player_state.current_weapon_model)
       end
@@ -1484,11 +1487,11 @@ module Quake
           warning_time = @player_state.powerup_warning_time[powerup].to_f
           if warning_time == 1.0
             @player_state.powerup_warning_time[powerup] = @game_time.to_f + 1.0
-            @sound_events&.on_player(:bonus_flash)
+            trigger_bonus_flash
             @sound_events&.on_player(event)
           elsif warning_time < @game_time
             @player_state.powerup_warning_time[powerup] = @game_time.to_f + 1.0
-            @sound_events&.on_player(:bonus_flash)
+            trigger_bonus_flash
           end
         end
       end
@@ -2760,10 +2763,19 @@ module Quake
           [
             Renderer::GLViewBlend.contents_cshift(contents),
             Renderer::GLViewBlend::CShift.new(color: [0, 0, 0], percent: 0),
-            Renderer::GLViewBlend::CShift.new(color: [0, 0, 0], percent: 0),
+            Renderer::GLViewBlend.bonus_cshift(@bonus_cshift_percent.to_f),
             Renderer::GLViewBlend.powerup_cshift(@player_state, game_time: @game_time.to_f)
           ]
         )
+      end
+
+      def trigger_bonus_flash
+        @sound_events&.on_player(:bonus_flash)
+        @bonus_cshift_percent = 50.0
+      end
+
+      def update_view_cshifts(dt)
+        @bonus_cshift_percent = [@bonus_cshift_percent.to_f - dt.to_f * 100.0, 0.0].max
       end
 
       def build_dynamic_lights

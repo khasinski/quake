@@ -13,6 +13,7 @@ module Quake
       WATER_CSHIFT = CShift.new(color: [130, 80, 50], percent: 128)
       SLIME_CSHIFT = CShift.new(color: [0, 25, 5], percent: 150)
       LAVA_CSHIFT = CShift.new(color: [255, 80, 0], percent: 150)
+      BONUS_COLOR = [215, 186, 69].freeze
 
       def self.contents_cshift(contents)
         case contents
@@ -39,6 +40,10 @@ module Quake
         else
           CShift.new(color: [0, 0, 0], percent: 0)
         end
+      end
+
+      def self.bonus_cshift(percent)
+        CShift.new(color: BONUS_COLOR, percent: percent.to_f.clamp(0.0, 50.0))
       end
 
       def self.calc_blend(cshifts, cshift_percent: 100.0)

@@ -46,6 +46,12 @@ class GLAliasModelTest < Minitest::Test
     assert_equal "pose0", Quake::Renderer::GLAliasModel.resolve_frame_entry(group, time: 0.31).name
   end
 
+  def test_resolves_invalid_alias_frame_index_like_glquake
+    assert_equal 0, Quake::Renderer::GLAliasModel.resolve_frame_index(3, -1)
+    assert_equal 0, Quake::Renderer::GLAliasModel.resolve_frame_index(3, 3)
+    assert_equal 2, Quake::Renderer::GLAliasModel.resolve_frame_index(3, 2)
+  end
+
   def test_resolves_alias_skin_group_variant_like_glquake
     assert_equal 0, Quake::Renderer::GLAliasModel.resolve_skin_variant_index(3, time: 0.09)
     assert_equal 1, Quake::Renderer::GLAliasModel.resolve_skin_variant_index(3, time: 0.10)

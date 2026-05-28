@@ -37,6 +37,13 @@ module Quake
         end
       end
 
+      def self.resolve_frame_index(num_frames, frame_index)
+        index = frame_index.to_i
+        return 0 if index.negative? || index >= num_frames
+
+        index
+      end
+
       def self.resolve_skin_variant_index(variant_count, time: 0.0)
         return 0 if variant_count <= 1
 
@@ -122,7 +129,7 @@ module Quake
 
       def resolve_frame(index, time: 0.0)
         return nil if @model.frames.empty?
-        entry = @model.frames[index % @model.frames.size]
+        entry = @model.frames[self.class.resolve_frame_index(@model.frames.size, index)]
         self.class.resolve_frame_entry(entry, time: time)
       end
 

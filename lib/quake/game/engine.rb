@@ -196,9 +196,11 @@ module Quake
         solid_brush = @entities.select(&:brush_entity?)
         update_player_control(dt, solid_brush)
         @player_state.update_megahealth(@game_time) unless @item_pickups&.owns_megahealth_rot_for?(@player_state)
-        check_powerup_warnings
-        @player_state.update_powerups(@game_time)
-        update_player_powerup_visual_state
+        if player_postthink_active?
+          check_powerup_warnings
+          @player_state.update_powerups(@game_time)
+          update_player_powerup_visual_state
+        end
         update_start_items
         if @item_pickups
           @item_pickups.update(@game_time, player_state: @player_state).each do |evt|
@@ -217,8 +219,10 @@ module Quake
           @viewmodel&.set_weapon(@player_state.current_weapon_model)
         end
 
-        check_no_ammo_weapon_switch
-        fire_weapon if @attack_pressed && @game_time >= @attack_finished
+        if player_postthink_active?
+          check_no_ammo_weapon_switch
+          fire_weapon if @attack_pressed && @game_time >= @attack_finished
+        end
         update_triggered_misc_entities
         update_projectiles(dt)
         update_temporary_entities
@@ -956,6 +960,11 @@ module Quake
         @player.update(dt, @level, quake_player_movement_keys, brush_entities: solid_brush)
         apply_fall_damage
         apply_environment_damage
+      end
+
+      def player_postthink_active?
+        @player_state.view_offset != Math::Vec3::ORIGIN &&
+          @player_state.deadflag == PlayerState::DEAD_NO
       end
 
       def apply_player_pausetime

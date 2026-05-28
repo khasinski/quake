@@ -1840,6 +1840,30 @@ class EngineTest < Minitest::Test
     assert_equal Quake::Math::Vec3.new(30.0, 40.0, 0.0), player.velocity
   end
 
+  def test_zero_view_offset_skips_quake_player_postthink_powerups
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.view_offset = Quake::Math::Vec3::ORIGIN
+    player_state.add_powerup(:quad, game_time: 0.0)
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@enable_render, false)
+    engine.instance_variable_set(:@entities, [])
+    engine.instance_variable_set(:@item_pickups, Quake::Game::ItemPickups.new([]))
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@keys, {})
+    engine.instance_variable_set(:@camera, Quake::Camera.new)
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.instance_variable_set(:@attack_finished, 0.0)
+    engine.game_time = 30.0
+
+    engine.tick(0.1)
+
+    assert_equal 30.0, player_state.powerup_finished[:quad]
+    assert_empty sound_events.player_events
+  end
+
   def test_dead_player_think_applies_quake_friction_and_release_gate
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new

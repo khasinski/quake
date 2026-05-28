@@ -531,7 +531,13 @@ module Quake
 
       def apply_deathmatch_rocket_backpack_minimum(ps, ent)
         return unless deathmatch_fast_ammo_respawn?
-        return unless [16, 32].include?(backpack_field(ent, :items))
+        item_bit = backpack_field(ent, :items)
+        rocket_weapon = if item_bit.zero?
+                          %i[grenade_launcher rocket_launcher].include?(ps.current_weapon)
+                        else
+                          [16, 32].include?(item_bit)
+                        end
+        return unless rocket_weapon
         return unless ps.ammo[:rockets] < 5
 
         ps.ammo[:rockets] = 5

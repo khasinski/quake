@@ -1217,6 +1217,35 @@ class ItemPickupsTest < Minitest::Test
     assert_equal 7, @ps.ammo[:rockets]
   end
 
+  def test_deathmatch_three_backpack_without_weapon_uses_current_quake_weapon_for_rocket_minimum
+    @ps.give_weapon(:rocket_launcher, ammo_type: :rockets, ammo_amount: 0)
+    @ps.current_weapon = :rocket_launcher
+    @ps.ammo[:rockets] = 0
+    ent = make_entity(
+      "item_backpack",
+      Vec3.new(0.0, 0.0, 0.0),
+      "ammo_shells" => "1"
+    )
+    pickups = Quake::Game::ItemPickups.new([ent], deathmatch: 3)
+
+    pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+
+    assert_equal 5, @ps.ammo[:rockets]
+  end
+
+  def test_deathmatch_three_backpack_without_weapon_does_not_add_rockets_for_non_rocket_current_weapon
+    ent = make_entity(
+      "item_backpack",
+      Vec3.new(0.0, 0.0, 0.0),
+      "ammo_shells" => "1"
+    )
+    pickups = Quake::Game::ItemPickups.new([ent], deathmatch: 3)
+
+    pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+
+    assert_equal 0, @ps.ammo[:rockets]
+  end
+
   def test_deathmatch_four_backpack_adds_quake_bonus_health_only
     ent = make_entity(
       "item_backpack",

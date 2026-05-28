@@ -990,6 +990,37 @@ class WeaponDamageTest < Minitest::Test
     assert_empty engine.instance_variable_get(:@projectiles)
   end
 
+  def test_fireball_projectile_removes_on_solid_trigger_touch_like_quake
+    engine = build_engine
+    trigger = Quake::Entity.new(
+      "classname" => "trigger_once",
+      "origin" => "40 0 0"
+    )
+    trigger.instance_variable_set(:@solid, 1)
+    engine.instance_variable_set(:@entities, [trigger])
+    projectile = Quake::Game::Engine::Projectile.new(
+      kind: :fireball,
+      position: Vec3::ORIGIN,
+      velocity: Vec3.new(600.0, 0.0, 0.0),
+      damage: 20,
+      damage_variance: nil,
+      radius_damage: nil,
+      explode_at: 5.0,
+      model: "progs/lavaball.mdl",
+      movetype: 6,
+      solid: 1,
+      effects: 0,
+      avelocity: Vec3::ORIGIN,
+      voided: false
+    )
+    engine.instance_variable_set(:@projectiles, [projectile])
+
+    engine.send(:update_projectiles, 0.1)
+
+    assert_empty engine.instance_variable_get(:@projectiles)
+    refute trigger.removed?
+  end
+
   def test_rocket_launcher_spawns_quake_projectile
     engine = build_engine
 

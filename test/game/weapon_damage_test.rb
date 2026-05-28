@@ -415,6 +415,29 @@ class WeaponDamageTest < Minitest::Test
     assert_equal [:axe_wall_hit], sound_events.player_events
   end
 
+  def test_axe_hits_solid_non_damageable_entity_like_quake_wall
+    engine = build_engine
+    sound_events = FakeSoundEvents.new
+    particles = FakeParticles.new
+    blocker = Quake::Entity.new(
+      "classname" => "func_illusionary",
+      "origin" => "48 0 0"
+    )
+    blocker.instance_variable_set(:@solid, 2)
+    blocker.instance_variable_set(:@takedamage, 0)
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.instance_variable_set(:@particles, particles)
+    engine.instance_variable_set(:@entities, [blocker])
+
+    engine.send(:fire_axe, axe_event)
+
+    assert_equal [:axe_wall_hit], sound_events.player_events
+    assert_empty particles.bloods
+    assert_equal 1, particles.gunshots.size
+    assert_vec3_in_delta Vec3.new(28.0, 0.0, 16.0), particles.gunshots.first.fetch(:position)
+    refute blocker.removed?
+  end
+
   def test_nailgun_spike_spawns_quake_projectile
     engine = build_engine
 

@@ -835,11 +835,17 @@ module Quake
         trace = Physics::HullTrace.trace_world_and_entities(
           @level, src, src + dir * event.range, solid_brush, hull_num: 0
         )
-        entity_hit = trace_damageable_entity(src, dir, event.range * trace.fraction)
+        entity_hit = trace_axe_touch_entity(src, dir, event.range * trace.fraction)
         if entity_hit
           ent, hit_pos = entity_hit
-          damage_entity(ent, player_damage(event.damage))
-          @particles&.blood(hit_pos - dir * 4.0, count: 1)
+          impact = hit_pos - dir * 4.0
+          if ent.damageable?
+            damage_entity(ent, player_damage(event.damage))
+            @particles&.blood(impact, count: 1)
+          else
+            @sound_events&.on_player(:axe_wall_hit)
+            @particles&.gunshot(impact, count: 3)
+          end
           return
         end
 
@@ -1759,6 +1765,30 @@ module Quake
           next unless ent.damageable?
           next if ignore.include?(ent)
           next if ignore_solid_trigger && ent.instance_variable_get(:@solid) == 1
+
+          mins, maxs = damageable_bounds(ent)
+          next unless mins && maxs
+
+          hit_t = ray_aabb(src, dir, mins, maxs)
+          next unless hit_t
+          next if hit_t.negative? || hit_t > best_t
+
+          best_ent = ent
+          best_t = hit_t
+        end
+
+        return nil unless best_ent
+
+        [best_ent, src + dir * best_t]
+      end
+
+      def trace_axe_touch_entity(src, dir, max_dist)
+        best_ent = nil
+        best_t = max_dist
+
+        @entities.each do |ent|
+          next if ent.removed?
+          next unless ent.damageable? || ent.instance_variable_get(:@solid).to_i.positive?
 
           mins, maxs = damageable_bounds(ent)
           next unless mins && maxs

@@ -438,12 +438,16 @@ class ItemPickupsTest < Minitest::Test
     assert_equal 12.5, @ps.weapon_gettime[2]
   end
 
-  def test_weapon_pickup_uses_quake_thirty_second_regen_delay
-    ent = make_entity("weapon_nailgun", Vec3.new(0.0, 0.0, 0.0))
+  def test_weapon_pickup_schedules_quake_regen_state
+    ent = make_entity("weapon_nailgun", Vec3.new(0.0, 0.0, 0.0), "model" => "progs/g_nail.mdl")
+    ent.instance_variable_set(:@solid, 1)
     pickups = Quake::Game::ItemPickups.new([ent])
 
     pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 3.0)
 
+    assert_equal "", ent["model"]
+    assert_equal 0, ent.instance_variable_get(:@solid)
+    assert_equal "progs/g_nail.mdl", ent.instance_variable_get(:@mdl)
     assert_equal 33.0, ent.think_time
     assert_equal :sub_regen, ent.instance_variable_get(:@think)
   end

@@ -448,7 +448,7 @@ module Quake
         @mdl_renderers = {}
         @mdl_cache.each do |path, mdl|
           next unless mdl
-          @mdl_renderers[path] = Renderer::GLAliasModel.new(mdl, @palette)
+          @mdl_renderers[path] = Renderer::GLAliasModel.new(mdl, @palette, model_name: path)
         end
 
         @viewmodel = Renderer::GLViewmodel.new(@pak, @palette)

@@ -98,6 +98,30 @@ class GLAliasModelTest < Minitest::Test
     ], calls
   end
 
+  def test_alias_vertex_position_applies_quake_scale_and_origin
+    model = alias_position_model(
+      scale: Quake::Math::Vec3.new(2.0, 3.0, 4.0),
+      scale_origin: Quake::Math::Vec3.new(10.0, 20.0, 30.0)
+    )
+    vertex = Quake::Mdl::Vertex.new(x: 1, y: 2, z: 3, normal_index: 0)
+
+    x, y, z = Quake::Renderer::GLAliasModel.alias_vertex_position(model, vertex, model_name: "progs/player.mdl")
+
+    assert_equal [12.0, 26.0, 42.0], [x, y, z]
+  end
+
+  def test_alias_vertex_position_doubles_eyes_like_glquake_default
+    model = alias_position_model(
+      scale: Quake::Math::Vec3.new(2.0, 3.0, 4.0),
+      scale_origin: Quake::Math::Vec3.new(10.0, 20.0, 30.0)
+    )
+    vertex = Quake::Mdl::Vertex.new(x: 1, y: 2, z: 3, normal_index: 0)
+
+    x, y, z = Quake::Renderer::GLAliasModel.alias_vertex_position(model, vertex, model_name: "progs/eyes.mdl")
+
+    assert_equal [14.0, 32.0, 24.0], [x, y, z]
+  end
+
   def test_alias_render_uses_glquake_shading_and_texture_env
     renderer = Quake::Renderer::GLAliasModel.allocate
     frame = Quake::Mdl::Frame.new(
@@ -186,5 +210,26 @@ class GLAliasModelTest < Minitest::Test
         gl_singleton.remove_method(name)
       end
     end
+  end
+
+  def alias_position_model(scale:, scale_origin:)
+    Quake::Mdl::Model.new(
+      scale: scale,
+      scale_origin: scale_origin,
+      bounding_radius: 0.0,
+      eye_position: Quake::Math::Vec3::ORIGIN,
+      skin_width: 64,
+      skin_height: 64,
+      skins: [],
+      skin_intervals: [],
+      stverts: [],
+      triangles: [],
+      frames: [],
+      flags: 0,
+      sync_type: 0,
+      size: 0.0,
+      mins: Quake::Math::Vec3::ORIGIN,
+      maxs: Quake::Math::Vec3::ORIGIN
+    )
   end
 end

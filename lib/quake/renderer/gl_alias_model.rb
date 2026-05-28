@@ -10,9 +10,10 @@ module Quake
       # Simplified to just the first few key directions for now
       ANORMS = nil # Full table would be loaded from anorms.h
 
-      def initialize(model, palette)
+      def initialize(model, palette, model_name: nil)
         @model = model
         @palette = palette
+        @model_name = model_name
         @skin_textures = []
         upload_skins
       end
@@ -67,6 +68,22 @@ module Quake
         GL.Rotatef(roll, 1.0, 0.0, 0.0)
       end
 
+      def self.alias_vertex_position(model, vertex, model_name: nil)
+        if model_name == "progs/eyes.mdl"
+          return [
+            vertex.x * model.scale.x * 2.0 + model.scale_origin.x,
+            vertex.y * model.scale.y * 2.0 + model.scale_origin.y,
+            vertex.z * model.scale.z * 2.0 + model.scale_origin.z - 30.0
+          ]
+        end
+
+        [
+          vertex.x * model.scale.x + model.scale_origin.x,
+          vertex.y * model.scale.y + model.scale_origin.y,
+          vertex.z * model.scale.z + model.scale_origin.z
+        ]
+      end
+
       # Render the model at a given frame (interpolation between two frames).
       # frame_index: current frame number
       # lerp: 0.0-1.0 interpolation factor to next frame
@@ -101,15 +118,11 @@ module Quake
 
             # Decompress vertex position
             v1 = frame.vertices[vi]
-            x1 = v1.x * @model.scale.x + @model.scale_origin.x
-            y1 = v1.y * @model.scale.y + @model.scale_origin.y
-            z1 = v1.z * @model.scale.z + @model.scale_origin.z
+            x1, y1, z1 = self.class.alias_vertex_position(@model, v1, model_name: @model_name)
 
             if lerp > 0.0 && next_frame
               v2 = next_frame.vertices[vi]
-              x2 = v2.x * @model.scale.x + @model.scale_origin.x
-              y2 = v2.y * @model.scale.y + @model.scale_origin.y
-              z2 = v2.z * @model.scale.z + @model.scale_origin.z
+              x2, y2, z2 = self.class.alias_vertex_position(@model, v2, model_name: @model_name)
 
               x = x1 + (x2 - x1) * lerp
               y = y1 + (y2 - y1) * lerp

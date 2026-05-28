@@ -31,6 +31,10 @@ module Quake
       # point: Vec3
       def self.point_contents(clipnodes, planes, node_index, point)
         while node_index >= 0
+          if node_index >= clipnodes.size
+            raise "SV_HullPointContents: bad node number"
+          end
+
           node = clipnodes[node_index]
           plane = planes[node.plane_index]
 

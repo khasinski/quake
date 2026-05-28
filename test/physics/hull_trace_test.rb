@@ -27,6 +27,17 @@ class HullTraceTest < Minitest::Test
     assert_equal(-2, result) # CONTENTS_SOLID
   end
 
+  def test_point_contents_rejects_bad_node_number_like_quake
+    planes = [Plane.new(normal: Vec3.new(1.0, 0.0, 0.0), dist: 0.0, type: 0)]
+    clipnodes = [ClipNode.new(plane_index: 0, children: [-1, -2])]
+
+    error = assert_raises(RuntimeError) do
+      HullTrace.point_contents(clipnodes, planes, 1, Vec3::ORIGIN)
+    end
+
+    assert_equal "SV_HullPointContents: bad node number", error.message
+  end
+
   def test_trace_clear_path
     # Open space on both sides
     planes = [Plane.new(normal: Vec3.new(1.0, 0.0, 0.0), dist: 100.0, type: 0)]

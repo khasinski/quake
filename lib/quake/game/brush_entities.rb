@@ -776,17 +776,22 @@ module Quake
 
         case ent.state
         when STATE_IDLE, STATE_CLOSED
-          # Check if player is near or if targeted
-          near_player = near_entity?(ent, player_pos, 128.0)
+          # Check if player is touching the door, its generated trigger field, or if targeted.
           door_touch = door_model_touch?(ent, player_pos)
           trigger_touch = door_trigger_field_touch?(ent, player_pos)
           keyed_door = linked_door_keyed?(ent)
           key_touch = keyed_door && door_touch
-          message_touch = keyed_door ? door_touch : near_player
           triggered = ent.instance_variable_get(:@triggered)
-          touch_allowed = !(message_touch || trigger_touch || key_touch) || door_touch_allowed?(ent, player_state)
-          touch_door_message(ent, player_state) if message_touch && touch_allowed
-          touch_opens = (trigger_touch || key_touch) && touch_allowed && unlock_door?(ent, player_state)
+          door_touch_allowed = !door_touch || door_touch_allowed?(ent, player_state)
+          trigger_touch_allowed = !trigger_touch || door_trigger_touch_allowed?(ent)
+          touch_door_message(ent, player_state) if door_touch && door_touch_allowed
+          touch_opens = if key_touch
+                          door_touch_allowed && unlock_door?(ent, player_state)
+                        elsif trigger_touch
+                          trigger_touch_allowed && unlock_door?(ent, player_state)
+                        else
+                          false
+                        end
           if triggered || (touch_activated_door?(ent) && touch_opens)
             activator = ent.instance_variable_get(:@trigger_activator) || player_state || ent
             use_door(ent, activator: activator)
@@ -1272,6 +1277,14 @@ module Quake
         return false if owner.instance_variable_get(:@attack_finished).to_f > @time
 
         owner.instance_variable_set(:@attack_finished, @time + 2.0)
+        true
+      end
+
+      def door_trigger_touch_allowed?(ent)
+        owner = linked_door_owner(ent)
+        return false if owner.instance_variable_get(:@trigger_attack_finished).to_f > @time
+
+        owner.instance_variable_set(:@trigger_attack_finished, @time + 1.0)
         true
       end
 

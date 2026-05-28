@@ -814,6 +814,23 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal :opening, door.state
   end
 
+  def test_untargeted_door_trigger_field_uses_quake_one_second_cooldown
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "angle" => "90"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {}
+    )
+
+    brush.update(0.1, Vec3.new(100.0, 8.0, 8.0), player_state: Quake::Game::PlayerState.new)
+
+    assert_equal :opening, door.state
+    assert_in_delta 1.1, door.instance_variable_get(:@trigger_attack_finished)
+    assert_nil door.instance_variable_get(:@attack_finished)
+  end
+
   def test_untargeted_door_does_not_open_above_quake_trigger_field
     door = entity(
       "classname" => "func_door",

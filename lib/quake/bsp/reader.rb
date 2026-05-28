@@ -31,22 +31,37 @@ module Quake
       def parse
         parse_header
         @textures = parse_textures
+        vertices = parse_vertices
+        edges = parse_edges
+        faces = parse_faces
+        surfedges = parse_surfedges
+        planes = parse_planes
+        nodes = parse_nodes
+        leafs = parse_leafs
+        clipnodes = parse_clipnodes
+        texinfo = parse_texinfo
+        validate_surface_extents(vertices, edges, faces, surfedges, texinfo)
+        models = parse_models
+        marksurfaces = parse_marksurfaces
+        entities = parse_entities
+        visibility = parse_visibility
+        lighting = parse_lighting
 
         Level.new(
-          vertices:     parse_vertices,
-          edges:        parse_edges,
-          faces:        parse_faces,
-          surfedges:    parse_surfedges,
-          planes:       parse_planes,
-          nodes:        parse_nodes,
-          leafs:        parse_leafs,
-          clipnodes:    parse_clipnodes,
-          texinfo:      parse_texinfo,
-          models:       parse_models,
-          marksurfaces: parse_marksurfaces,
-          entities:     parse_entities,
-          visibility:   parse_visibility,
-          lighting:     parse_lighting,
+          vertices:     vertices,
+          edges:        edges,
+          faces:        faces,
+          surfedges:    surfedges,
+          planes:       planes,
+          nodes:        nodes,
+          leafs:        leafs,
+          clipnodes:    clipnodes,
+          texinfo:      texinfo,
+          models:       models,
+          marksurfaces: marksurfaces,
+          entities:     entities,
+          visibility:   visibility,
+          lighting:     lighting,
           textures:     @textures
         )
       end
@@ -113,6 +128,44 @@ module Quake
           )
         end
         result
+      end
+
+      def validate_surface_extents(vertices, edges, faces, surfedges, texinfo)
+        faces.each do |face|
+          info = texinfo[face.texinfo_index]
+          next unless info
+
+          extents = surface_extents(vertices, edges, face, surfedges, info)
+          next if (info.flags & 1) != 0
+          next unless extents.any? { |extent| extent > 256 }
+
+          raise "Bad surface extents"
+        end
+      end
+
+      def surface_extents(vertices, edges, face, surfedges, texinfo)
+        mins = [999999.0, 999999.0]
+        maxs = [-99999.0, -99999.0]
+
+        face.num_edges.times do |i|
+          surfedge = surfedges[face.first_edge + i]
+          edge = edges[surfedge.abs]
+          vertex_index = surfedge >= 0 ? edge.v0 : edge.v1
+          vertex = vertices[vertex_index]
+
+          values = [
+            vertex.dot(texinfo.s_vec) + texinfo.s_offset,
+            vertex.dot(texinfo.t_vec) + texinfo.t_offset
+          ]
+          2.times do |axis|
+            mins[axis] = values[axis] if values[axis] < mins[axis]
+            maxs[axis] = values[axis] if values[axis] > maxs[axis]
+          end
+        end
+
+        2.times.map do |axis|
+          (((maxs[axis] / 16.0).ceil - (mins[axis] / 16.0).floor) * 16).to_i
+        end
       end
 
       def parse_surfedges

@@ -98,6 +98,8 @@ class BspReaderValidationTest < Minitest::Test
   LUMP_TEXINFO = Quake::Bsp::Reader::LUMP_TEXINFO
   LUMP_TEXTURES = Quake::Bsp::Reader::LUMP_TEXTURES
   LUMP_VERTICES = Quake::Bsp::Reader::LUMP_VERTICES
+  LUMP_EDGES = Quake::Bsp::Reader::LUMP_EDGES
+  LUMP_SURFEDGES = Quake::Bsp::Reader::LUMP_SURFEDGES
   LUMP_MODELS = Quake::Bsp::Reader::LUMP_MODELS
   LUMP_MARKSURFACES = Quake::Bsp::Reader::LUMP_MARKSURFACES
   LUMP_ENTITIES = Quake::Bsp::Reader::LUMP_ENTITIES
@@ -275,6 +277,24 @@ class BspReaderValidationTest < Minitest::Test
     assert_match(/bad surface number/, error.message)
   end
 
+  def test_rejects_non_special_surface_extents_over_256_like_quake
+    error = assert_raises(RuntimeError) do
+      Quake::Bsp::Reader.new(
+        bsp_with_lumps(face_extent_lumps(texinfo_flags: 0, max_s: 272.0))
+      ).parse
+    end
+
+    assert_equal "Bad surface extents", error.message
+  end
+
+  def test_allows_special_surface_extents_over_256_like_quake
+    level = Quake::Bsp::Reader.new(
+      bsp_with_lumps(face_extent_lumps(texinfo_flags: 1, max_s: 272.0))
+    ).parse
+
+    assert_equal 1, level.faces.size
+  end
+
   def test_rejects_texinfo_miptex_index_past_loaded_textures_like_quake
     error = assert_raises(RuntimeError) do
       Quake::Bsp::Reader.new(
@@ -393,6 +413,24 @@ class BspReaderValidationTest < Minitest::Test
 
   def bsp_plane(normal:, dist: 0.0, type: 0)
     [*normal, dist, type].pack("e4l<")
+  end
+
+  def face_extent_lumps(texinfo_flags:, max_s:)
+    {
+      LUMP_TEXTURES => texture_lump(width: 16, height: 16),
+      LUMP_TEXINFO => texinfo(miptex_index: 0, flags: texinfo_flags),
+      LUMP_VERTICES => [0.0, 0.0, 0.0, max_s, 0.0, 0.0].pack("e6"),
+      LUMP_EDGES => [0, 1, 1, 0].pack("v4"),
+      LUMP_SURFEDGES => [0, 1].pack("l<2"),
+      LUMP_FACES => bsp_face(first_edge: 0, num_edges: 2, texinfo_index: 0)
+    }
+  end
+
+  def bsp_face(first_edge:, num_edges:, texinfo_index:, plane_index: 0, side: 0)
+    [
+      plane_index, side, first_edge, num_edges, texinfo_index,
+      255, 255, 255, 255, -1
+    ].pack("s<2l<s<2C4l<")
   end
 
   def texture_lump(width: 16, height: 16, name: "badtex", textures: nil)

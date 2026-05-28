@@ -350,6 +350,27 @@ module Quake
   # Parses the BSP entity string into an array of Entity objects.
   module EntityParser
     SINGLE_CHAR_TOKENS = "{})(:'"
+    FIELD_NAMES = %w[
+      absmax absmin aflag aiment air_finished ammo_cells ammo_nails
+      ammo_rockets ammo_shells angles armortype armorvalue attack_finished
+      attack_state avelocity axhitme blocked bubble_count button0 button1
+      button2 chain classname cnt colormap count currentammo deadflag
+      deathtype delay dest dest1 dest2 distance dmg dmg_inflictor dmg_save
+      dmg_take effects enemy finalangle finaldest fixangle flags fly_sound
+      frags frame goalentity gravity groundentity health height ideal_yaw
+      impulse invincible_finished invincible_sound invincible_time
+      invisible_finished invisible_sound invisible_time items jump_flag
+      killtarget lastruntime lefty light_lev lip ltime mangle map max_health
+      maxs maxspeed mdl message mins model modelindex movedir movetarget
+      movetype netname nextthink noise noise1 noise2 noise3 noise4 oldenemy
+      oldorigin origin owner pain_finished pausetime pos1 pos2 rad_time
+      radsuit_finished search_time show_hostile size skin solid sounds
+      spawnflags speed state style super_damage_finished super_sound
+      super_time swim_flag t_length t_width takedamage target targetname team
+      teleport_time think touch trigger_field use v_angle velocity view_ofs
+      voided volume wad wait waitmax waitmin walkframe waterlevel watertype
+      weapon weaponframe weaponmodel worldtype yaw_speed
+    ].each_with_object({}) { |name, fields| fields[name] = true }.freeze
 
     def self.parse(entity_string)
       entities = []
@@ -383,7 +404,7 @@ module Quake
 
         value = decode_string(value)
 
-        unless key.start_with?("_")
+        unless key.start_with?("_") || (key != "angle" && !FIELD_NAMES[key])
           if key == "angle"
             current["angles"] = "0 #{value} 0"
           else

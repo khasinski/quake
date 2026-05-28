@@ -69,6 +69,17 @@ class EntityParserTest < Minitest::Test
     refute_includes entities.first.properties, "_comment"
   end
 
+  def test_parser_discards_unknown_field_keys_like_quake
+    entities = Quake::EntityParser.parse(<<~ENT)
+      {
+      "classname" "info_null"
+      "editor_color" "red"
+      }
+    ENT
+
+    refute_includes entities.first.properties, "editor_color"
+  end
+
   def test_parser_trims_trailing_key_spaces_like_quake
     entities = Quake::EntityParser.parse(<<~ENT)
       {

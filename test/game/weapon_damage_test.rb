@@ -2184,6 +2184,48 @@ class WeaponDamageTest < Minitest::Test
     assert_empty engine.dynamic_lights
   end
 
+  def test_color_mapped_temp_explosion_matches_quake_particles_sound_and_light
+    engine = build_engine
+    particles = FakeParticles.new
+    sound_events = FakeSoundEvents.new
+    origin = Vec3.new(12.0, 24.0, 36.0)
+    engine.instance_variable_set(:@particles, particles)
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.game_time = 4.0
+
+    engine.send(:spawn_temp_color_mapped_explosion, origin, color_start: 10, color_length: 3)
+    engine.send(:build_dynamic_lights)
+
+    assert_equal [{ position: origin, color_start: 10, color_length: 3 }], particles.color_mapped_explosions
+    assert_equal ["weapons/r_exp3.wav"], sound_events.weapon_sounds
+    light = engine.dynamic_lights.first
+    assert_equal 0, light.key
+    assert_vec3_in_delta origin, light.origin
+    assert_equal 350.0, light.radius
+    assert_equal 0.0, light.minlight
+    assert_in_delta 4.5, light.die, 0.000001
+
+    engine.game_time = 4.25
+    engine.send(:build_dynamic_lights)
+    assert_equal 275.0, engine.dynamic_lights.first.radius
+  end
+
+  def test_tar_temp_explosion_matches_quake_blob_particles_and_sound_without_light
+    engine = build_engine
+    particles = FakeParticles.new
+    sound_events = FakeSoundEvents.new
+    origin = Vec3.new(1.0, 2.0, 3.0)
+    engine.instance_variable_set(:@particles, particles)
+    engine.instance_variable_set(:@sound_events, sound_events)
+
+    engine.send(:spawn_temp_tar_explosion, origin)
+    engine.send(:build_dynamic_lights)
+
+    assert_equal [origin], particles.blob_explosions
+    assert_equal ["weapons/r_exp3.wav"], sound_events.weapon_sounds
+    assert_empty engine.dynamic_lights
+  end
+
   def test_rocket_splash_applies_quake_half_damage_to_attacker
     engine = build_engine(level: blocked_level)
     sound_events = FakeSoundEvents.new
@@ -2785,10 +2827,13 @@ class WeaponDamageTest < Minitest::Test
   end
 
   class FakeParticles
-    attr_reader :explosions, :bloods, :gunshots, :lightning_bloods, :rocket_trails
+    attr_reader :explosions, :color_mapped_explosions, :blob_explosions,
+                :bloods, :gunshots, :lightning_bloods, :rocket_trails
 
     def initialize
       @explosions = []
+      @color_mapped_explosions = []
+      @blob_explosions = []
       @bloods = []
       @gunshots = []
       @lightning_bloods = []
@@ -2797,6 +2842,14 @@ class WeaponDamageTest < Minitest::Test
 
     def explosion(position)
       @explosions << position
+    end
+
+    def color_mapped_explosion(position, color_start:, color_length:)
+      @color_mapped_explosions << { position: position, color_start: color_start, color_length: color_length }
+    end
+
+    def blob_explosion(position)
+      @blob_explosions << position
     end
 
     def blood(position, count:)

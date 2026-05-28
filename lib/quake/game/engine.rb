@@ -2590,6 +2590,17 @@ module Quake
         )
       end
 
+      def spawn_temp_color_mapped_explosion(origin, color_start:, color_length:)
+        @particles&.color_mapped_explosion(origin, color_start: color_start, color_length: color_length)
+        add_temp_explosion_dynamic_light(origin)
+        play_temp_explosion_sound
+      end
+
+      def spawn_temp_tar_explosion(origin)
+        @particles&.blob_explosion(origin)
+        play_temp_explosion_sound
+      end
+
       def quake_effect_dynamic_lights(effects, origin:, angles:, key:)
         lights = []
         effects = effects.to_i

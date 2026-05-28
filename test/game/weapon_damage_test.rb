@@ -365,6 +365,22 @@ class WeaponDamageTest < Minitest::Test
     refute target.removed?
   end
 
+  def test_direct_player_weapon_damage_adds_quake_momentum_to_walk_entity
+    engine = build_engine
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "48 0 4",
+      "health" => "30"
+    )
+    target.instance_variable_set(:@movetype, 3)
+    engine.instance_variable_set(:@entities, [target])
+
+    engine.send(:fire_axe, axe_event)
+
+    assert_equal 10.0, target.health
+    assert_vec3_in_delta Vec3.new(160.0, 0.0, 0.0), target.velocity
+  end
+
   def test_player_direct_damage_sets_quake_monster_enemy
     engine = build_engine
     target = Quake::Entity.new(

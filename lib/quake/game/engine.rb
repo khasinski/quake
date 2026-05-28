@@ -843,7 +843,7 @@ module Quake
           ent, hit_pos = entity_hit
           impact = hit_pos - dir * 4.0
           if ent.damageable?
-            damage_entity(ent, player_damage(event.damage), attacker: @player_state)
+            damage_entity(ent, player_damage(event.damage), attacker: @player_state, inflictor: @player)
             @particles&.blood(impact, count: 1)
           else
             @sound_events&.on_player(:axe_wall_hit)
@@ -932,7 +932,7 @@ module Quake
           trace_entities << ent
           next unless ent.damageable?
 
-          damage_entity(ent, player_damage(damage), attacker: @player_state)
+          damage_entity(ent, player_damage(damage), attacker: @player_state, inflictor: @player)
           @particles&.blood(hit_pos, count: 1)
         end
       end
@@ -1507,7 +1507,7 @@ module Quake
         end
 
         multi_damage.each do |ent, damage|
-          damage_entity(ent, damage, attacker: @player_state)
+          damage_entity(ent, damage, attacker: @player_state, inflictor: @player)
         end
         @particles&.gunshot(puff_position, count: puff_count) if puff_count.positive?
         @particles&.blood(blood_position, count: blood_count) if blood_count.positive?
@@ -1837,6 +1837,7 @@ module Quake
       def inflictor_damage_center(inflictor)
         return inflictor if inflictor.is_a?(Math::Vec3)
         return nil unless inflictor.respond_to?(:position)
+        return inflictor.position + (ENTITY_HULL_MINS + ENTITY_HULL_MAXS) * 0.5 if inflictor.equal?(@player)
 
         if inflictor.is_a?(Entity)
           mins, maxs = damageable_bounds(inflictor)

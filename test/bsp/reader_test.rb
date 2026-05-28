@@ -103,6 +103,7 @@ class BspReaderValidationTest < Minitest::Test
   LUMP_ENTITIES = Quake::Bsp::Reader::LUMP_ENTITIES
   LUMP_VISIBILITY = Quake::Bsp::Reader::LUMP_VISIBILITY
   LUMP_LIGHTING = Quake::Bsp::Reader::LUMP_LIGHTING
+  LUMP_PLANES = Quake::Bsp::Reader::LUMP_PLANES
 
   def test_rejects_wrong_bsp_version_like_quake
     error = assert_raises(RuntimeError) do
@@ -126,6 +127,14 @@ class BspReaderValidationTest < Minitest::Test
     end
 
     assert_match(/funny lump size/, error.message)
+  end
+
+  def test_plane_signbits_match_quake_negative_normal_bits
+    level = Quake::Bsp::Reader.new(
+      bsp_with_lump(LUMP_PLANES, bsp_plane(normal: [-1.0, 2.0, -3.0]))
+    ).parse
+
+    assert_equal 0b101, level.planes.first.signbits
   end
 
   def test_spreads_submodel_bounds_by_one_unit_like_quake
@@ -257,6 +266,10 @@ class BspReaderValidationTest < Minitest::Test
       0, 0, 0, 0,
       0, 0, 0
     ].pack("e9l<7")
+  end
+
+  def bsp_plane(normal:, dist: 0.0, type: 0)
+    [*normal, dist, type].pack("e4l<")
   end
 
   def texture_lump(width:, height:, name: "badtex")

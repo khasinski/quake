@@ -5,7 +5,15 @@ module Quake
     Edge      = Data.define(:v0, :v1)
     Face      = Data.define(:plane_index, :side, :first_edge, :num_edges,
                             :texinfo_index, :styles, :light_offset)
-    Plane     = Data.define(:normal, :dist, :type)
+    Plane     = Data.define(:normal, :dist, :type) do
+      def signbits
+        bits = 0
+        bits |= 1 if normal.x.negative?
+        bits |= 2 if normal.y.negative?
+        bits |= 4 if normal.z.negative?
+        bits
+      end
+    end
     Node      = Data.define(:plane_index, :children, :mins, :maxs,
                             :first_face, :num_faces)
     Leaf      = Data.define(:contents, :vis_offset, :mins, :maxs,

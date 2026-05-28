@@ -534,6 +534,60 @@ class EngineTest < Minitest::Test
     assert_equal [ambient, start], sound_events.ambient_entities
   end
 
+  def test_select_spawn_point_prefers_quake_testplayerstart
+    engine = Quake::Game::Engine.allocate
+    test_start = Quake::Entity.new("classname" => "testplayerstart", "origin" => "10 0 0")
+    deathmatch = Quake::Entity.new("classname" => "info_player_deathmatch", "origin" => "20 0 0")
+    start = Quake::Entity.new("classname" => "info_player_start", "origin" => "30 0 0")
+    engine.instance_variable_set(:@entities, [start, deathmatch, test_start])
+
+    assert_same test_start, engine.send(:select_spawn_point)
+  end
+
+  def test_select_spawn_point_uses_quake_deathmatch_spots_before_normal_start
+    engine = Quake::Game::Engine.allocate
+    start = Quake::Entity.new("classname" => "info_player_start", "origin" => "10 0 0")
+    first = Quake::Entity.new("classname" => "info_player_deathmatch", "origin" => "20 0 0")
+    second = Quake::Entity.new("classname" => "info_player_deathmatch", "origin" => "30 0 0")
+    engine.instance_variable_set(:@entities, [start, first, second])
+
+    engine.stub(:rand, 0.0) do
+      assert_same second, engine.send(:select_spawn_point)
+    end
+  end
+
+  def test_select_spawn_point_skips_occupied_quake_deathmatch_spots
+    engine = Quake::Game::Engine.allocate
+    occupied = Quake::Entity.new("classname" => "info_player_deathmatch", "origin" => "20 0 0")
+    open = Quake::Entity.new("classname" => "info_player_deathmatch", "origin" => "200 0 0")
+    player = Quake::Entity.new("classname" => "player", "origin" => "50 0 0")
+    engine.instance_variable_set(:@entities, [occupied, open, player])
+
+    engine.stub(:rand, 0.0) do
+      assert_same open, engine.send(:select_spawn_point)
+    end
+  end
+
+  def test_select_spawn_point_falls_back_to_random_quake_deathmatch_spot_when_all_occupied
+    engine = Quake::Game::Engine.allocate
+    first = Quake::Entity.new("classname" => "info_player_deathmatch", "origin" => "20 0 0")
+    second = Quake::Entity.new("classname" => "info_player_deathmatch", "origin" => "200 0 0")
+    first_player = Quake::Entity.new("classname" => "player", "origin" => "50 0 0")
+    second_player = Quake::Entity.new("classname" => "player", "origin" => "230 0 0")
+    engine.instance_variable_set(:@entities, [first, second, first_player, second_player])
+
+    engine.stub(:rand, 1.0) do
+      assert_same second, engine.send(:select_spawn_point)
+    end
+  end
+
+  def test_player_spawn_origin_uses_quake_one_unit_vertical_offset
+    engine = Quake::Game::Engine.allocate
+    engine.instance_variable_set(:@player_start, Quake::Math::Vec3.new(10.0, 20.0, 30.0))
+
+    assert_equal Quake::Math::Vec3.new(10.0, 20.0, 31.0), engine.send(:player_spawn_origin)
+  end
+
   def test_worldspawn_gravity_matches_quake_e1m8_rule
     engine = Quake::Game::Engine.allocate
 

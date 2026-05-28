@@ -180,10 +180,7 @@ module Quake
         setup_misc_entities
         setup_ambient_sounds
 
-        # Find player start
-        player_ent = @entities.find { |e| e.classname == "info_player_start" }
-        @player_start = player_ent&.position || Math::Vec3::ORIGIN
-        @player_yaw = player_ent&.angle || 0.0
+        set_player_spawn_point(select_spawn_point)
 
         # Load MDL models referenced by entities
         @mdl_cache ||= {}
@@ -204,7 +201,7 @@ module Quake
         )
 
         # Player + camera (reset position to start)
-        @player = Physics::Player.new(position: @player_start, yaw: @player_yaw)
+        @player = Physics::Player.new(position: player_spawn_origin, yaw: @player_yaw)
         @player.gravity = current_gravity
         set_player_spawn_entity_state
         apply_put_client_in_server_spawn_effects
@@ -1586,19 +1583,61 @@ module Quake
         @player_in_water = false
         @jump_flag = 0.0
 
-        @player.position = (@player_start || Math::Vec3::ORIGIN) + Math::Vec3.new(0.0, 0.0, 1.0)
+        set_player_spawn_point(select_spawn_point)
+        @player.position = player_spawn_origin
+        @player.instance_variable_set(:@yaw, (@player_yaw || 0.0).to_f)
         apply_put_client_in_server_spawn_effects
         @player.velocity = Math::Vec3::ORIGIN
         @player.on_ground = false
         @player.water_level = 0
         @player.water_type = Physics::CONTENTS_EMPTY
-        @player.instance_variable_set(:@yaw, (@player_yaw || 0.0).to_f)
         @player.instance_variable_set(:@fixangle, true)
         @player.instance_variable_set(:@pitch, 0.0)
         @player.instance_variable_set(:@roll, 0.0)
         set_player_spawn_entity_state
         @viewmodel&.set_weapon(@player_state.current_weapon_model)
         sync_camera if @camera
+      end
+
+      def set_player_spawn_point(spot)
+        return unless spot
+
+        @player_start = spot&.position || Math::Vec3::ORIGIN
+        @player_yaw = spot ? spot.angles.y : 0.0
+      end
+
+      def player_spawn_origin
+        (@player_start || Math::Vec3::ORIGIN) + Math::Vec3.new(0.0, 0.0, 1.0)
+      end
+
+      def select_spawn_point
+        test_start = @entities&.find { |ent| ent.classname == "testplayerstart" }
+        return test_start if test_start
+
+        deathmatch_spots = @entities&.select { |ent| ent.classname == "info_player_deathmatch" } || []
+        return select_deathmatch_spawn_point(deathmatch_spots) unless deathmatch_spots.empty?
+
+        @entities&.find { |ent| ent.classname == "info_player_start" }
+      end
+
+      def select_deathmatch_spawn_point(spots)
+        open_spots = spots.select { |spot| player_count_near_spawn(spot).zero? }
+        return random_spawn_spot(spots) if open_spots.empty?
+
+        random_spawn_spot(open_spots.reverse)
+      end
+
+      def player_count_near_spawn(spot)
+        (@entities || []).count do |ent|
+          ent.classname == "player" && (ent.position - spot.position).length <= 84.0
+        end
+      end
+
+      def random_spawn_spot(spots)
+        return nil if spots.empty?
+
+        index = (rand * (spots.length - 1)).round
+        spots.fetch(index)
       end
 
       def set_player_spawn_entity_state

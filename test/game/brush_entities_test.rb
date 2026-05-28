@@ -447,6 +447,7 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal 10_000.0, door.health
     assert_equal 1, door.instance_variable_get(:@takedamage)
     assert_equal :fd_secret_use, door.instance_variable_get(:@th_pain)
+    assert_equal :fd_secret_use, door.instance_variable_get(:@th_die)
     assert_equal 2.0, door.instance_variable_get(:@dmg)
     assert_equal "2", door["dmg"]
     assert_equal Vec3::ORIGIN, door.instance_variable_get(:@oldorigin)
@@ -656,6 +657,10 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal :closed, door.state
     assert_vec3 Vec3::ORIGIN, door.position
     refute door.instance_variable_get(:@shot_disabled)
+    assert_equal 10_000.0, door.health
+    assert_equal 1, door.instance_variable_get(:@takedamage)
+    assert_equal :fd_secret_use, door.instance_variable_get(:@th_pain)
+    assert_equal :fd_secret_use, door.instance_variable_get(:@th_die)
   end
 
   def test_secret_door_open_once_stays_at_second_destination

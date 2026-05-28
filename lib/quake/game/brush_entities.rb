@@ -498,6 +498,7 @@ module Quake
         ent.instance_variable_set(:@max_health, 10_000.0)
         ent.instance_variable_set(:@takedamage, 1)
         ent.instance_variable_set(:@th_pain, :fd_secret_use)
+        ent.instance_variable_set(:@th_die, :fd_secret_use)
       end
 
       def apply_secret_door_noise(ent)
@@ -1325,6 +1326,9 @@ module Quake
           ent.state = STATE_CLOSED
           if secret_door_shootable?(ent)
             ent.health = 10_000.0
+            ent.instance_variable_set(:@takedamage, 1)
+            ent.instance_variable_set(:@th_pain, :fd_secret_use)
+            ent.instance_variable_set(:@th_die, :fd_secret_use)
             ent.instance_variable_set(:@shot_disabled, false)
           end
         end

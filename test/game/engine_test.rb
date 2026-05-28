@@ -257,6 +257,22 @@ class EngineTest < Minitest::Test
     end
   end
 
+  def test_setup_misc_entities_ors_quake_powerup_effect_bits
+    engine = Quake::Game::Engine.allocate
+    quad = Quake::Entity.new("classname" => "item_artifact_super_damage", "effects" => "32")
+    pentagram = Quake::Entity.new("classname" => "item_artifact_invulnerability")
+    pentagram.instance_variable_set(:@effects, 16)
+    suit = Quake::Entity.new("classname" => "item_artifact_envirosuit")
+    suit.instance_variable_set(:@effects, 32)
+    engine.instance_variable_set(:@entities, [quad, pentagram, suit])
+
+    engine.send(:setup_misc_entities)
+
+    assert_equal 96, quad.instance_variable_get(:@effects)
+    assert_equal 144, pentagram.instance_variable_get(:@effects)
+    assert_equal 32, suit.instance_variable_get(:@effects)
+  end
+
   def test_setup_misc_entities_applies_quake_health_spawn_fields
     engine = Quake::Game::Engine.allocate
     health_items = {

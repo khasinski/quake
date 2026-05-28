@@ -19,6 +19,7 @@ module Quake
     CONTENTS_WATER = -3
     CONTENTS_SLIME = -4
     CONTENTS_LAVA  = -5
+    CONTENTS_SKY   = -6
 
     DIST_EPSILON = 0.03125 # 1/32, same as Quake
 

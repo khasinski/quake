@@ -2283,16 +2283,19 @@ module Quake
           end
 
           if trace.fraction < 1.0 && trace.plane_normal
-            if projectile.kind == :rocket
-              explode_projectile(projectile, trace.end_pos)
+            impact_pos = trace.end_pos
+            if projectile_touched_sky?(impact_pos)
+              next
+            elsif projectile.kind == :rocket
+              explode_projectile(projectile, impact_pos)
               next
             elsif laser_projectile?(projectile)
               play_laser_impact_sound
-              @particles&.gunshot(laser_impact_position(projectile, trace.end_pos), count: 5)
+              @particles&.gunshot(laser_impact_position(projectile, impact_pos), count: 5)
               next
             elsif spike_projectile?(projectile)
               play_spike_impact_sound
-              @particles&.gunshot(trace.end_pos, count: spike_impact_particle_count(projectile))
+              @particles&.gunshot(impact_pos, count: spike_impact_particle_count(projectile))
               next
             elsif projectile.kind == :fireball
               next
@@ -2300,7 +2303,7 @@ module Quake
               velocity = bounce_velocity(velocity, trace.plane_normal)
               @sound_events&.on_grenade_bounce if projectile.kind == :grenade
               avelocity = grenade_bounce_avelocity(projectile, velocity)
-              desired = trace.end_pos
+              desired = impact_pos
             end
           end
 
@@ -2325,6 +2328,8 @@ module Quake
       end
 
       def touch_projectile(projectile, position, ent)
+        return if projectile_touched_sky?(position)
+
         touch_inflictor = projectile.with(position: position)
         if projectile.kind == :rocket
           explode_projectile(projectile, position, direct_hit: ent)
@@ -2386,6 +2391,18 @@ module Quake
 
       def laser_projectile?(projectile)
         projectile.kind == :laser
+      end
+
+      def projectile_touched_sky?(position)
+        point_contents(position) == Physics::CONTENTS_SKY
+      end
+
+      def point_contents(position)
+        return Physics::CONTENTS_EMPTY unless @level
+        return Physics::CONTENTS_EMPTY if @level.nodes.empty? || @level.planes.empty? || @level.leafs.empty?
+
+        leaf = @level.leafs[Bsp::Vis.point_in_leaf(@level, position)]
+        leaf ? leaf.contents : Physics::CONTENTS_EMPTY
       end
 
       def play_laser_impact_sound

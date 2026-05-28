@@ -942,6 +942,59 @@ class WeaponDamageTest < Minitest::Test
     assert_equal ["weapons/tink1.wav"], sound_events.weapon_sounds
   end
 
+  def test_spike_projectile_sky_impact_removes_without_quake_impact_effects
+    engine = build_engine(level: sky_blocked_level)
+    particles = FakeParticles.new
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@particles, particles)
+    engine.instance_variable_set(:@sound_events, sound_events)
+
+    engine.send(:fire_spike, spike_event(:nailgun))
+    engine.send(:update_projectiles, 0.1)
+
+    assert_empty engine.instance_variable_get(:@projectiles)
+    assert_empty particles.gunshots
+    assert_empty sound_events.weapon_sounds
+  end
+
+  def test_rocket_projectile_sky_impact_removes_without_quake_explosion_effects
+    engine = build_engine(level: sky_blocked_level)
+    particles = FakeParticles.new
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@particles, particles)
+    engine.instance_variable_set(:@sound_events, sound_events)
+
+    engine.send(:fire_rocket, rocket_event)
+    engine.send(:update_projectiles, 0.1)
+
+    assert_empty engine.instance_variable_get(:@projectiles)
+    assert_empty particles.explosions
+    assert_empty sound_events.weapon_sounds
+  end
+
+  def test_laser_projectile_sky_impact_removes_without_quake_stop_sound_or_puff
+    engine = build_engine(level: sky_blocked_level)
+    particles = FakeParticles.new
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@particles, particles)
+    engine.instance_variable_set(:@sound_events, sound_events)
+    shooter = Quake::Entity.new(
+      "classname" => "trap_spikeshooter",
+      "origin" => "0 0 16",
+      "spawnflags" => "2"
+    )
+    shooter.instance_variable_set(:@triggered, true)
+    engine.instance_variable_set(:@entities, [shooter])
+    engine.send(:setup_misc_entities)
+
+    engine.send(:update_triggered_misc_entities)
+    engine.send(:update_projectiles, 0.1)
+
+    assert_empty engine.instance_variable_get(:@projectiles)
+    assert_empty particles.gunshots
+    refute_includes sound_events.weapon_sounds, "enforcer/enfstop.wav"
+  end
+
   def test_spike_projectile_impacts_solid_non_damageable_entity_like_quake
     engine = build_engine
     particles = FakeParticles.new
@@ -2609,7 +2662,35 @@ class WeaponDamageTest < Minitest::Test
     level_with(planes: [plane], clipnodes: [clipnode])
   end
 
-  def level_with(planes:, clipnodes:)
+  def sky_blocked_level
+    plane = Quake::Bsp::Plane.new(normal: Vec3.new(1.0, 0.0, 0.0), dist: 50.0, type: 0)
+    clipnode = Quake::Bsp::ClipNode.new(plane_index: 0, children: [-2, -1])
+    node = Quake::Bsp::Node.new(
+      plane_index: 0,
+      children: [~0, ~1],
+      mins: Vec3::ORIGIN,
+      maxs: Vec3::ORIGIN,
+      first_face: 0,
+      num_faces: 0
+    )
+    solid_leaf = leaf_with_contents(Quake::Physics::CONTENTS_SOLID)
+    sky_leaf = leaf_with_contents(Quake::Physics::CONTENTS_SKY)
+    level_with(planes: [plane], clipnodes: [clipnode], nodes: [node], leafs: [solid_leaf, sky_leaf])
+  end
+
+  def leaf_with_contents(contents)
+    Quake::Bsp::Leaf.new(
+      contents: contents,
+      vis_offset: -1,
+      mins: Vec3::ORIGIN,
+      maxs: Vec3::ORIGIN,
+      first_marksurface: 0,
+      num_marksurfaces: 0,
+      ambient_levels: [0, 0, 0, 0]
+    )
+  end
+
+  def level_with(planes:, clipnodes:, nodes: [], leafs: [])
     model = Quake::Bsp::Model.new(
       mins: Vec3::ORIGIN,
       maxs: Vec3::ORIGIN,
@@ -2626,8 +2707,8 @@ class WeaponDamageTest < Minitest::Test
       faces: [],
       surfedges: [],
       planes: planes,
-      nodes: [],
-      leafs: [],
+      nodes: nodes,
+      leafs: leafs,
       clipnodes: clipnodes,
       texinfo: [],
       models: [model],

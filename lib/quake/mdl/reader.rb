@@ -117,7 +117,7 @@ module Quake
           if skin_type == 0 # ALIAS_SKIN_SINGLE
             pixels = @data[@pos, skin_size]
             @pos += skin_size
-            skins << [pixels]
+            skins << [flood_fill_skin(pixels, header[:skinwidth], header[:skinheight])]
             skin_intervals << nil
           else # ALIAS_SKIN_GROUP
             num_skins = read_fmt("V").first
@@ -129,7 +129,7 @@ module Quake
             num_skins.times do
               pixels = @data[@pos, skin_size]
               @pos += skin_size
-              group << pixels
+              group << flood_fill_skin(pixels, header[:skinwidth], header[:skinheight])
             end
             skins << group
             skin_intervals << intervals
@@ -137,6 +137,42 @@ module Quake
         end
 
         [skins, skin_intervals]
+      end
+
+      def flood_fill_skin(pixels, skinwidth, skinheight)
+        fillcolor = pixels.getbyte(0)
+        filledcolor = 0
+        return pixels if fillcolor == filledcolor || fillcolor == 255
+
+        skin = pixels.dup
+        fifo = [[0, 0]]
+        outpt = 0
+
+        while outpt < fifo.size
+          x, y = fifo[outpt]
+          outpt += 1
+          fdc = filledcolor
+          offset = x + skinwidth * y
+
+          [[-1, 0], [1, 0], [0, -1], [0, 1]].each do |dx, dy|
+            nx = x + dx
+            ny = y + dy
+            next if nx.negative? || nx >= skinwidth || ny.negative? || ny >= skinheight
+
+            neighbor = nx + skinwidth * ny
+            color = skin.getbyte(neighbor)
+            if color == fillcolor
+              skin.setbyte(neighbor, 255)
+              fifo << [nx, ny]
+            elsif color != 255
+              fdc = color
+            end
+          end
+
+          skin.setbyte(offset, fdc)
+        end
+
+        skin
       end
 
       def read_stverts(count)

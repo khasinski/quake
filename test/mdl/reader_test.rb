@@ -175,8 +175,30 @@ class MdlReaderTest < Minitest::Test
   def test_preserves_alias_skin_group_intervals_like_quake
     model = Quake::Mdl::Reader.new(mdl_with_skin_group_intervals([0.1, 0.2, 0.3])).parse
 
-    assert_equal ["\x01\x01\x01\x01", "\x02\x02\x02\x02", "\x03\x03\x03\x03"], model.skins.first
+    assert_equal ["\x00\x01\x01\x01", "\x00\x02\x02\x02", "\x00\x03\x03\x03"], model.skins.first
     assert_equal [0.1, 0.2, 0.3], model.skin_intervals.first.map { |interval| interval.round(6) }
+  end
+
+  def test_flood_fills_alias_skin_background_like_quake
+    model = Quake::Mdl::Reader.new(
+      mdl_header(skinwidth: 4, skinheight: 1) +
+      [0].pack("V") +
+      "\x09\x07\x07\x07".b +
+      minimal_geometry_and_single_frame
+    ).parse
+
+    assert_equal "\x07\x07\x07\x07".b, model.skins.first.first
+  end
+
+  def test_leaves_alias_skin_when_fill_color_is_quake_visited_marker
+    model = Quake::Mdl::Reader.new(
+      mdl_header(skinwidth: 4, skinheight: 1) +
+      [0].pack("V") +
+      "\xff\x07\x07\x07".b +
+      minimal_geometry_and_single_frame
+    ).parse
+
+    assert_equal "\xff\x07\x07\x07".b, model.skins.first.first
   end
 
   def test_scales_alias_model_size_like_quake
@@ -225,7 +247,7 @@ class MdlReaderTest < Minitest::Test
   end
 
   def mdl_with_skin_group_intervals(intervals)
-    pixels = intervals.each_index.map { |i| ((i + 1).chr.b * 4) }.join
+    pixels = intervals.each_index.map { |i| "\x00".b + ((i + 1).chr.b * 3) }.join
     mdl_header + [1, intervals.size].pack("VV") + intervals.pack("e*") + pixels + minimal_geometry_and_single_frame
   end
 

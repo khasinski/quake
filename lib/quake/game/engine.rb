@@ -495,7 +495,7 @@ module Quake
 
       def process_item_pickup_feedback(event)
         @sound_events&.on_pickup(event)
-        @sound_events&.on_player(:bonus_flash) if event[:type] == :powerup
+        @sound_events&.on_player(:bonus_flash)
         @particles&.pickup_effect(event[:entity].position)
         @viewmodel&.set_weapon(@player_state.current_weapon_model)
       end

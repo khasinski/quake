@@ -208,20 +208,20 @@ class EngineTest < Minitest::Test
     refute target.instance_variable_get(:@triggered)
   end
 
-  def test_powerup_pickup_feedback_emits_quake_bonus_flash
+  def test_item_pickup_feedback_emits_quake_bonus_flash
     engine = Quake::Game::Engine.allocate
-    powerup = Quake::Entity.new(
-      "classname" => "item_artifact_super_damage",
+    item = Quake::Entity.new(
+      "classname" => "item_armor1",
       "origin" => "1 2 3"
     )
     sound_events = FakeSoundEvents.new
     engine.instance_variable_set(:@sound_events, sound_events)
     engine.instance_variable_set(:@player_state, Quake::Game::PlayerState.new)
 
-    engine.send(:process_item_pickup_feedback, { entity: powerup, type: :powerup, sound: "items/damage.wav" })
+    engine.send(:process_item_pickup_feedback, { entity: item, type: :armor, sound: "items/armor1.wav" })
 
     assert_equal [:bonus_flash], sound_events.player_events
-    assert_equal ["items/damage.wav"], sound_events.pickup_sounds
+    assert_equal ["items/armor1.wav"], sound_events.pickup_sounds
   end
 
   def test_setup_ambient_sounds_forwards_map_entities_to_sound_events

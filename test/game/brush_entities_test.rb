@@ -2338,6 +2338,21 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal :idle, door.state
   end
 
+  def test_use_targets_with_missing_target_returns_like_quake
+    trigger = entity(
+      "classname" => "trigger_relay",
+      "target" => "missing"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [trigger], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger])
+    )
+
+    brush.use_targets(trigger, activator: trigger)
+
+    refute trigger.removed?
+  end
+
   def test_trigger_relay_records_quake_sub_use_targets_callback
     relay = entity(
       "classname" => "trigger_relay",

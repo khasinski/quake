@@ -1385,6 +1385,8 @@ module Quake
         return unless target_name
 
         targets = @target_map[target_name]
+        return unless targets
+
         targets.each do |ent|
           next if ent.instance_variable_get(:@removed)
 

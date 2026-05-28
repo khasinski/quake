@@ -45,7 +45,9 @@ module Quake
       def read_header
         ident, version = read_fmt("VV")
         raise "Not an MDL file (ident=0x#{ident.to_s(16)})" unless ident == IDPOLYHEADER
-        raise "Unsupported MDL version #{version}" unless version == MDL_VERSION
+        unless version == MDL_VERSION
+          raise "Mod_LoadAliasModel: wrong version number (#{version} should be #{MDL_VERSION})"
+        end
 
         sx, sy, sz = read_fmt("eee")
         ox, oy, oz = read_fmt("eee")

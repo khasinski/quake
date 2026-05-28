@@ -100,6 +100,14 @@ class MdlReaderTest < Minitest::Test
     assert_match(/skinwidth not multiple of 4/, error.message)
   end
 
+  def test_rejects_wrong_alias_version_like_quake
+    error = assert_raises(RuntimeError) do
+      Quake::Mdl::Reader.new(mdl_header(version: 7)).parse
+    end
+
+    assert_match(/wrong version number \(7 should be 6\)/, error.message)
+  end
+
   def test_rejects_alias_model_without_vertices_like_quake
     error = assert_raises(RuntimeError) do
       Quake::Mdl::Reader.new(mdl_header(numverts: 0)).parse
@@ -167,6 +175,7 @@ class MdlReaderTest < Minitest::Test
   private
 
   def mdl_header(
+    version: 6,
     numskins: 1,
     skinwidth: 4,
     skinheight: 1,
@@ -175,7 +184,7 @@ class MdlReaderTest < Minitest::Test
     numframes: 1
   )
     [
-      IDPOLYHEADER, 6,
+      IDPOLYHEADER, version,
       1.0, 1.0, 1.0,
       0.0, 0.0, 0.0,
       1.0,

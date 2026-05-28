@@ -1806,6 +1806,21 @@ class WeaponDamageTest < Minitest::Test
     assert_same engine.player_state, projectile.owner
   end
 
+  def test_rocket_projectile_emits_quake_rocket_trail_while_in_flight
+    engine = build_engine
+    particles = FakeParticles.new
+    engine.instance_variable_set(:@particles, particles)
+
+    engine.send(:fire_rocket, rocket_event)
+    engine.send(:update_projectiles, 0.01)
+
+    assert_equal 1, particles.rocket_trails.size
+    trail = particles.rocket_trails.first
+    assert_vec3_in_delta Vec3.new(8.0, 0.0, 16.0), trail.fetch(:start)
+    assert_vec3_in_delta Vec3.new(18.0, 0.0, 16.0), trail.fetch(:end)
+    assert_equal 0, trail.fetch(:type)
+  end
+
   def test_rocket_projectile_applies_quake_direct_and_radius_damage_on_touch
     engine = build_engine
     direct = Quake::Entity.new(
@@ -2326,6 +2341,21 @@ class WeaponDamageTest < Minitest::Test
     assert_same engine.player_state, projectile.owner
   end
 
+  def test_grenade_projectile_emits_quake_smoke_trail_while_in_flight
+    engine = build_engine
+    particles = FakeParticles.new
+    engine.instance_variable_set(:@particles, particles)
+
+    engine.send(:fire_grenade, grenade_event)
+    engine.send(:update_projectiles, 0.1)
+
+    assert_equal 1, particles.rocket_trails.size
+    trail = particles.rocket_trails.first
+    assert_vec3_in_delta Vec3::ORIGIN, trail.fetch(:start)
+    assert_vec3_in_delta Vec3.new(60.0, 0.0, 12.0), trail.fetch(:end)
+    assert_equal 1, trail.fetch(:type)
+  end
+
   def test_grenade_explodes_after_quake_fuse_with_radius_damage
     engine = build_engine
     target = Quake::Entity.new(
@@ -2546,13 +2576,14 @@ class WeaponDamageTest < Minitest::Test
   end
 
   class FakeParticles
-    attr_reader :explosions, :bloods, :gunshots, :lightning_bloods
+    attr_reader :explosions, :bloods, :gunshots, :lightning_bloods, :rocket_trails
 
     def initialize
       @explosions = []
       @bloods = []
       @gunshots = []
       @lightning_bloods = []
+      @rocket_trails = []
     end
 
     def explosion(position)
@@ -2569,6 +2600,10 @@ class WeaponDamageTest < Minitest::Test
 
     def gunshot(position, count:)
       @gunshots << { position: position, count: count }
+    end
+
+    def rocket_trail(start_pos, end_pos, type:)
+      @rocket_trails << { start: start_pos, end: end_pos, type: type }
     end
   end
 

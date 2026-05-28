@@ -2411,6 +2411,7 @@ module Quake
             end
           end
 
+          emit_projectile_trail(projectile, desired)
           next_projectiles << Projectile.new(
             kind: projectile.kind,
             position: desired,
@@ -2429,6 +2430,14 @@ module Quake
           )
         end
         @projectiles = next_projectiles
+      end
+
+      def emit_projectile_trail(projectile, end_pos)
+        trail_type = case projectile.kind
+                     when :rocket then 0
+                     when :grenade then 1
+                     end
+        @particles&.rocket_trail(projectile.position, end_pos, type: trail_type) if trail_type
       end
 
       def touch_projectile(projectile, position, ent)

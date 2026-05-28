@@ -364,6 +364,58 @@ class WeaponDamageTest < Minitest::Test
     refute target.removed?
   end
 
+  def test_player_direct_damage_sets_quake_monster_enemy
+    engine = build_engine
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "48 0 0",
+      "health" => "30"
+    )
+    engine.instance_variable_set(:@entities, [target])
+
+    engine.send(:fire_axe, axe_event)
+
+    assert_same engine.player_state, target.instance_variable_get(:@enemy)
+    assert target.instance_variable_get(:@found_target)
+  end
+
+  def test_player_direct_damage_preserves_quake_old_player_enemy
+    engine = build_engine
+    old_enemy = Quake::Game::PlayerState.new
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "48 0 0",
+      "health" => "30"
+    )
+    target.instance_variable_set(:@enemy, old_enemy)
+    engine.instance_variable_set(:@entities, [target])
+
+    engine.send(:fire_axe, axe_event)
+
+    assert_same old_enemy, target.instance_variable_get(:@oldenemy)
+    assert_same engine.player_state, target.instance_variable_get(:@enemy)
+  end
+
+  def test_quake_monster_damage_ignores_same_class_attacker_except_soldiers
+    engine = build_engine
+    ogre = Quake::Entity.new("classname" => "monster_ogre", "health" => "200")
+    attacker = Quake::Entity.new("classname" => "monster_ogre", "health" => "200")
+
+    engine.send(:damage_entity, ogre, 10.0, attacker: attacker)
+
+    assert_nil ogre.instance_variable_get(:@enemy)
+  end
+
+  def test_quake_soldier_damage_can_target_same_class_attacker
+    engine = build_engine
+    soldier = Quake::Entity.new("classname" => "monster_army", "health" => "30")
+    attacker = Quake::Entity.new("classname" => "monster_army", "health" => "30")
+
+    engine.send(:damage_entity, soldier, 10.0, attacker: attacker)
+
+    assert_same attacker, soldier.instance_variable_get(:@enemy)
+  end
+
   def test_axe_blood_effect_uses_quake_backed_off_trace_position
     engine = build_engine
     particles = FakeParticles.new

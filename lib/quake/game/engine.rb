@@ -840,7 +840,7 @@ module Quake
           ent, hit_pos = entity_hit
           impact = hit_pos - dir * 4.0
           if ent.damageable?
-            damage_entity(ent, player_damage(event.damage))
+            damage_entity(ent, player_damage(event.damage), attacker: @player_state)
             @particles&.blood(impact, count: 1)
           else
             @sound_events&.on_player(:axe_wall_hit)
@@ -927,7 +927,7 @@ module Quake
           trace_entities << ent
           next unless ent.damageable?
 
-          damage_entity(ent, player_damage(damage))
+          damage_entity(ent, player_damage(damage), attacker: @player_state)
           @particles&.blood(hit_pos, count: 1)
         end
       end
@@ -1499,7 +1499,7 @@ module Quake
         end
 
         multi_damage.each do |ent, damage|
-          damage_entity(ent, damage)
+          damage_entity(ent, damage, attacker: @player_state)
         end
         @particles&.gunshot(puff_position, count: puff_count) if puff_count.positive?
         @particles&.blood(blood_position, count: blood_count) if blood_count.positive?
@@ -1757,13 +1757,36 @@ module Quake
         Math::Vec3.new(::Math.cos(yaw) * cp, ::Math.sin(yaw) * cp, -::Math.sin(pitch))
       end
 
-      def damage_entity(ent, amount)
+      def damage_entity(ent, amount, attacker: nil)
         return true if ent.brush_entity? && @brush_game&.damage_brush_entity(ent, amount, activator: @player)
 
         was_alive = ent.damageable?
         taken = ent.take_damage(amount)
+        react_to_entity_damage(ent, attacker) if was_alive && taken.positive? && !ent.removed?
         explode_box(ent) if was_alive && taken.positive? && ent.removed? && explobox?(ent)
         taken
+      end
+
+      def react_to_entity_damage(ent, attacker)
+        return unless attacker
+        return unless (ent.flags & Entity::FL_MONSTER) != 0
+        return if ent.equal?(attacker)
+        return if ent.instance_variable_get(:@enemy).equal?(attacker)
+        return if same_monster_class?(ent, attacker) && ent.classname != "monster_army"
+
+        current_enemy = ent.instance_variable_get(:@enemy)
+        ent.instance_variable_set(:@oldenemy, current_enemy) if player_attacker?(current_enemy)
+        ent.instance_variable_set(:@enemy, attacker)
+        ent.instance_variable_set(:@found_target, true)
+      end
+
+      def same_monster_class?(ent, attacker)
+        attacker.respond_to?(:classname) && ent.classname == attacker.classname
+      end
+
+      def player_attacker?(attacker)
+        attacker.is_a?(PlayerState) ||
+          (attacker.respond_to?(:classname) && attacker.classname == "player")
       end
 
       def trace_damageable_entity(src, dir, max_dist, ignore: [], ignore_solid_trigger: false)

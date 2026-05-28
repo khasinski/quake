@@ -143,6 +143,14 @@ module Quake
         @picked_up.include?(entity.object_id)
       end
 
+      def owns_megahealth_rot_for?(player_state)
+        @item_entities.any? do |ent|
+          @picked_up.include?(ent.object_id) &&
+            ent.instance_variable_get(:@think) == :item_megahealth_rot &&
+            ent.instance_variable_get(:@owner).equal?(player_state)
+        end
+      end
+
       def hide_picked_item(ent, defn, game_time)
         if defn[:type] == :backpack
           ent.instance_variable_set(:@removed, true)
@@ -167,7 +175,7 @@ module Quake
       def update_megahealth_item(ent, game_time, player_state)
         owner = player_state || ent.instance_variable_get(:@owner)
         if owner && owner.health > PlayerState::MAX_HEALTH
-          owner.health -= 1 if player_state.nil?
+          owner.health -= 1
           ent.think_time = game_time.to_f + 1.0
         else
           ent.instance_variable_set(:@think, :sub_regen)

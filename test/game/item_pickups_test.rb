@@ -69,6 +69,7 @@ class ItemPickupsTest < Minitest::Test
 
     @ps.health = 150
     pickups.update(7.0, player_state: @ps)
+    assert_equal 149, @ps.health
     assert_equal :item_megahealth_rot, ent.instance_variable_get(:@think)
     assert_equal 8.0, ent.think_time
 
@@ -85,6 +86,7 @@ class ItemPickupsTest < Minitest::Test
     pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 2.0)
 
     assert_same @ps, ent.instance_variable_get(:@owner)
+    assert pickups.owns_megahealth_rot_for?(@ps)
 
     @ps.health = 150
     pickups.update(7.0)

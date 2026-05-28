@@ -174,7 +174,7 @@ module Quake
         @player.update(dt, @level, @keys, brush_entities: solid_brush)
         apply_fall_damage
         apply_environment_damage
-        @player_state.update_megahealth(@game_time)
+        @player_state.update_megahealth(@game_time) unless @item_pickups&.owns_megahealth_rot_for?(@player_state)
         check_powerup_warnings
         @player_state.update_powerups(@game_time)
         update_start_items

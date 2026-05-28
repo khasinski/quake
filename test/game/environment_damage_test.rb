@@ -33,6 +33,24 @@ class EnvironmentDamageTest < Minitest::Test
     assert_equal 80, engine.player_state.health
   end
 
+  def test_lava_entry_resets_quake_damage_time_after_first_damage
+    engine = build_engine
+    engine.player.water_level = 1
+    engine.player.water_type = Quake::Physics::CONTENTS_LAVA
+
+    engine.game_time = 1.0
+    engine.send(:apply_environment_damage)
+
+    assert_equal 90, engine.player_state.health
+    assert_equal 0.0, engine.instance_variable_get(:@environment_damage_time)
+
+    engine.game_time = 1.01
+    engine.send(:apply_environment_damage)
+
+    assert_equal 80, engine.player_state.health
+    assert_in_delta 1.21, engine.instance_variable_get(:@environment_damage_time)
+  end
+
   def test_biosuit_slows_lava_damage_to_quake_one_second_interval
     engine = build_engine
     engine.player_state.add_powerup(:biosuit, game_time: 0.0)
@@ -236,8 +254,8 @@ class EnvironmentDamageTest < Minitest::Test
     lava.stub(:rand, 0.6) { lava.send(:apply_environment_damage) }
     slime.stub(:rand, 0.4) { slime.send(:apply_environment_damage) }
 
-    assert_equal [:lava_enter, :burn1], lava_events.player_events
-    assert_equal [:slime_enter, :burn2], slime_events.player_events
+    assert_equal [:burn1, :lava_enter], lava_events.player_events
+    assert_equal [:burn2, :slime_enter], slime_events.player_events
   end
 
   private

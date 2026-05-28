@@ -516,21 +516,26 @@ module Quake
 
       def apply_environment_damage
         apply_drowning
-        update_water_transition_sounds
-        return if @player.water_level.zero?
-        return unless @game_time > (@environment_damage_time || 0.0)
-
-        case @player.water_type
-        when Physics::CONTENTS_LAVA
-          delay = @player_state.powerup_active?(:biosuit, game_time: @game_time) ? 1.0 : 0.2
-          @environment_damage_time = @game_time + delay
-          damage_player(10.0 * @player.water_level)
-        when Physics::CONTENTS_SLIME
-          return if @player_state.powerup_active?(:biosuit, game_time: @game_time)
-
-          @environment_damage_time = @game_time + 1.0
-          damage_player(4.0 * @player.water_level)
+        if @player.water_level.zero?
+          update_water_transition_sounds
+          return
         end
+
+        if @game_time > (@environment_damage_time || 0.0)
+          case @player.water_type
+          when Physics::CONTENTS_LAVA
+            delay = @player_state.powerup_active?(:biosuit, game_time: @game_time) ? 1.0 : 0.2
+            @environment_damage_time = @game_time + delay
+            damage_player(10.0 * @player.water_level)
+          when Physics::CONTENTS_SLIME
+            unless @player_state.powerup_active?(:biosuit, game_time: @game_time)
+              @environment_damage_time = @game_time + 1.0
+              damage_player(4.0 * @player.water_level)
+            end
+          end
+        end
+
+        update_water_transition_sounds
       end
 
       def update_water_transition_sounds
@@ -553,6 +558,7 @@ module Quake
         when Physics::CONTENTS_WATER
           @sound_events&.on_player(:water_enter)
         end
+        @environment_damage_time = 0.0
       end
 
       def play_jump_sounds

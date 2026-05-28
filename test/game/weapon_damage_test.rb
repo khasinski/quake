@@ -101,6 +101,7 @@ class WeaponDamageTest < Minitest::Test
 
     assert box.removed?
     assert_equal "explo_box", box.classname
+    assert_equal 0, box.instance_variable_get(:@takedamage)
     assert target.health < 200.0
   end
 

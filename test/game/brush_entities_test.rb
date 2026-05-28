@@ -857,14 +857,17 @@ class BrushEntitiesTest < Minitest::Test
       "message" => "Find another way"
     )
     player_state = Quake::Game::PlayerState.new
+    sound_events = TriggerSoundEvents.new
     brush = Quake::Game::BrushEntities.new(
-      [door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {}
+      [door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {},
+      sound_events: sound_events
     )
 
     brush.update(0.1, Vec3.new(32.0, 8.0, 8.0), player_state: player_state)
 
     assert_equal :idle, door.state
     assert_equal "Find another way", player_state.instance_variable_get(:@centerprint)
+    assert_equal ["misc/talk.wav"], sound_events.trigger_sounds
   end
 
   def test_used_door_clears_quake_touch_message
@@ -1233,14 +1236,17 @@ class BrushEntitiesTest < Minitest::Test
       "message" => "A secret door opens"
     )
     player_state = Quake::Game::PlayerState.new
+    sound_events = TriggerSoundEvents.new
     brush = Quake::Game::BrushEntities.new(
-      [door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {}
+      [door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {},
+      sound_events: sound_events
     )
 
     brush.update(0.1, Vec3.new(32.0, 8.0, 8.0), player_state: player_state)
 
     assert_equal :idle, door.state
     assert_equal "A secret door opens", player_state.instance_variable_get(:@centerprint)
+    assert_equal ["misc/talk.wav"], sound_events.trigger_sounds
   end
 
   def test_secret_door_calculates_quake_destinations_from_angle_and_size

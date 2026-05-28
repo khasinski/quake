@@ -1261,6 +1261,7 @@ module Quake
         message = linked_door_owner(ent).message
         return if message.nil? || message.empty?
         player_state.instance_variable_set(:@centerprint, message)
+        play_default_message_sound
       end
 
       def key_required_message(required_key)

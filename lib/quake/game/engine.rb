@@ -1567,6 +1567,7 @@ module Quake
         @player.water_level = 0
         @player.water_type = Physics::CONTENTS_EMPTY
         @player.instance_variable_set(:@yaw, (@player_yaw || 0.0).to_f)
+        @player.instance_variable_set(:@fixangle, true)
         @player.instance_variable_set(:@pitch, 0.0)
         @player.instance_variable_set(:@roll, 0.0)
         set_player_spawn_entity_state

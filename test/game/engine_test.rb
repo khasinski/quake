@@ -4395,6 +4395,28 @@ class EngineTest < Minitest::Test
     assert_equal 12.0, player_state.powerup_finished[:pentagram]
   end
 
+  def test_respawn_sets_quake_fixangle_for_forced_spawn_yaw
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.deadflag = Quake::Game::PlayerState::DEAD_RESPAWNABLE
+    player_state.health = -20
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3.new(50.0, 60.0, 70.0), yaw: 90.0)
+    player.instance_variable_set(:@fixangle, false)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@entities, [])
+    engine.instance_variable_set(:@player_start, Quake::Math::Vec3.new(100.0, 200.0, 300.0))
+    engine.instance_variable_set(:@player_yaw, 45.0)
+    engine.instance_variable_set(:@keys, { SDL::SCANCODE_SPACE => true })
+    engine.attack_pressed = true
+    engine.game_time = 9.0
+
+    engine.send(:update_player_control, 0.1, [])
+
+    assert_in_delta 45.0, player.yaw
+    assert player.instance_variable_get(:@fixangle)
+  end
+
   def test_deathmatch_four_axe_mode_skips_quake_weapon_and_ammo_spawn_grant
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new

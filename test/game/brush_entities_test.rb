@@ -223,6 +223,23 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal 1, button.instance_variable_get(:@takedamage)
   end
 
+  def test_shootable_button_uses_quake_ceiled_damage
+    button = entity(
+      "classname" => "func_button",
+      "model" => "*1",
+      "health" => "4"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [button], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {}
+    )
+
+    assert brush.damage_brush_entity(button, 3.1, activator: button)
+
+    assert_equal 4.0, button.health
+    assert_equal :opening, button.state
+    assert_equal 0, button.instance_variable_get(:@takedamage)
+  end
+
   def test_door_uses_quakec_default_wait_lip_and_move_distance
     door = entity(
       "classname" => "func_door",
@@ -300,6 +317,24 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal 10.0, door.health
     assert_equal 1, door.instance_variable_get(:@takedamage)
     refute door.instance_variable_get(:@shot_disabled)
+  end
+
+  def test_shootable_door_uses_quake_ceiled_damage
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "health" => "4",
+      "angle" => "0"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {}
+    )
+
+    assert brush.damage_brush_entity(door, 3.1, activator: door)
+
+    assert_equal 4.0, door.health
+    assert_equal :opening, door.state
+    assert_equal 0, door.instance_variable_get(:@takedamage)
   end
 
   def test_door_uses_quake_sounds_key_for_move_noises

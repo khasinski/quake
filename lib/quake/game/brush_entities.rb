@@ -1202,7 +1202,7 @@ module Quake
         return false unless shootable_button?(ent)
         return true if ent.instance_variable_get(:@shot_disabled)
 
-        ent.health -= amount.to_f
+        ent.health -= amount.to_f.ceil
         return true if ent.health.positive?
 
         ent.health = ent.instance_variable_get(:@max_health)
@@ -1218,7 +1218,7 @@ module Quake
         return false unless shootable_door?(ent)
         return true if ent.instance_variable_get(:@shot_disabled)
 
-        ent.health -= amount.to_f
+        ent.health -= amount.to_f.ceil
         return true if ent.health.positive?
 
         ent.health = ent.instance_variable_get(:@max_health)

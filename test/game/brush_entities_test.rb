@@ -1029,6 +1029,19 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal :silver, door.instance_variable_get(:@required_key)
   end
 
+  def test_key_door_gold_flag_overrides_silver_flag_like_quake
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "spawnflags" => "24"
+    )
+
+    Quake::Game::BrushEntities.new([door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {})
+
+    assert_equal(-1.0, door.wait)
+    assert_equal :gold, door.instance_variable_get(:@required_key)
+  end
+
   def test_secret_door_uses_quake_spawn_defaults_and_is_shootable_without_targetname
     door = entity(
       "classname" => "func_door_secret",

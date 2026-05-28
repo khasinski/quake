@@ -455,7 +455,8 @@ module Quake
         if (spawnflags & DOOR_SILVER_KEY) != 0
           ent.instance_variable_set(:@required_key, :silver)
           ent.wait = -1.0
-        elsif (spawnflags & DOOR_GOLD_KEY) != 0
+        end
+        if (spawnflags & DOOR_GOLD_KEY) != 0
           ent.instance_variable_set(:@required_key, :gold)
           ent.wait = -1.0
         end

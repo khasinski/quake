@@ -481,6 +481,48 @@ class BrushEntitiesTest < Minitest::Test
     assert_nil linked.message
   end
 
+  def test_linked_doors_fire_each_member_targets_like_quake_door_fire
+    relay = entity("classname" => "trigger_relay", "target" => "pair")
+    named = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "targetname" => "pair",
+      "angle" => "90",
+      "target" => "named_message"
+    )
+    linked = entity(
+      "classname" => "func_door",
+      "model" => "*2",
+      "origin" => "16 0 0",
+      "angle" => "90",
+      "target" => "linked_message"
+    )
+    named_message = entity(
+      "classname" => "trigger_relay",
+      "targetname" => "named_message",
+      "target" => "named_counter"
+    )
+    linked_message = entity(
+      "classname" => "trigger_relay",
+      "targetname" => "linked_message",
+      "target" => "linked_counter"
+    )
+    named_counter = entity("classname" => "trigger_counter", "targetname" => "named_counter", "count" => "1")
+    linked_counter = entity("classname" => "trigger_counter", "targetname" => "linked_counter", "count" => "1")
+    brush = Quake::Game::BrushEntities.new(
+      [relay, named, linked, named_message, linked_message, named_counter, linked_counter],
+      level_with_models(2, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([relay, named, linked, named_message, linked_message, named_counter, linked_counter])
+    )
+
+    brush.use_targets(relay, activator: relay)
+
+    assert_equal :opening, named.state
+    assert_equal :opening, linked.state
+    assert_equal 0, named_counter.count
+    assert_equal 0, linked_counter.count
+  end
+
   def test_shooting_linked_door_opens_quake_door_group
     target_door = entity(
       "classname" => "func_door",

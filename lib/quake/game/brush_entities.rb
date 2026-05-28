@@ -785,12 +785,7 @@ module Quake
           touch_door_message(ent, player_state) if near_player && touch_allowed
           if triggered || (touch_activated_door?(ent) && trigger_touch && touch_allowed && unlock_door?(ent, player_state))
             activator = ent.instance_variable_get(:@trigger_activator) || player_state || ent
-            trigger_linked_doors(ent, activator: activator)
-            ent.state = STATE_OPENING
-            use_door_targets(ent, activator: activator)
-            clear_linked_door_messages(ent)
-            ent.instance_variable_set(:@triggered, false)
-            ent.instance_variable_set(:@trigger_activator, nil)
+            use_door(ent, activator: activator)
           end
         when STATE_OPENING
           if ent.instance_variable_get(:@activated_at_time) == @time
@@ -1720,7 +1715,6 @@ module Quake
           return
         end
 
-        fired_targets = false
         linked_door_group(owner).each do |member|
           member.instance_variable_set(:@triggered, false)
           member.instance_variable_set(:@trigger_activator, activator)
@@ -1734,10 +1728,8 @@ module Quake
           member.instance_variable_set(:@move_fraction, 0.0)
           member.instance_variable_set(:@activated_at_time, @time)
           member.state = STATE_OPENING
-          next if fired_targets
 
-          use_door_targets(owner, activator: activator)
-          fired_targets = true
+          use_door_targets(member, activator: activator)
         end
         clear_linked_door_messages(owner)
       end
@@ -1764,12 +1756,14 @@ module Quake
 
       def open_linked_doors_now(ent, activator:)
         linked_door_group(ent).each do |member|
+          next if [STATE_OPENING, STATE_OPEN].include?(member.state)
+
           member.instance_variable_set(:@trigger_activator, activator)
           member.instance_variable_set(:@move_fraction, 0.0)
           member.instance_variable_set(:@activated_at_time, @time)
-          member.state = STATE_OPENING unless [STATE_OPENING, STATE_OPEN].include?(member.state)
+          member.state = STATE_OPENING
+          use_door_targets(member, activator: activator)
         end
-        use_door_targets(linked_door_owner(ent), activator: activator)
         clear_linked_door_messages(ent)
       end
 

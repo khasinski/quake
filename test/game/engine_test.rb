@@ -1915,6 +1915,19 @@ class EngineTest < Minitest::Test
     assert_equal [:drown1, :water_enter], sound_events.player_events
   end
 
+  def test_biosuit_checkpowerups_refreshes_quake_air_finished
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.add_powerup(:biosuit, game_time: 0.0)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@air_finished, 0.0)
+    engine.game_time = 12.0
+
+    engine.send(:refresh_biosuit_air)
+
+    assert_equal 24.0, engine.instance_variable_get(:@air_finished)
+  end
+
   def test_negative_health_skips_quake_watermove_environment_effects
     engine = Quake::Game::Engine.allocate
     player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)

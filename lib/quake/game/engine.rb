@@ -198,6 +198,7 @@ module Quake
         @player_state.update_megahealth(@game_time) unless @item_pickups&.owns_megahealth_rot_for?(@player_state)
         if player_postthink_active?
           check_powerup_warnings
+          refresh_biosuit_air
           @player_state.update_powerups(@game_time)
           update_player_powerup_visual_state
         end
@@ -1241,6 +1242,12 @@ module Quake
 
         @ring_idle_sound_finished = @game_time + (rand * 3.0) + 1.0
         @sound_events&.on_player(:ring_idle)
+      end
+
+      def refresh_biosuit_air
+        return unless @player_state.powerup_finished[:biosuit]
+
+        @air_finished = @game_time + 12.0
       end
 
       def update_player_powerup_visual_state

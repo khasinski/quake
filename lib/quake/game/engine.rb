@@ -119,6 +119,7 @@ module Quake
         @damage_kick_time = 0.0
         @damage_kick_roll = 0.0
         @damage_kick_pitch = 0.0
+        @weapon_punch_angle = Math::Vec3::ORIGIN
         @jump_flag = 0.0
         @game_time = 0.0
       end
@@ -145,6 +146,7 @@ module Quake
         @damage_kick_time = 0.0
         @damage_kick_roll = 0.0
         @damage_kick_pitch = 0.0
+        @weapon_punch_angle = Math::Vec3::ORIGIN
         @attack_finished = @game_time
         @jump_flag = 0.0
         setup_misc_entities
@@ -289,7 +291,7 @@ module Quake
         render_projectiles
         render_temp_beams
         @particles&.render
-        @viewmodel&.render(@camera, @window.aspect_ratio, visible: viewmodel_visible?)
+        @viewmodel&.render(viewmodel_camera, @window.aspect_ratio, visible: viewmodel_visible?)
         @view_blend&.render(current_view_blend)
         @hud&.render(@player_state)
       end
@@ -448,6 +450,11 @@ module Quake
       MAX_BEAMS = 24
       VIEW_ENTITY = 1
       VIEW_ORIGIN_NUDGE = 1.0 / 32.0
+      WEAPON_PUNCH_DECAY = 10.0
+      WEAPON_PUNCH_ANGLES = {
+        small: Math::Vec3.new(-2.0, 0.0, 0.0),
+        big: Math::Vec3.new(-4.0, 0.0, 0.0)
+      }.freeze
       Projectile = Data.define(
         :kind, :position, :velocity, :damage, :damage_variance, :radius_damage, :explode_at,
         :model, :movetype, :solid, :effects, :angles, :avelocity, :voided, :owner
@@ -1014,15 +1021,32 @@ module Quake
       def sync_camera
         eye = player_eye_position
         bob = @viewmodel ? @viewmodel.bob : 0.0
+        punch = current_weapon_punch_angle
         @camera.position = Math::Vec3.new(
           eye.x + VIEW_ORIGIN_NUDGE,
           eye.y + VIEW_ORIGIN_NUDGE,
           eye.z + bob + VIEW_ORIGIN_NUDGE
         )
-        @camera.yaw = @player.yaw
+        @camera.yaw = @player.yaw + punch.y
         damage_roll, pitch = current_damage_kick_angles
-        @camera.pitch = @player.pitch + pitch
-        @camera.roll = current_view_roll(damage_roll)
+        @camera.pitch = @player.pitch + pitch + punch.x
+        @camera.roll = current_view_roll(damage_roll) + punch.z
+      end
+
+      def viewmodel_camera
+        punch = current_weapon_punch_angle
+        return @camera if punch.length.zero?
+
+        camera = Camera.new(
+          position: @camera.position,
+          yaw: @camera.yaw - punch.y,
+          pitch: @camera.pitch - punch.x,
+          fov: @camera.fov,
+          near: @camera.near,
+          far: @camera.far
+        )
+        camera.roll = @camera.roll - punch.z
+        camera
       end
 
       def current_view_roll(damage_roll = 0.0)
@@ -1588,6 +1612,7 @@ module Quake
         return unless event
 
         @attack_finished = @game_time + @player_state.current_weapon_cooldown
+        trigger_weapon_punch(event)
         play_weapon_fire_sound(event)
         @viewmodel&.play_attack(viewmodel_attack_frames(event))
         case event.kind
@@ -2822,6 +2847,24 @@ module Quake
           percent: [damage.percent.to_f - dt.to_f * 150.0, 0.0].max
         )
         @damage_kick_time = [@damage_kick_time.to_f - dt.to_f, 0.0].max
+        update_weapon_punch_angle(dt)
+      end
+
+      def trigger_weapon_punch(event)
+        @weapon_punch_angle = WEAPON_PUNCH_ANGLES.fetch(event.kick, Math::Vec3::ORIGIN)
+      end
+
+      def update_weapon_punch_angle(dt)
+        punch = current_weapon_punch_angle
+        len = punch.length
+        return if len.zero?
+
+        len = [len - WEAPON_PUNCH_DECAY * dt.to_f, 0.0].max
+        @weapon_punch_angle = len.zero? ? Math::Vec3::ORIGIN : punch.normalize * len
+      end
+
+      def current_weapon_punch_angle
+        @weapon_punch_angle || Math::Vec3::ORIGIN
       end
 
       def trigger_damage_flash(result)

@@ -1216,6 +1216,18 @@ class EngineTest < Minitest::Test
     assert_equal [false], engine.viewmodel.visible_calls
   end
 
+  def test_render_keeps_quake_weapon_punch_off_viewmodel
+    engine = render_engine_with_viewmodel
+    engine.camera.pitch = -2.0
+    engine.instance_variable_set(:@weapon_punch_angle, Quake::Math::Vec3.new(-2.0, 0.0, 0.0))
+
+    engine.render
+
+    world_renderer = engine.instance_variable_get(:@world_renderer)
+    assert_equal [-2.0], world_renderer.camera_pitches
+    assert_equal [0.0], engine.viewmodel.camera_pitches
+  end
+
   def test_trigger_teleport_moves_player_to_destination_with_quakec_offset_and_velocity
     engine = build_engine
     skip "pak0.pak not found" unless engine
@@ -2444,6 +2456,63 @@ class EngineTest < Minitest::Test
     assert_equal ["weapons/guncock.wav"], sound_events.weapon_sounds
   end
 
+  def test_fire_weapon_applies_quake_small_weapon_punch
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player_state = Quake::Game::PlayerState.new
+    camera = Quake::Camera.new
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@camera, camera)
+    engine.instance_variable_set(:@sound_events, FakeSoundEvents.new)
+    engine.instance_variable_set(:@attack_finished, 0.0)
+    engine.game_time = 1.0
+
+    engine.send(:fire_weapon)
+    engine.send(:sync_camera)
+
+    assert_equal Quake::Math::Vec3.new(-2.0, 0.0, 0.0), engine.instance_variable_get(:@weapon_punch_angle)
+    assert_equal(-2.0, camera.pitch)
+  end
+
+  def test_fire_weapon_applies_quake_big_weapon_punch
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player_state = Quake::Game::PlayerState.new
+    player_state.give_weapon(:super_shotgun, ammo_type: :shells, ammo_amount: 2)
+    player_state.current_weapon = :super_shotgun
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, FakeSoundEvents.new)
+    engine.instance_variable_set(:@attack_finished, 0.0)
+    engine.game_time = 1.0
+
+    engine.send(:fire_weapon)
+
+    assert_equal Quake::Math::Vec3.new(-4.0, 0.0, 0.0), engine.instance_variable_get(:@weapon_punch_angle)
+  end
+
+  def test_quake_weapon_punch_decays_by_vector_length
+    engine = Quake::Game::Engine.allocate
+    engine.instance_variable_set(:@bonus_cshift_percent, 0.0)
+    engine.instance_variable_set(
+      :@damage_cshift,
+      Quake::Renderer::GLViewBlend::CShift.new(color: [0, 0, 0], percent: 0.0)
+    )
+    engine.instance_variable_set(:@damage_kick_time, 0.0)
+    engine.instance_variable_set(:@weapon_punch_angle, Quake::Math::Vec3.new(-4.0, 3.0, 0.0))
+
+    engine.send(:update_view_cshifts, 0.2)
+
+    punch = engine.instance_variable_get(:@weapon_punch_angle)
+    assert_in_delta(-2.4, punch.x, 0.0001)
+    assert_in_delta 1.8, punch.y, 0.0001
+
+    engine.send(:update_view_cshifts, 0.3)
+
+    assert_equal Quake::Math::Vec3::ORIGIN, engine.instance_variable_get(:@weapon_punch_angle)
+  end
+
   def test_powerup_warning_sounds_match_quake_three_second_window
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new
@@ -3418,7 +3487,15 @@ class EngineTest < Minitest::Test
   end
 
   class FakeWorldRenderer
-    def render(_camera, _aspect_ratio); end
+    attr_reader :camera_pitches
+
+    def initialize
+      @camera_pitches = []
+    end
+
+    def render(camera, _aspect_ratio)
+      @camera_pitches << camera.pitch
+    end
   end
 
   class FakeBrushRenderer
@@ -3446,14 +3523,16 @@ class EngineTest < Minitest::Test
   end
 
   class FakeViewmodel
-    attr_reader :visible_calls
+    attr_reader :visible_calls, :camera_pitches
 
     def initialize
       @visible_calls = []
+      @camera_pitches = []
     end
 
-    def render(_camera, _aspect, visible:)
+    def render(camera, _aspect, visible:)
       @visible_calls << visible
+      @camera_pitches << camera.pitch
     end
   end
 

@@ -3238,7 +3238,23 @@ class EngineTest < Minitest::Test
 
     assert_equal 24, player_state.ammo[:shells]
     assert_in_delta 10.5, engine.instance_variable_get(:@attack_finished)
+    assert_in_delta 11.0, player_state.show_hostile
     assert_equal ["weapons/guncock.wav"], sound_events.weapon_sounds
+  end
+
+  def test_fire_weapon_does_not_set_show_hostile_before_quake_attack_gate
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player_state = Quake::Game::PlayerState.new
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, FakeSoundEvents.new)
+    engine.instance_variable_set(:@attack_finished, 10.0)
+    engine.game_time = 9.99
+
+    engine.send(:fire_weapon)
+
+    assert_equal 0.0, player_state.show_hostile
   end
 
   def test_fire_weapon_keeps_quake_ammo_in_deathmatch_four

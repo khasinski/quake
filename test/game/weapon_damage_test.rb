@@ -2960,6 +2960,7 @@ class WeaponDamageTest < Minitest::Test
     assert_in_delta(-552.0, engine.player.velocity.z, 0.001)
     assert_equal 50.0, target.health
     assert_in_delta 0.1, engine.instance_variable_get(:@attack_finished), 0.000001
+    assert_in_delta 1.0, player_state.show_hostile
   end
 
   def test_deathmatch_four_underwater_lightning_can_use_quake_selfwater_branch

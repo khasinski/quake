@@ -1915,12 +1915,14 @@ module Quake
         play_quad_attack_sound
 
         if lightning_underwater_discharge?
+          mark_player_show_hostile
           return if fire_lightning_underwater_discharge
         end
 
         event = @player_state.fire_current_weapon(water_level: @player.water_level, deathmatch: deathmatch)
         return unless event
 
+        mark_player_show_hostile
         @attack_finished = @game_time + @player_state.current_weapon_cooldown
         trigger_weapon_punch(event)
         play_weapon_fire_sound(event)
@@ -1954,6 +1956,10 @@ module Quake
         else
           5..8
         end
+      end
+
+      def mark_player_show_hostile
+        @player_state.show_hostile = @game_time.to_f + 1.0
       end
 
       def play_quad_attack_sound

@@ -2288,6 +2288,41 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal "A secret door opens", player.instance_variable_get(:@centerprint)
   end
 
+  def test_use_targets_message_plays_quake_default_talk_sound_without_source_noise
+    relay = entity(
+      "classname" => "trigger_relay",
+      "message" => "A secret door opens"
+    )
+    player = entity("classname" => "player")
+    sound_events = TriggerSoundEvents.new
+    brush = Quake::Game::BrushEntities.new(
+      [relay], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([relay]), sound_events: sound_events
+    )
+
+    brush.use_targets(relay, activator: player)
+
+    assert_equal ["misc/talk.wav"], sound_events.trigger_sounds
+  end
+
+  def test_use_targets_message_does_not_play_default_talk_sound_with_source_noise
+    relay = entity(
+      "classname" => "trigger_relay",
+      "message" => "A secret door opens"
+    )
+    relay.instance_variable_set(:@noise, "misc/secret.wav")
+    player = entity("classname" => "player")
+    sound_events = TriggerSoundEvents.new
+    brush = Quake::Game::BrushEntities.new(
+      [relay], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([relay]), sound_events: sound_events
+    )
+
+    brush.use_targets(relay, activator: player)
+
+    assert_empty sound_events.trigger_sounds
+  end
+
   def test_use_targets_delays_quake_message_until_delayed_use_fires
     relay = entity(
       "classname" => "trigger_relay",

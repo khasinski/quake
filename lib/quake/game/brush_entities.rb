@@ -155,12 +155,19 @@ module Quake
             message: source.message,
             killtarget: source.killtarget,
             target: source.target,
-            activator: activator || source
+            activator: activator || source,
+            source_noise: source.instance_variable_get(:@noise)
           }
           return
         end
 
-        fire_use_targets(source.killtarget, source.target, activator: activator || source, message: source.message)
+        fire_use_targets(
+          source.killtarget,
+          source.target,
+          activator: activator || source,
+          message: source.message,
+          source_noise: source.instance_variable_get(:@noise)
+        )
       end
 
       def touch_trigger(ent, activator: nil)
@@ -996,7 +1003,8 @@ module Quake
             delayed_use[:killtarget],
             delayed_use[:target],
             activator: delayed_use[:activator],
-            message: delayed_use[:message]
+            message: delayed_use[:message],
+            source_noise: delayed_use[:source_noise]
           )
         end
       end
@@ -1009,12 +1017,13 @@ module Quake
             message: nil,
             killtarget: ent.killtarget,
             target: ent.target,
-            activator: activator
+            activator: activator,
+            source_noise: nil
           }
           return
         end
 
-        fire_use_targets(ent.killtarget, ent.target, activator: activator, message: nil)
+        fire_use_targets(ent.killtarget, ent.target, activator: activator, message: nil, source_noise: nil)
       end
 
       def touch_onlyregistered(ent, activator:)
@@ -1024,7 +1033,7 @@ module Quake
         ent.instance_variable_set(:@attack_finished, @time + 2.0)
         unless @registered
           unless ent.message.nil? || ent.message.empty?
-            centerprint_use_message(activator, ent.message)
+            centerprint_use_message(activator, ent.message, source_noise: ent.instance_variable_get(:@noise))
             play_trigger_sound(ent)
           end
           return true
@@ -1322,18 +1331,27 @@ module Quake
         ent.instance_variable_set(:@touch_disabled, true)
       end
 
-      def fire_use_targets(killtarget, target, activator:, message: nil)
-        centerprint_use_message(activator, message)
+      def fire_use_targets(killtarget, target, activator:, message: nil, source_noise: nil)
+        centerprint_use_message(activator, message, source_noise: source_noise)
         remove_killtargets(killtarget) if killtarget
         fire_targets(target, activator: activator) if target
       end
 
-      def centerprint_use_message(activator, message)
+      def centerprint_use_message(activator, message, source_noise: nil)
         return unless activator.respond_to?(:classname)
         return unless activator&.classname == "player"
         return if message.nil? || message.empty?
 
         activator.instance_variable_set(:@centerprint, message)
+        play_default_message_sound if source_noise.nil? || source_noise.empty?
+      end
+
+      def play_default_message_sound
+        return unless @sound_events&.respond_to?(:on_trigger)
+
+        entity = Object.new
+        entity.instance_variable_set(:@noise, "misc/talk.wav")
+        @sound_events.on_trigger(entity)
       end
 
       def fire_targets(target_name, activator:)

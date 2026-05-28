@@ -30,4 +30,33 @@ class PlayerTest < Minitest::Test
 
     assert_equal Vec3.new(30.0, 0.0, 0.0), player.velocity
   end
+
+  def test_friction_doubles_at_ledge_like_quake_edgefriction
+    player = Quake::Physics::Player.new(position: Vec3.new(10.0, 20.0, 30.0))
+    player.velocity = Vec3.new(200.0, 0.0, 50.0)
+    level = Object.new
+    no_ground = Quake::Physics::TraceResult.new(
+      all_solid: false,
+      start_solid: false,
+      in_open: true,
+      in_water: false,
+      fraction: 1.0,
+      end_pos: Vec3.new(26.0, 20.0, -28.0),
+      plane_normal: nil,
+      plane_dist: nil
+    )
+    traced = nil
+
+    trace_edge = lambda do |_level, from, to, _brush_entities|
+      traced = [from, to]
+      no_ground
+    end
+
+    Quake::Physics::HullTrace.stub(:trace_world_and_entities, trace_edge) do
+      player.send(:apply_friction, 0.1, level)
+    end
+
+    assert_equal [Vec3.new(26.0, 20.0, 6.0), Vec3.new(26.0, 20.0, -28.0)], traced
+    assert_equal Vec3.new(40.0, 0.0, 10.0), player.velocity
+  end
 end

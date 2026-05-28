@@ -12,6 +12,7 @@ module Quake
       # Quake constants
       GRAVITY       = 800.0    # units/sec^2
       FRICTION      = 4.0
+      EDGE_FRICTION = 2.0
       STOP_SPEED    = 100.0
       MAX_SPEED     = 320.0
       ACCELERATE    = 10.0
@@ -155,16 +156,26 @@ module Quake
 
       def apply_friction(dt, level)
         speed = ::Math.sqrt(@velocity.x**2 + @velocity.y**2)
-        return if speed < 1.0
+        return if speed.zero?
+
+        friction = FRICTION
+        if level
+          probe_x = @position.x + @velocity.x / speed * 16.0
+          probe_y = @position.y + @velocity.y / speed * 16.0
+          start = Math::Vec3.new(probe_x, probe_y, @position.z - 24.0)
+          stop = Math::Vec3.new(probe_x, probe_y, start.z - 34.0)
+          trace = trace_move(level, start, stop)
+          friction *= EDGE_FRICTION if trace.fraction == 1.0
+        end
 
         control = [speed, STOP_SPEED].max
-        drop = control * FRICTION * dt
+        drop = control * friction * dt
 
         new_speed = [speed - drop, 0.0].max / speed
         @velocity = Math::Vec3.new(
           @velocity.x * new_speed,
           @velocity.y * new_speed,
-          @velocity.z
+          @velocity.z * new_speed
         )
       end
 

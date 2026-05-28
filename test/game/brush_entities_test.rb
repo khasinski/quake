@@ -2140,6 +2140,43 @@ class BrushEntitiesTest < Minitest::Test
     assert_vec3 Vec3.new(0.0, 0.0, 0.0), train.instance_variable_get(:@open_pos)
   end
 
+  def test_train_preserves_negative_path_corner_wait_like_quake
+    train = entity(
+      "classname" => "func_train",
+      "model" => "*1",
+      "target" => "corner1",
+      "speed" => "100"
+    )
+    corner1 = entity(
+      "classname" => "path_corner",
+      "targetname" => "corner1",
+      "target" => "corner2",
+      "origin" => "0 0 0"
+    )
+    corner2 = entity(
+      "classname" => "path_corner",
+      "targetname" => "corner2",
+      "target" => "corner1",
+      "origin" => "100 0 0",
+      "wait" => "-1"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [train, corner1, corner2], level_with_model(size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([train, corner1, corner2])
+    )
+
+    brush.update(1.0, Vec3::ORIGIN)
+
+    assert_equal :open, train.state
+    assert_equal(-1.0, train.wait)
+    assert_equal(-1.0, train.think_time)
+
+    brush.update(0.01, Vec3::ORIGIN)
+
+    assert_equal :opening, train.state
+    assert_vec3 Vec3.new(0.0, 0.0, 0.0), train.instance_variable_get(:@open_pos)
+  end
+
   def test_blocked_train_applies_quake_default_damage_without_reversing
     train = entity(
       "classname" => "func_train",

@@ -978,7 +978,7 @@ module Quake
         train_blocked(ent, player_pos, player_state)
         if ent.instance_variable_get(:@move_fraction) >= 1.0
           ent.state = STATE_OPEN
-          ent.think_time = ent.wait.positive? ? ent.wait : 0.1
+          ent.think_time = ent.wait.nonzero? ? ent.wait : 0.1
         end
       end
 
@@ -991,7 +991,7 @@ module Quake
         ent.target = target.target
         raise "train_next: no next target" if ent.target.nil? || ent.target.empty?
 
-        ent.wait = target.wait.positive? ? target.wait : 0.0
+        ent.wait = target.wait.nonzero? ? target.wait : 0.0
         mins = ent.instance_variable_get(:@train_mins) || Math::Vec3::ORIGIN
         ent.instance_variable_set(:@open_pos, target.position - mins)
         ent.instance_variable_set(:@move_fraction, 0.0)

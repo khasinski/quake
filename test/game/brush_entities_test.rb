@@ -1284,6 +1284,24 @@ class BrushEntitiesTest < Minitest::Test
     assert_vec3 Vec3.new(0.0, 0.0, -16.0), down.instance_variable_get(:@secret_dest1)
   end
 
+  def test_secret_door_honors_quake_width_and_length_overrides
+    door = entity(
+      "classname" => "func_door_secret",
+      "model" => "*1",
+      "angle" => "0",
+      "t_width" => "5",
+      "t_length" => "10"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {}
+    )
+
+    assert brush.damage_brush_entity(door, 1.0, activator: door)
+
+    assert_vec3 Vec3.new(0.0, -5.0, 0.0), door.instance_variable_get(:@secret_dest1)
+    assert_vec3 Vec3.new(10.0, -5.0, 0.0), door.instance_variable_get(:@secret_dest2)
+  end
+
   def test_secret_door_moves_through_quake_stages_and_returns
     door = entity(
       "classname" => "func_door_secret",

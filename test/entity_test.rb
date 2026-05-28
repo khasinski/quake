@@ -45,6 +45,50 @@ class EntityParserTest < Minitest::Test
     assert_in_delta 0.0, ent.forward_vector.z
   end
 
+  def test_parser_applies_quake_light_key_hack
+    entities = Quake::EntityParser.parse(<<~ENT)
+      {
+      "classname" "light"
+      "light" "300"
+      }
+    ENT
+
+    ent = entities.first
+    assert_nil ent["light"]
+    assert_equal "300", ent["light_lev"]
+  end
+
+  def test_parser_discards_utility_comment_keys_like_quake
+    entities = Quake::EntityParser.parse(<<~ENT)
+      {
+      "classname" "info_null"
+      "_comment" "editor only"
+      }
+    ENT
+
+    refute_includes entities.first.properties, "_comment"
+  end
+
+  def test_parser_trims_trailing_key_spaces_like_quake
+    entities = Quake::EntityParser.parse(<<~ENT)
+      {
+      "targetname " "door1"
+      }
+    ENT
+
+    assert_equal "door1", entities.first.targetname
+  end
+
+  def test_parser_decodes_backslash_n_in_strings_like_quake
+    entities = Quake::EntityParser.parse(<<~ENT)
+      {
+      "message" "line one\\nline two"
+      }
+    ENT
+
+    assert_equal "line one\nline two", entities.first.message
+  end
+
   def test_parses_multiple_entities
     entities = Quake::EntityParser.parse(<<~ENT)
       {

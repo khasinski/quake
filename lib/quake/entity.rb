@@ -363,8 +363,10 @@ module Quake
           current = nil
         else
           if current && line =~ /\A"([^"]+)"\s+"([^"]*)"\z/
-            key = $1
-            value = $2
+            key = normalize_key($1)
+            value = decode_string($2)
+            next if key.start_with?("_")
+
             if key == "angle"
               current["angles"] = "0 #{value} 0"
             else
@@ -375,6 +377,15 @@ module Quake
       end
 
       entities
+    end
+
+    def self.normalize_key(key)
+      key = "light_lev" if key == "light"
+      key.rstrip
+    end
+
+    def self.decode_string(value)
+      value.gsub(/\\./) { |match| match == "\\n" ? "\n" : "\\" }
     end
 
     # Build a lookup table: targetname -> [Entity]

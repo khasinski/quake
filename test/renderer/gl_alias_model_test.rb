@@ -289,6 +289,30 @@ class GLAliasModelTest < Minitest::Test
     assert_includes params, [GL::TEXTURE_MAG_FILTER, GL::LINEAR]
   end
 
+  def test_alias_skin_upload_keeps_palette_index_255_opaque_like_glquake_alpha_false
+    model = alias_position_model(
+      scale: Quake::Math::Vec3.new(1.0, 1.0, 1.0),
+      scale_origin: Quake::Math::Vec3::ORIGIN
+    ).with(
+      skins: [["\xfc\xfd\xfe\xff".b]],
+      skin_width: 2,
+      skin_height: 2
+    )
+    palette = RecordingPalette.new
+
+    stub_gl_methods(
+      GenTextures: ->(_count, buf) { buf.replace([77].pack("V")) },
+      BindTexture: ->(_target, _texture) {},
+      TexImage2D: ->(*_args) {},
+      TexParameteri: ->(_target, _param, _value) {},
+      GenerateMipmap: ->(_target) {}
+    ) do
+      Quake::Renderer::GLAliasModel.new(model, palette)
+    end
+
+    assert_equal [nil], palette.transparent_indices
+  end
+
   def stub_gl_methods(methods = nil, translatef: nil, rotatef: nil, **extra_methods)
     methods ||= {}
     methods[:Translatef] = translatef if translatef
@@ -334,7 +358,20 @@ class GLAliasModelTest < Minitest::Test
   end
 
   class FakePalette
-    def indexed_to_rgba(pixels)
+    def indexed_to_rgba(pixels, transparent_index: nil)
+      pixels.each_byte.flat_map { |idx| [idx, idx, idx, 255] }.pack("C*")
+    end
+  end
+
+  class RecordingPalette
+    attr_reader :transparent_indices
+
+    def initialize
+      @transparent_indices = []
+    end
+
+    def indexed_to_rgba(pixels, transparent_index: nil)
+      @transparent_indices << transparent_index
       pixels.each_byte.flat_map { |idx| [idx, idx, idx, 255] }.pack("C*")
     end
   end

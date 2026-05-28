@@ -58,7 +58,7 @@ module Quake
       end
 
       def upload_texture(miptex)
-        rgba = @palette.indexed_to_rgba(miptex.pixels)
+        rgba = @palette.indexed_to_rgba(miptex.pixels, transparent_index: nil)
 
         buf = "\0" * 4
         GL.GenTextures(1, buf)

@@ -34,6 +34,35 @@ class GLTextureManagerTest < Minitest::Test
     assert_includes params, [GL::TEXTURE_MAG_FILTER, GL::LINEAR]
   end
 
+  def test_upload_texture_keeps_palette_index_255_opaque_like_glquake_alpha_false
+    palette = RecordingPalette.new
+    manager = Quake::Renderer::GLTextureManager.new(nil, palette)
+    texture = Quake::Bsp::MipTex.new(
+      name: "brick",
+      width: 2,
+      height: 2,
+      offsets: [0, 0, 0, 0],
+      pixels: "\xfc\xfd\xfe\xff".b,
+      anim_total: 0,
+      anim_min: 0,
+      anim_max: 0,
+      anim_next: nil,
+      alternate_anims: nil
+    )
+
+    stub_gl_methods(
+      GenTextures: ->(_count, buf) { buf.replace([123].pack("V")) },
+      BindTexture: ->(_target, _texture) {},
+      TexImage2D: ->(*_args) {},
+      TexParameteri: ->(_target, _param, _value) {},
+      GenerateMipmap: ->(_target) {}
+    ) do
+      manager.send(:upload_texture, texture)
+    end
+
+    assert_equal [nil], palette.transparent_indices
+  end
+
   def test_bind_uses_quake_texture_animation_time
     manager = Quake::Renderer::GLTextureManager.new(
       FakeLevel.new([
@@ -77,7 +106,20 @@ class GLTextureManagerTest < Minitest::Test
   end
 
   class FakePalette
-    def indexed_to_rgba(pixels)
+    def indexed_to_rgba(pixels, transparent_index: nil)
+      pixels.each_byte.flat_map { |idx| [idx, idx, idx, 255] }.pack("C*")
+    end
+  end
+
+  class RecordingPalette
+    attr_reader :transparent_indices
+
+    def initialize
+      @transparent_indices = []
+    end
+
+    def indexed_to_rgba(pixels, transparent_index: nil)
+      @transparent_indices << transparent_index
       pixels.each_byte.flat_map { |idx| [idx, idx, idx, 255] }.pack("C*")
     end
   end

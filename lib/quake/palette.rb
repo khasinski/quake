@@ -17,13 +17,12 @@ module Quake
       @rgb[index]
     end
 
-    # Convert an array of 8-bit indexed pixels to RGBA bytes
-    # Last palette entry (255) is typically transparent
-    def indexed_to_rgba(pixels, transparent_index: 255)
+    # Convert an array of 8-bit indexed pixels to RGBA bytes.
+    def indexed_to_rgba(pixels, transparent_index: nil)
       rgba = String.new(capacity: pixels.bytesize * 4)
       pixels.each_byte do |idx|
         r, g, b = @rgb[idx]
-        a = (idx == transparent_index) ? 0 : 255
+        a = (transparent_index && idx == transparent_index) ? 0 : 255
         rgba << r << g << b << a
       end
       rgba

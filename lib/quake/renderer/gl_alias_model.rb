@@ -374,7 +374,7 @@ module Quake
           textures = skin_variants.filter_map do |pixels|
             next if pixels.nil?
 
-            rgba = @palette.indexed_to_rgba(pixels)
+            rgba = @palette.indexed_to_rgba(pixels, transparent_index: nil)
 
             buf = "\0" * 4
             GL.GenTextures(1, buf)

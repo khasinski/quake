@@ -354,7 +354,7 @@ module Quake
         qpic = @wad.read_qpic(name)
         return unless qpic
 
-        rgba = @palette.indexed_to_rgba(qpic.pixels)
+        rgba = @palette.indexed_to_rgba(qpic.pixels, transparent_index: 255)
 
         buf = "\0" * 4
         GL.GenTextures(1, buf)
@@ -377,7 +377,7 @@ module Quake
 
         pixels = @wad.read("conchars").dup
         pixels = pixels.bytes.map { |idx| idx.zero? ? 255 : idx }.pack("C*")
-        rgba = @palette.indexed_to_rgba(pixels)
+        rgba = @palette.indexed_to_rgba(pixels, transparent_index: 255)
 
         buf = "\0" * 4
         GL.GenTextures(1, buf)

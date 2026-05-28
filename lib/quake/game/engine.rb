@@ -994,7 +994,7 @@ module Quake
         if result[:take].positive?
           select_player_pain_animation
           if pain_sound
-            play_player_pain_sound(inflictor: inflictor)
+            play_player_pain_sound(attacker: attacker || inflictor)
           else
             play_environment_pain_sound
           end
@@ -1002,8 +1002,8 @@ module Quake
         result
       end
 
-      def play_player_pain_sound(inflictor: nil)
-        if inflictor.respond_to?(:classname) && inflictor.classname == "teledeath"
+      def play_player_pain_sound(attacker: nil)
+        if attacker_classname(attacker) == "teledeath"
           @sound_events&.on_player(:teledeath)
           return
         end

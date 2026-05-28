@@ -3725,6 +3725,7 @@ class EngineTest < Minitest::Test
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new
     player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    trigger = Quake::Entity.new("classname" => "trigger_hurt")
     teledeath = Quake::Entity.new("classname" => "teledeath")
     sound_events = FakeSoundEvents.new
     engine.instance_variable_set(:@player, player)
@@ -3733,7 +3734,7 @@ class EngineTest < Minitest::Test
     engine.game_time = 1.0
 
     engine.stub(:rand, 0.0) do
-      engine.send(:damage_player, 5.0, pain_sound: true, inflictor: teledeath)
+      engine.send(:damage_player, 5.0, pain_sound: true, inflictor: trigger, attacker: teledeath)
     end
 
     assert_equal 95, player_state.health

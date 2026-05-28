@@ -116,6 +116,9 @@ module Quake
         @powerup_warning_finished = {}
         @bonus_cshift_percent = 0.0
         @damage_cshift = Renderer::GLViewBlend::CShift.new(color: [0, 0, 0], percent: 0.0)
+        @damage_kick_time = 0.0
+        @damage_kick_roll = 0.0
+        @damage_kick_pitch = 0.0
         @jump_flag = 0.0
         @game_time = 0.0
       end
@@ -139,6 +142,9 @@ module Quake
         @player_in_water = false
         @bonus_cshift_percent = 0.0
         @damage_cshift = Renderer::GLViewBlend::CShift.new(color: [0, 0, 0], percent: 0.0)
+        @damage_kick_time = 0.0
+        @damage_kick_roll = 0.0
+        @damage_kick_pitch = 0.0
         @attack_finished = @game_time
         @jump_flag = 0.0
         setup_misc_entities
@@ -824,6 +830,7 @@ module Quake
         was_alive = @player_state.alive?
         result = @player_state.take_damage(amount, game_time: @game_time)
         trigger_damage_flash(result)
+        trigger_damage_kick(result, inflictor)
         if was_alive && !@player_state.alive?
           drop_player_powerups
           drop_player_backpack
@@ -1008,7 +1015,9 @@ module Quake
         bob = @viewmodel ? @viewmodel.bob : 0.0
         @camera.position = Math::Vec3.new(eye.x, eye.y, eye.z + bob)
         @camera.yaw = @player.yaw
-        @camera.pitch = @player.pitch
+        roll, pitch = current_damage_kick_angles
+        @camera.pitch = @player.pitch + pitch
+        @camera.roll = @player.instance_variable_get(:@roll).to_f + roll
       end
 
       def apply_player_death_state(inflictor: nil)
@@ -2784,6 +2793,7 @@ module Quake
           color: damage.color,
           percent: [damage.percent.to_f - dt.to_f * 150.0, 0.0].max
         )
+        @damage_kick_time = [@damage_kick_time.to_f - dt.to_f, 0.0].max
       end
 
       def trigger_damage_flash(result)
@@ -2796,6 +2806,35 @@ module Quake
           blood: blood,
           current_percent: @damage_cshift&.percent.to_f
         )
+      end
+
+      def trigger_damage_kick(result, inflictor)
+        source = damage_kick_source(inflictor)
+        return unless @player && source
+
+        from = source - @player.position
+        return if from.length.zero?
+
+        from = from.normalize
+        count = result[:take].to_f * 0.5 + result[:save].to_f * 0.5
+        count = 10.0 if count < 10.0
+        @damage_kick_roll = count * from.dot(@player.right) * 0.6
+        @damage_kick_pitch = count * from.dot(@player.forward) * 0.6
+        @damage_kick_time = 0.5
+      end
+
+      def damage_kick_source(inflictor)
+        return inflictor if inflictor.is_a?(Math::Vec3)
+        return inflictor.position if inflictor.respond_to?(:position)
+
+        nil
+      end
+
+      def current_damage_kick_angles
+        return [0.0, 0.0] unless @damage_kick_time.to_f.positive?
+
+        scale = @damage_kick_time.to_f / 0.5
+        [@damage_kick_roll.to_f * scale, @damage_kick_pitch.to_f * scale]
       end
 
       def build_dynamic_lights

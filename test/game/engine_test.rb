@@ -1898,6 +1898,49 @@ class EngineTest < Minitest::Test
     assert_equal 30.0, shift.percent
   end
 
+  def test_damage_player_applies_quake_damage_view_kick
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN, yaw: 0.0)
+    camera = Quake::Camera.new
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@camera, camera)
+    engine.instance_variable_set(:@sound_events, FakeSoundEvents.new)
+    engine.game_time = 1.0
+
+    engine.stub(:rand, 0.0) do
+      engine.send(:damage_player, 10, inflictor: Quake::Math::Vec3.new(100.0, -100.0, 0.0))
+    end
+    engine.send(:sync_camera)
+
+    expected = 10.0 * (1.0 / ::Math.sqrt(2.0)) * 0.6
+    assert_in_delta expected, camera.pitch, 0.0001
+    assert_in_delta expected, camera.roll, 0.0001
+  end
+
+  def test_quake_damage_view_kick_decays_over_v_kicktime
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN, yaw: 0.0)
+    camera = Quake::Camera.new
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, Quake::Game::PlayerState.new)
+    engine.instance_variable_set(:@camera, camera)
+    engine.instance_variable_set(:@damage_kick_time, 0.5)
+    engine.instance_variable_set(:@damage_kick_roll, 6.0)
+    engine.instance_variable_set(:@damage_kick_pitch, 3.0)
+
+    engine.send(:sync_camera)
+    assert_in_delta 3.0, camera.pitch, 0.0001
+    assert_in_delta 6.0, camera.roll, 0.0001
+
+    engine.send(:update_view_cshifts, 0.25)
+    engine.send(:sync_camera)
+
+    assert_in_delta 1.5, camera.pitch, 0.0001
+    assert_in_delta 3.0, camera.roll, 0.0001
+  end
+
   def test_current_view_blend_includes_quake_damage_cshift
     engine = Quake::Game::Engine.allocate
     engine.game_time = 2.0

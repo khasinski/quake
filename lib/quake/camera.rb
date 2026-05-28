@@ -5,7 +5,7 @@ require "glu"
 
 module Quake
   class Camera
-    attr_accessor :position, :yaw, :pitch
+    attr_accessor :position, :yaw, :pitch, :roll
     attr_reader :fov, :near, :far
 
     SPEED = 320.0       # units per second (Quake run speed)
@@ -17,6 +17,7 @@ module Quake
       @position = position
       @yaw = yaw
       @pitch = pitch
+      @roll = 0.0
       @fov = fov
       @near = near
       @far = far
@@ -86,6 +87,7 @@ module Quake
       GL.Rotatef(90.0, 0.0, 0.0, 1.0)   # X-forward -> GL
 
       GL.Rotatef(-@pitch, 0.0, 1.0, 0.0)
+      GL.Rotatef(-@roll, 1.0, 0.0, 0.0)
       GL.Rotatef(-@yaw, 0.0, 0.0, 1.0)
       GL.Translatef(-@position.x, -@position.y, -@position.z)
     end

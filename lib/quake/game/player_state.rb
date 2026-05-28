@@ -44,6 +44,7 @@ module Quake
       EF_BLUE = 64
       EF_RED = 128
       POWERUP_EFFECT_BITS = EF_DIMLIGHT | EF_BLUE | EF_RED
+      FL_CLIENT = 8
       FL_GODMODE = 64
 
       # QuakeC weapons.qc/player.qc weapon fire parameters.
@@ -161,7 +162,7 @@ module Quake
         @weapons_owned = Set.new([:axe, :shotgun])
         @keys_owned = Set.new
         @serverflags = 0
-        @flags = 0
+        @flags = FL_CLIENT
         @ammo = { shells: 25, nails: 0, rockets: 0, cells: 0 }
         @powerup_finished = {}
         @megahealth_rot_time = nil

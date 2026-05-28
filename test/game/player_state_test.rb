@@ -10,7 +10,7 @@ class PlayerStateTest < Minitest::Test
   def test_initial_state
     assert_equal 100, @ps.health
     assert_equal 0, @ps.armor
-    assert_equal 0, @ps.flags
+    assert_equal Quake::Game::PlayerState::FL_CLIENT, @ps.flags
     assert_equal :shotgun, @ps.current_weapon
     assert_equal 25, @ps.ammo[:shells]
     assert_includes @ps.weapons_owned, :axe

@@ -2491,6 +2491,39 @@ class EngineTest < Minitest::Test
     assert_equal 5, receiver.ammo[:rockets]
   end
 
+  def test_drop_backpack_uses_quake_weapon_bits_and_netnames
+    expected = {
+      axe: [4096, "Axe"],
+      shotgun: [1, "Shotgun"],
+      super_shotgun: [2, "Double-barrelled Shotgun"],
+      nailgun: [4, "Nailgun"],
+      super_nailgun: [8, "Super Nailgun"],
+      grenade_launcher: [16, "Grenade Launcher"],
+      rocket_launcher: [32, "Rocket Launcher"],
+      lightning_gun: [64, "Thunderbolt"]
+    }
+
+    expected.each do |weapon, (items, netname)|
+      engine = Quake::Game::Engine.allocate
+      player_state = Quake::Game::PlayerState.new
+      player_state.ammo[:shells] = 1
+      player_state.current_weapon = weapon
+      player = Quake::Physics::Player.new(position: Quake::Math::Vec3.new(10.0, 20.0, 30.0))
+      engine.instance_variable_set(:@player_state, player_state)
+      engine.instance_variable_set(:@player, player)
+      engine.instance_variable_set(:@entities, [])
+      engine.instance_variable_set(:@item_pickups, Quake::Game::ItemPickups.new([]))
+      engine.game_time = 2.0
+
+      engine.stub(:rand, 0.5) { engine.send(:drop_player_backpack) }
+
+      backpack = engine.entities.fetch(0)
+      assert_equal items, backpack.instance_variable_get(:@items)
+      assert_equal netname, backpack.instance_variable_get(:@netname)
+      assert_equal 122.0, backpack.think_time
+    end
+  end
+
   def test_player_death_drops_quake_quad_when_world_dq_is_enabled
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new

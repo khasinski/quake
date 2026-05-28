@@ -32,17 +32,21 @@ module Quake
       end
 
       def self.powerup_cshift(player_state, game_time:)
-        if player_state&.powerup_active?(:quad, game_time: game_time)
+        if powerup_item_active?(player_state, :quad, game_time)
           CShift.new(color: [0, 0, 255], percent: 30)
-        elsif player_state&.powerup_active?(:biosuit, game_time: game_time)
+        elsif powerup_item_active?(player_state, :biosuit, game_time)
           CShift.new(color: [0, 255, 0], percent: 20)
-        elsif player_state&.powerup_active?(:ring, game_time: game_time)
+        elsif powerup_item_active?(player_state, :ring, game_time)
           CShift.new(color: [100, 100, 100], percent: 100)
-        elsif player_state&.powerup_active?(:pentagram, game_time: game_time)
+        elsif powerup_item_active?(player_state, :pentagram, game_time)
           CShift.new(color: [255, 255, 0], percent: 30)
         else
           CShift.new(color: [0, 0, 0], percent: 0)
         end
+      end
+
+      def self.powerup_item_active?(player_state, powerup, game_time)
+        player_state&.powerup_item_active?(powerup, game_time: game_time)
       end
 
       def self.bonus_cshift(percent)

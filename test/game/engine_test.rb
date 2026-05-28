@@ -1228,6 +1228,16 @@ class EngineTest < Minitest::Test
     assert_equal [false], engine.viewmodel.visible_calls
   end
 
+  def test_render_hides_viewmodel_at_quake_ring_finish_time
+    engine = render_engine_with_viewmodel
+    engine.player_state.add_powerup(:ring, game_time: 1.0)
+    engine.game_time = 31.0
+
+    engine.render
+
+    assert_equal [false], engine.viewmodel.visible_calls
+  end
+
   def test_render_hides_viewmodel_when_player_is_dead_like_glquake
     engine = render_engine_with_viewmodel
     engine.player_state.health = 0

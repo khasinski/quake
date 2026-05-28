@@ -148,7 +148,7 @@ module Quake
       end
 
       def draw_armor(ps, y, time: 0.0)
-        if ps.powerup_active?(:pentagram, game_time: time)
+        if powerup_item_active?(ps, :pentagram, time)
           draw_num(24, y, 666, 3, true)
           draw_pic(0, y, "disc")
           return
@@ -201,7 +201,7 @@ module Quake
         when :key
           ps.keys_owned.include?(item)
         when :powerup
-          ps.powerup_active?(item, game_time: time)
+          powerup_item_active?(ps, item, time)
         else
           false
         end
@@ -270,13 +270,13 @@ module Quake
       end
 
       def health_face(player_state, time: 0.0)
-        if player_state.powerup_active?(:ring, game_time: time) &&
-           player_state.powerup_active?(:pentagram, game_time: time)
+        if powerup_item_active?(player_state, :ring, time) &&
+           powerup_item_active?(player_state, :pentagram, time)
           return "face_inv2"
         end
-        return "face_quad" if player_state.powerup_active?(:quad, game_time: time)
-        return "face_invis" if player_state.powerup_active?(:ring, game_time: time)
-        return "face_invul2" if player_state.powerup_active?(:pentagram, game_time: time)
+        return "face_quad" if powerup_item_active?(player_state, :quad, time)
+        return "face_invis" if powerup_item_active?(player_state, :ring, time)
+        return "face_invul2" if powerup_item_active?(player_state, :pentagram, time)
 
         health = player_state.health
         # Quake face mapping: face1 = best (health 100+), face5 = worst (near death)
@@ -285,6 +285,10 @@ module Quake
         f = health >= 100 ? 4 : [health / 20, 0].max
         prefix = time.to_f <= player_state.face_anim_time.to_f ? "face_p" : "face"
         "#{prefix}#{5 - f}"
+      end
+
+      def powerup_item_active?(player_state, powerup, time)
+        player_state.powerup_item_active?(powerup, game_time: time)
       end
 
       def ammo_type_icon(ammo_type)

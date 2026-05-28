@@ -572,6 +572,7 @@ class PlayerStateTest < Minitest::Test
     assert_equal 40.0, @ps.powerup_finished[:quad]
     assert_equal 1.0, @ps.powerup_warning_time[:quad]
     refute @ps.powerup_active?(:quad, game_time: 40.0)
+    assert @ps.powerup_item_active?(:quad, game_time: 40.0)
 
     @ps.update_powerups(40.01)
     refute @ps.powerup_finished.key?(:quad)
@@ -589,6 +590,8 @@ class PlayerStateTest < Minitest::Test
     assert_equal 0, @ps.effects
     assert_equal 40.0, @ps.powerup_finished[:pentagram]
     assert_equal 40.0, @ps.powerup_finished[:quad]
+    assert @ps.powerup_item_active?(:pentagram, game_time: 40.0)
+    assert @ps.powerup_item_active?(:quad, game_time: 40.0)
 
     @ps.update_powerups(40.01)
     assert_equal 0, @ps.effects

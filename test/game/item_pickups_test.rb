@@ -540,6 +540,7 @@ class ItemPickupsTest < Minitest::Test
     assert_equal 42.5, @ps.powerup_finished[:quad]
     assert @ps.powerup_active?(:quad, game_time: 42.49)
     refute @ps.powerup_active?(:quad, game_time: 42.5)
+    assert @ps.powerup_item_active?(:quad, game_time: 42.5)
   end
 
   def test_recovered_powerup_uses_quake_cnt_finish_time

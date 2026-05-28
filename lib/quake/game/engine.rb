@@ -408,7 +408,7 @@ module Quake
       end
 
       def viewmodel_visible?
-        @player_state&.alive? && !@player_state.powerup_active?(:ring, game_time: @game_time)
+        @player_state&.alive? && !@player_state.powerup_item_active?(:ring, game_time: @game_time)
       end
 
       def render_viewmodel
@@ -777,7 +777,7 @@ module Quake
         if @game_time > (@environment_damage_time || 0.0)
           case @player.water_type
           when Physics::CONTENTS_LAVA
-            delay = @player_state.powerup_active?(:biosuit, game_time: @game_time) ? 1.0 : 0.2
+            delay = @player_state.powerup_item_active?(:biosuit, game_time: @game_time) ? 1.0 : 0.2
             @environment_damage_time = @game_time + delay
             damage_player(10.0 * @player.water_level)
           when Physics::CONTENTS_SLIME

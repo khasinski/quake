@@ -73,12 +73,22 @@ class GLHudTest < Minitest::Test
     assert_includes hud.pics, [272, 24, "sb_quad"]
   end
 
-  def test_draw_inventory_omits_expired_quake_powerup_items
+  def test_draw_inventory_keeps_quake_powerup_items_at_finish_time
     hud = TestHud.new
     player_state = Quake::Game::PlayerState.new
     player_state.add_powerup(:quad, game_time: 1.0)
 
     hud.draw_test_sbar(player_state, time: 31.0)
+
+    assert_includes hud.pics, [272, 24, "sb_quad"]
+  end
+
+  def test_draw_inventory_omits_expired_quake_powerup_items
+    hud = TestHud.new
+    player_state = Quake::Game::PlayerState.new
+    player_state.add_powerup(:quad, game_time: 1.0)
+
+    hud.draw_test_sbar(player_state, time: 31.01)
 
     refute_includes hud.pics, [272, 24, "sb_quad"]
   end
@@ -108,6 +118,16 @@ class GLHudTest < Minitest::Test
     assert_includes hud.pics, [112, 0, "face_quad"]
   end
 
+  def test_draw_sbar_uses_quake_powerup_face_at_finish_time
+    hud = TestHud.new
+    player_state = Quake::Game::PlayerState.new
+    player_state.add_powerup(:quad, game_time: 1.0)
+
+    hud.draw_test_sbar(player_state, time: 31.0)
+
+    assert_includes hud.pics, [112, 0, "face_quad"]
+  end
+
   def test_draw_sbar_uses_quake_invulnerability_armor_display
     hud = TestHud.new
     player_state = Quake::Game::PlayerState.new
@@ -129,7 +149,7 @@ class GLHudTest < Minitest::Test
     player_state.armor_type = 1
     player_state.add_powerup(:pentagram, game_time: 1.0)
 
-    hud.draw_test_sbar(player_state, time: 31.0)
+    hud.draw_test_sbar(player_state, time: 31.01)
 
     assert_includes hud.nums, [24, 0, 17, 3, true]
     assert_includes hud.pics, [0, 0, "sb_armor1"]

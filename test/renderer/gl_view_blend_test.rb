@@ -29,6 +29,16 @@ class GLViewBlendTest < Minitest::Test
     assert_equal 30, shift.percent
   end
 
+  def test_powerup_cshift_uses_quake_item_bit_at_finish_time
+    player_state = Quake::Game::PlayerState.new
+    player_state.add_powerup(:quad, game_time: 1.0)
+
+    shift = Quake::Renderer::GLViewBlend.powerup_cshift(player_state, game_time: 31.0)
+
+    assert_equal [0, 0, 255], shift.color
+    assert_equal 30, shift.percent
+  end
+
   def test_powerup_cshift_matches_quake_remaining_values
     player_state = Quake::Game::PlayerState.new
     cases = {

@@ -412,6 +412,11 @@ module Quake
         (@powerup_finished[powerup] || 0.0) > game_time.to_f
       end
 
+      def powerup_item_active?(powerup, game_time:)
+        finished = @powerup_finished[powerup]
+        finished && finished >= game_time.to_f
+      end
+
       def invulnerable_to_damage?(game_time:)
         finished = @powerup_finished[:pentagram]
         finished && finished >= game_time.to_f

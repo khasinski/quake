@@ -839,12 +839,11 @@ module Quake
 
       def lightning_damage(src, dst, damage)
         dir = (dst - src).normalize
-        right = Math::Vec3.new(-dir.y, dir.x, 0.0)
-        right = @player.right if right.length.zero?
+        side = quake_lightning_side_offset(dir)
         offsets = [
           Math::Vec3::ORIGIN,
-          right.normalize * 16.0,
-          right.normalize * -16.0
+          side,
+          side * -1.0
         ]
         hit_entities = []
 
@@ -857,6 +856,13 @@ module Quake
           hit_entities << ent
           @particles&.blood(hit_pos, count: damage)
         end
+      end
+
+      def quake_lightning_side_offset(dir)
+        # QuakeC LightningDamage mutates f_x before assigning f_y, so both
+        # horizontal side-offset components use the negated original y value.
+        component = -dir.y
+        Math::Vec3.new(component, component, 0.0) * 16.0
       end
 
       def trace_lightning_damage(src, dst, hit_entities)

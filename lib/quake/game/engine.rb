@@ -2643,15 +2643,15 @@ module Quake
       end
 
       def killed_entity(ent, attacker)
-        call_entity_die(ent)
-
         movetype = ent.instance_variable_get(:@movetype)
-        return if movetype == MOVETYPE_PUSH || movetype == MOVETYPE_NONE
-
-        @killed_monsters = @killed_monsters.to_i + 1 if (ent.flags & Entity::FL_MONSTER) != 0
-        return unless attacker
+        if movetype == MOVETYPE_PUSH || movetype == MOVETYPE_NONE
+          call_entity_die(ent)
+          return
+        end
 
         ent.instance_variable_set(:@enemy, attacker)
+        @killed_monsters = @killed_monsters.to_i + 1 if (ent.flags & Entity::FL_MONSTER) != 0
+        call_entity_die(ent)
       end
 
       def react_to_entity_damage(ent, attacker)
@@ -2678,7 +2678,10 @@ module Quake
 
       def call_entity_die(ent)
         die = ent.instance_variable_get(:@th_die)
-        ent.instance_variable_set(:@die_function, die) if die
+        if die
+          ent.instance_variable_set(:@die_function, die)
+          ent.instance_variable_set(:@die_enemy, ent.instance_variable_get(:@enemy))
+        end
       end
 
       def same_monster_class?(ent, attacker)

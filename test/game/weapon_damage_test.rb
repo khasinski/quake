@@ -281,6 +281,21 @@ class WeaponDamageTest < Minitest::Test
     assert_equal [:land], sound_events.player_events
   end
 
+  def test_fall_damage_skips_dead_player_like_quake_postthink
+    engine = build_engine
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.instance_variable_set(:@jump_flag, -700.0)
+    engine.player.on_ground = true
+    engine.player_state.health = 0
+
+    engine.send(:apply_fall_damage)
+
+    assert_equal 0, engine.player_state.health
+    assert_empty sound_events.player_events
+    assert_equal(-700.0, engine.instance_variable_get(:@jump_flag))
+  end
+
   def test_axe_hits_damageable_entity_with_quake_damage
     engine = build_engine
     target = Quake::Entity.new(

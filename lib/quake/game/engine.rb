@@ -594,6 +594,8 @@ module Quake
       end
 
       def apply_fall_damage
+        return unless @player_state.alive?
+
         if @jump_flag < -300.0 && @player.on_ground
           if @player.water_type == Physics::CONTENTS_WATER
             @sound_events&.on_player(:water_land)

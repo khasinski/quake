@@ -1689,8 +1689,12 @@ class EngineTest < Minitest::Test
     player.water_type = Quake::Physics::CONTENTS_WATER
     player.instance_variable_set(:@model, "progs/player.mdl")
     player.instance_variable_set(:@frame, 60)
+    player.instance_variable_set(:@movetype, 6)
+    player.instance_variable_set(:@mins, Quake::Math::Vec3.new(-16.0, -16.0, 0.0))
+    player.instance_variable_set(:@maxs, Quake::Math::Vec3.new(16.0, 16.0, 56.0))
     engine.instance_variable_set(:@player_state, player_state)
     engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@entities, [])
     engine.instance_variable_set(:@player_start, Quake::Math::Vec3.new(100.0, 200.0, 300.0))
     engine.instance_variable_set(:@player_yaw, 45.0)
     engine.instance_variable_set(:@keys, { SDL::SCANCODE_SPACE => true })
@@ -1717,6 +1721,20 @@ class EngineTest < Minitest::Test
     assert_equal 3, player.instance_variable_get(:@movetype)
     assert_equal 2, player.instance_variable_get(:@takedamage)
     assert_nil player.instance_variable_get(:@nextthink)
+    bodies = engine.entities.select { |ent| ent.classname == "bodyque" }
+    assert_equal 4, bodies.length
+    body = bodies.fetch(0)
+    assert_equal Quake::Math::Vec3.new(0.0, 90.0, 0.0), body.angles
+    assert_equal "progs/player.mdl", body["model"]
+    assert_equal 60, body.frame
+    assert_equal 6, body.instance_variable_get(:@movetype)
+    assert_in_delta 4.6548, body.velocity.x, 0.001
+    assert_in_delta 9.3096, body.velocity.y, 0.001
+    assert_in_delta 13.9643, body.velocity.z, 0.001
+    assert_equal 0, body.flags
+    assert_equal Quake::Math::Vec3.new(50.0, 60.0, 70.0), body.position
+    assert_equal Quake::Math::Vec3.new(-16.0, -16.0, 0.0), body.instance_variable_get(:@mins)
+    assert_equal Quake::Math::Vec3.new(16.0, 16.0, 56.0), body.instance_variable_get(:@maxs)
     assert_equal 9.0, engine.instance_variable_get(:@attack_finished)
     refute engine.instance_variable_get(:@attack_pressed)
     refute engine.keys.key?(SDL::SCANCODE_SPACE)

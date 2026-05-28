@@ -950,6 +950,7 @@ module Quake
       end
 
       def respawn_player
+        copy_player_to_body_queue
         @player_state.reset_to_new_parms
         @attack_finished = @game_time
         @air_finished = @game_time + 12.0
@@ -976,6 +977,32 @@ module Quake
         @player.instance_variable_set(:@pain_animation_frames, nil)
         @viewmodel&.set_weapon(@player_state.current_weapon_model)
         sync_camera if @camera
+      end
+
+      def copy_player_to_body_queue
+        initialize_body_queue
+        body = @body_queue.fetch(@body_queue_index)
+        body.angles = Math::Vec3.new(@player.pitch, @player.yaw, @player.instance_variable_get(:@roll).to_f)
+        body.properties["model"] = @player.instance_variable_get(:@model).to_s
+        body.model_index = nil
+        body.frame = @player.instance_variable_get(:@frame).to_i
+        body.instance_variable_set(:@movetype, @player.instance_variable_get(:@movetype))
+        body.velocity = @player.velocity
+        body.flags = 0
+        body.position = @player.position
+        body.instance_variable_set(:@mins, @player.instance_variable_get(:@mins))
+        body.instance_variable_set(:@maxs, @player.instance_variable_get(:@maxs))
+        @body_queue_index = (@body_queue_index + 1) % @body_queue.length
+        body
+      end
+
+      def initialize_body_queue
+        return if @body_queue
+
+        @body_queue = 4.times.map { Entity.new("classname" => "bodyque") }
+        @body_queue_index = 0
+        @entities ||= []
+        @entities.concat(@body_queue)
       end
 
       def apply_player_death_friction

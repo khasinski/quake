@@ -24,6 +24,14 @@ module Quake
         [:rocket_launcher, "srlaunch"],
         [:lightning_gun, "lightng"]
       ].freeze
+      INVENTORY_ITEMS = [
+        [:key, :silver, "sb_key1"],
+        [:key, :gold, "sb_key2"],
+        [:powerup, :ring, "sb_invis"],
+        [:powerup, :pentagram, "sb_invuln"],
+        [:powerup, :biosuit, "sb_suit"],
+        [:powerup, :quad, "sb_quad"]
+      ].freeze
 
       def initialize(wad, palette, screen_width, screen_height)
         @wad = wad
@@ -137,6 +145,9 @@ module Quake
           variant = weapon_flash_variant(ps, weapon, index, time)
           draw_pic(index * 24, SBAR_HEIGHT, "#{variant}_#{icon}")
         end
+
+        draw_inventory_items(ps, time: time)
+        draw_sigils(ps)
       end
 
       def weapon_flash_variant(ps, weapon, index, time)
@@ -147,6 +158,33 @@ module Quake
         end
 
         ps.current_weapon == weapon ? "inv2" : "inv"
+      end
+
+      def draw_inventory_items(ps, time: 0.0)
+        INVENTORY_ITEMS.each_with_index do |(type, item, icon), index|
+          next unless inventory_item_active?(ps, type, item, time)
+
+          draw_pic(192 + (index * 16), SBAR_HEIGHT, icon)
+        end
+      end
+
+      def inventory_item_active?(ps, type, item, time)
+        case type
+        when :key
+          ps.keys_owned.include?(item)
+        when :powerup
+          ps.powerup_active?(item, game_time: time)
+        else
+          false
+        end
+      end
+
+      def draw_sigils(ps)
+        4.times do |index|
+          next if (ps.serverflags & (1 << index)).zero?
+
+          draw_pic(288 + (index * 8), SBAR_HEIGHT, "sb_sigil#{index + 1}")
+        end
       end
 
       # Draw a right-justified number using big digit graphics.
@@ -245,6 +283,9 @@ module Quake
           upload_wad_pic("inv2_#{icon}")
           (1..5).each { |i| upload_wad_pic("inva#{i}_#{icon}") }
         end
+
+        INVENTORY_ITEMS.each { |_type, _item, icon| upload_wad_pic(icon) }
+        (1..4).each { |i| upload_wad_pic("sb_sigil#{i}") }
 
         count = @textures.size
         puts "Loaded #{count} HUD graphics from WAD"

@@ -36,6 +36,51 @@ class GLHudTest < Minitest::Test
     assert_includes hud.pics, [48, 24, "inv2_nailgun"]
   end
 
+  def test_draw_inventory_uses_quake_key_and_powerup_item_positions
+    hud = TestHud.new
+    player_state = Quake::Game::PlayerState.new
+    player_state.add_key(:silver)
+    player_state.add_key(:gold)
+    player_state.add_powerup(:ring, game_time: 1.0)
+    player_state.add_powerup(:pentagram, game_time: 1.0)
+    player_state.add_powerup(:biosuit, game_time: 1.0)
+    player_state.add_powerup(:quad, game_time: 1.0)
+
+    hud.draw_test_sbar(player_state, time: 2.0)
+
+    assert_includes hud.pics, [192, 24, "sb_key1"]
+    assert_includes hud.pics, [208, 24, "sb_key2"]
+    assert_includes hud.pics, [224, 24, "sb_invis"]
+    assert_includes hud.pics, [240, 24, "sb_invuln"]
+    assert_includes hud.pics, [256, 24, "sb_suit"]
+    assert_includes hud.pics, [272, 24, "sb_quad"]
+  end
+
+  def test_draw_inventory_omits_expired_quake_powerup_items
+    hud = TestHud.new
+    player_state = Quake::Game::PlayerState.new
+    player_state.add_powerup(:quad, game_time: 1.0)
+
+    hud.draw_test_sbar(player_state, time: 31.0)
+
+    refute_includes hud.pics, [272, 24, "sb_quad"]
+  end
+
+  def test_draw_inventory_uses_quake_sigil_positions
+    hud = TestHud.new
+    player_state = Quake::Game::PlayerState.new
+    player_state.add_sigil(1)
+    player_state.add_sigil(4)
+    player_state.add_sigil(8)
+
+    hud.draw_test_sbar(player_state, time: 2.0)
+
+    assert_includes hud.pics, [288, 24, "sb_sigil1"]
+    refute_includes hud.pics, [296, 24, "sb_sigil2"]
+    assert_includes hud.pics, [304, 24, "sb_sigil3"]
+    assert_includes hud.pics, [312, 24, "sb_sigil4"]
+  end
+
   def test_draw_sbar_uses_quake_quad_face
     hud = TestHud.new
     player_state = Quake::Game::PlayerState.new

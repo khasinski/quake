@@ -380,6 +380,7 @@ module Quake
         forward_pos = forward_trace.end_pos
         if forward_trace.fraction < 1.0 && forward_trace.plane_normal
           @velocity = clip_velocity(@velocity, forward_trace.plane_normal)
+          apply_wall_friction(forward_trace.plane_normal) if forward_trace.plane_normal.z.zero?
         end
 
         # Step back down
@@ -423,6 +424,15 @@ module Quake
 
       def stop_epsilon_component(value)
         value > -STOP_EPSILON && value < STOP_EPSILON ? 0.0 : value
+      end
+
+      def apply_wall_friction(normal)
+        d = normal.dot(forward) + 0.5
+        return if d >= 0
+
+        into = normal * normal.dot(@velocity)
+        side = @velocity - into
+        @velocity = Math::Vec3.new(side.x * (1.0 + d), side.y * (1.0 + d), @velocity.z)
       end
 
       def noclip_move(dt, keys)

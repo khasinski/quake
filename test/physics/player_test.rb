@@ -508,4 +508,76 @@ class PlayerTest < Minitest::Test
 
     assert_equal Vec3.new(0.0, 20.0, 0.0), player.velocity
   end
+
+  def test_walk_move_applies_quake_wall_friction_after_step_wall_hit
+    player = Quake::Physics::Player.new(position: Vec3::ORIGIN, yaw: 180.0)
+    player.velocity = Vec3.new(100.0, 20.0, -50.0)
+    player.on_ground = true
+    level = Object.new
+    wall_hit = Quake::Physics::TraceResult.new(
+      all_solid: false,
+      start_solid: false,
+      in_open: true,
+      in_water: false,
+      fraction: 0.5,
+      end_pos: Vec3.new(5.0, 1.0, -2.5),
+      plane_normal: Vec3.new(1.0, 0.0, 0.0),
+      plane_dist: nil
+    )
+    no_step_slide = Quake::Physics::TraceResult.new(
+      all_solid: false,
+      start_solid: false,
+      in_open: true,
+      in_water: false,
+      fraction: 1.0,
+      end_pos: Vec3.new(5.0, 2.0, -2.5),
+      plane_normal: nil,
+      plane_dist: nil
+    )
+    clear_up = Quake::Physics::TraceResult.new(
+      all_solid: false,
+      start_solid: false,
+      in_open: true,
+      in_water: false,
+      fraction: 1.0,
+      end_pos: Vec3.new(5.0, 1.0, 15.5),
+      plane_normal: nil,
+      plane_dist: nil
+    )
+    step_wall_hit = Quake::Physics::TraceResult.new(
+      all_solid: false,
+      start_solid: false,
+      in_open: true,
+      in_water: false,
+      fraction: 0.5,
+      end_pos: Vec3.new(7.5, 1.5, 15.5),
+      plane_normal: Vec3.new(1.0, 0.0, 0.0),
+      plane_dist: nil
+    )
+    down_hit = Quake::Physics::TraceResult.new(
+      all_solid: false,
+      start_solid: false,
+      in_open: true,
+      in_water: false,
+      fraction: 0.5,
+      end_pos: Vec3.new(7.5, 1.5, 0.0),
+      plane_normal: Vec3.new(0.0, 0.0, 1.0),
+      plane_dist: nil
+    )
+    traces = []
+    results = [wall_hit, no_step_slide, clear_up, step_wall_hit, down_hit]
+
+    trace_move = lambda do |_level, from, to, _brush_entities|
+      traces << [from, to]
+      results.fetch(traces.length - 1)
+    end
+
+    Quake::Physics::HullTrace.stub(:trace_world_and_entities, trace_move) do
+      player.send(:walk_move, 0.1, level)
+    end
+
+    assert_in_delta 0.0, player.velocity.x
+    assert_in_delta 10.0, player.velocity.y
+    assert_in_delta 0.0, player.velocity.z
+  end
 end

@@ -1678,8 +1678,24 @@ module Quake
             next
           end
 
+          if train_entity?(ent)
+            use_train(ent)
+            next
+          end
+
           trigger_linked_doors(ent, activator: activator)
         end
+      end
+
+      def train_entity?(ent)
+        ["train", "misc_teleporttrain"].include?(ent.classname)
+      end
+
+      def use_train(ent)
+        return unless ent.state == STATE_IDLE
+
+        ent.instance_variable_set(:@triggered, false)
+        start_train_next(ent)
       end
 
       def trigger_linked_doors(ent, activator:)

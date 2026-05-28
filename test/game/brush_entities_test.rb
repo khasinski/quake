@@ -1761,6 +1761,78 @@ class BrushEntitiesTest < Minitest::Test
     assert_vec3 Vec3.new(200.0, 0.0, 0.0), train.instance_variable_get(:@open_pos)
   end
 
+  def test_targeted_train_use_starts_immediately_like_quake_train_use
+    relay = entity("classname" => "trigger_relay", "target" => "train1")
+    train = entity(
+      "classname" => "func_train",
+      "model" => "*1",
+      "target" => "corner1",
+      "targetname" => "train1"
+    )
+    corner1 = entity(
+      "classname" => "path_corner",
+      "targetname" => "corner1",
+      "target" => "corner2",
+      "origin" => "100 0 0"
+    )
+    corner2 = entity(
+      "classname" => "path_corner",
+      "targetname" => "corner2",
+      "target" => "corner1",
+      "origin" => "200 0 0"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [relay, train, corner1, corner2], level_with_model(size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([relay, train, corner1, corner2])
+    )
+
+    brush.use_targets(relay, activator: relay)
+
+    assert_equal :opening, train.state
+    refute train.instance_variable_get(:@triggered)
+    assert_vec3 Vec3.new(200.0, 0.0, 0.0), train.instance_variable_get(:@open_pos)
+  end
+
+  def test_moving_train_repeated_use_is_ignored_like_quake_train_use
+    relay = entity("classname" => "trigger_relay", "target" => "train1")
+    train = entity(
+      "classname" => "func_train",
+      "model" => "*1",
+      "target" => "corner1",
+      "targetname" => "train1",
+      "speed" => "100"
+    )
+    corner1 = entity(
+      "classname" => "path_corner",
+      "targetname" => "corner1",
+      "target" => "corner2",
+      "origin" => "0 0 0"
+    )
+    corner2 = entity(
+      "classname" => "path_corner",
+      "targetname" => "corner2",
+      "target" => "corner1",
+      "origin" => "100 0 0"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [relay, train, corner1, corner2], level_with_model(size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([relay, train, corner1, corner2])
+    )
+
+    brush.use_targets(relay, activator: relay)
+    brush.update(0.25, Vec3::ORIGIN)
+    assert_vec3 Vec3.new(25.0, 0.0, 0.0), train.position
+
+    brush.use_targets(relay, activator: relay)
+
+    refute train.instance_variable_get(:@triggered)
+    assert_equal :opening, train.state
+
+    brush.update(0.25, Vec3::ORIGIN)
+
+    assert_vec3 Vec3.new(50.0, 0.0, 0.0), train.position
+  end
+
   def test_train_uses_path_corner_wait_before_next_move
     train = entity(
       "classname" => "func_train",

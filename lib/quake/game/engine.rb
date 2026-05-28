@@ -135,6 +135,7 @@ module Quake
 
         # Persistent player state across level loads
         @player_state ||= PlayerState.new
+        apply_start_map_parms
         @item_pickups = ItemPickups.new(@entities)
         @brush_game = BrushEntities.new(
           @entities, @level, @target_map,
@@ -391,6 +392,13 @@ module Quake
 
         @hud = Renderer::GLHud.new(@wad, @palette, @window.width, @window.height) if @wad
         @particles = Renderer::GLParticles.new(@palette)
+      end
+
+      def apply_start_map_parms
+        return unless @current_map == "maps/start.bsp"
+        return if @player_state.serverflags.zero?
+
+        @player_state.reset_to_new_parms
       end
 
       def handle_trigger(trigger)

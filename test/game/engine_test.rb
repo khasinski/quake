@@ -63,6 +63,44 @@ class EngineTest < Minitest::Test
     assert_empty player_state.powerup_finished
   end
 
+  def test_start_map_with_serverflags_resets_quake_new_episode_parms
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.add_sigil(2)
+    player_state.health = 45
+    player_state.armor = 75
+    player_state.armor_type = 2
+    player_state.ammo[:shells] = 80
+    player_state.ammo[:rockets] = 12
+    player_state.give_weapon(:rocket_launcher, ammo_type: :rockets, ammo_amount: 0)
+    player_state.add_powerup(:quad, game_time: 0.0)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@current_map, "maps/start.bsp")
+
+    engine.send(:apply_start_map_parms)
+
+    assert_equal 100, player_state.health
+    assert_equal 0, player_state.armor
+    assert_equal({ shells: 25, nails: 0, rockets: 0, cells: 0 }, player_state.ammo)
+    assert_equal Set.new(%i[axe shotgun]), player_state.weapons_owned
+    assert_equal :shotgun, player_state.current_weapon
+    assert_empty player_state.powerup_finished
+    assert_equal 2, player_state.serverflags
+  end
+
+  def test_start_map_without_serverflags_keeps_quake_initial_parms
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.give_weapon(:nailgun, ammo_type: :nails, ammo_amount: 30)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@current_map, "maps/start.bsp")
+
+    engine.send(:apply_start_map_parms)
+
+    assert_includes player_state.weapons_owned, :nailgun
+    assert_equal 30, player_state.ammo[:nails]
+  end
+
   def test_trigger_changelevel_requires_map_key
     engine = build_engine
     skip "pak0.pak not found" unless engine

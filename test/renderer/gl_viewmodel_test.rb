@@ -167,6 +167,14 @@ class GLViewmodelTest < Minitest::Test
     assert_equal 0.0, viewmodel.instance_variable_get(:@animation_time)
   end
 
+  def test_update_applies_quake_bob_formula_to_sub_unit_speed
+    viewmodel = Quake::Renderer::GLViewmodel.new(nil, nil)
+
+    viewmodel.update(0.15, 0.5)
+
+    assert_in_delta 0.01, viewmodel.bob
+  end
+
   class FakeAliasRenderer
     attr_reader :calls
 

@@ -88,7 +88,6 @@ module Quake
       # Exact V_CalcBob from Quake's view.c
       def calc_bob
         speed = @bob_speed
-        return 0.0 if speed < 1.0
 
         # Asymmetric cycle: spend cl_bobup fraction going up, rest going down
         cycle = @time - (@time / CL_BOBCYCLE).floor * CL_BOBCYCLE

@@ -1900,8 +1900,7 @@ module Quake
         play_quad_attack_sound
 
         if lightning_underwater_discharge?
-          fire_lightning_underwater_discharge
-          return
+          return if fire_lightning_underwater_discharge
         end
 
         event = @player_state.fire_current_weapon(water_level: @player.water_level, deathmatch: deathmatch)
@@ -1957,12 +1956,19 @@ module Quake
       end
 
       def fire_lightning_underwater_discharge
+        if deathmatch.to_i > 3 && rand <= 0.5
+          @player_state.deathtype = "selfwater"
+          damage_player(4000.0, inflictor: @player)
+          return false
+        end
+
         cells = @player_state.ammo[:cells]
         @player_state.ammo[:cells] = 0
         @attack_finished = @game_time + @player_state.current_weapon_cooldown
         play_lightning_start_sound
         @viewmodel&.play_attack(PlayerState::WEAPON_FIRE.dig(:lightning_gun, :animation_frames))
         apply_radius_damage(@player.position, 35.0 * cells, inflictor: @player)
+        true
       end
 
       def play_weapon_fire_sound(event)

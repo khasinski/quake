@@ -2861,6 +2861,46 @@ class WeaponDamageTest < Minitest::Test
     assert_in_delta 0.1, engine.instance_variable_get(:@attack_finished), 0.000001
   end
 
+  def test_deathmatch_four_underwater_lightning_can_use_quake_selfwater_branch
+    engine = build_engine
+    sound_events = FakeSoundEvents.new
+    player_state = Quake::Game::PlayerState.new
+    player_state.give_weapon(:lightning_gun, ammo_type: :cells, ammo_amount: 4)
+    engine.deathmatch = 4
+    engine.game_time = 1.0
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.player.water_level = 2
+
+    with_rand_sequence(engine, 0.5) { engine.send(:fire_weapon) }
+
+    assert_equal "selfwater", player_state.deathtype
+    assert_equal(-99, player_state.health)
+    assert_equal 4, player_state.ammo[:cells]
+    assert_equal ["weapons/lstart.wav", "weapons/lhit.wav"], sound_events.weapon_sounds
+    refute_empty engine.instance_variable_get(:@temporary_beams)
+  end
+
+  def test_deathmatch_four_underwater_lightning_can_use_quake_radius_branch
+    engine = build_engine
+    sound_events = FakeSoundEvents.new
+    player_state = Quake::Game::PlayerState.new
+    player_state.give_weapon(:lightning_gun, ammo_type: :cells, ammo_amount: 4)
+    engine.deathmatch = 4
+    engine.game_time = 1.0
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.player.water_level = 2
+
+    with_rand_sequence(engine, 0.500001) { engine.send(:fire_weapon) }
+
+    assert_equal "", player_state.deathtype
+    assert_equal 31, player_state.health
+    assert_equal 0, player_state.ammo[:cells]
+    assert_equal ["weapons/lstart.wav"], sound_events.weapon_sounds
+    assert_empty Array(engine.instance_variable_get(:@temporary_beams))
+  end
+
   def test_underwater_lightning_without_cells_switches_to_quake_best_weapon
     engine = build_engine
     sound_events = FakeSoundEvents.new

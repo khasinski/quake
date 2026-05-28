@@ -172,6 +172,13 @@ class MdlReaderTest < Minitest::Test
     assert_match(/Mod_LoadAliasGroup: interval<=0/, error.message)
   end
 
+  def test_preserves_alias_skin_group_intervals_like_quake
+    model = Quake::Mdl::Reader.new(mdl_with_skin_group_intervals([0.1, 0.2, 0.3])).parse
+
+    assert_equal ["\x01\x01\x01\x01", "\x02\x02\x02\x02", "\x03\x03\x03\x03"], model.skins.first
+    assert_equal [0.1, 0.2, 0.3], model.skin_intervals.first.map { |interval| interval.round(6) }
+  end
+
   def test_scales_alias_model_size_like_quake
     model = Quake::Mdl::Reader.new(mdl_model(size: 22.0)).parse
 
@@ -215,6 +222,11 @@ class MdlReaderTest < Minitest::Test
       [1, 1, interval].pack("VVe") +
       ("\x01" * 4) +
       minimal_geometry_and_single_frame
+  end
+
+  def mdl_with_skin_group_intervals(intervals)
+    pixels = intervals.each_index.map { |i| ((i + 1).chr.b * 4) }.join
+    mdl_header + [1, intervals.size].pack("VV") + intervals.pack("e*") + pixels + minimal_geometry_and_single_frame
   end
 
   def mdl_with_frame_group_interval(interval)

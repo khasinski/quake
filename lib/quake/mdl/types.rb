@@ -20,7 +20,7 @@ module Quake
     # Complete MDL model
     Model = Data.define(
       :scale, :scale_origin, :bounding_radius, :eye_position,
-      :skin_width, :skin_height, :skins,
+      :skin_width, :skin_height, :skins, :skin_intervals,
       :stverts, :triangles, :frames, :flags, :sync_type, :size, :mins, :maxs
     )
 

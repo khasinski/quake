@@ -37,6 +37,24 @@ module Quake
         end
       end
 
+      def self.resolve_skin_variant_index(intervals, time: 0.0)
+        return 0 if intervals.nil? || intervals.empty?
+
+        full_interval = intervals[-1].to_f
+        target_time = time.to_f - (time.to_f / full_interval).to_i * full_interval
+        intervals[0...-1].each_with_index do |interval, index|
+          return index if interval > target_time
+        end
+        intervals.size - 1
+      end
+
+      def self.resolve_skin_index(num_skins, skin_index)
+        index = skin_index.to_i
+        return 0 if index.negative? || index >= num_skins
+
+        index
+      end
+
       # Render the model at a given frame (interpolation between two frames).
       # frame_index: current frame number
       # lerp: 0.0-1.0 interpolation factor to next frame
@@ -53,7 +71,10 @@ module Quake
         GL.Rotatef(pitch, 0.0, 1.0, 0.0)
 
         GL.Enable(GL::TEXTURE_2D)
-        skin_texture = @skin_textures[skin_index.to_i] || @skin_textures[0]
+        resolved_skin_index = self.class.resolve_skin_index(@skin_textures.size, skin_index)
+        skin_textures = @skin_textures[resolved_skin_index]
+        variant = self.class.resolve_skin_variant_index(@model.skin_intervals[resolved_skin_index], time: time)
+        skin_texture = skin_textures&.fetch(variant, skin_textures&.first)
         GL.BindTexture(GL::TEXTURE_2D, skin_texture) if skin_texture
 
         GL.Begin(GL::TRIANGLES)
@@ -109,24 +130,27 @@ module Quake
 
       def upload_skins
         @model.skins.each do |skin_variants|
-          pixels = skin_variants[0] # use first variant
-          next if pixels.nil?
+          textures = skin_variants.filter_map do |pixels|
+            next if pixels.nil?
 
-          rgba = @palette.indexed_to_rgba(pixels)
+            rgba = @palette.indexed_to_rgba(pixels)
 
-          buf = "\0" * 4
-          GL.GenTextures(1, buf)
-          tex_id = buf.unpack1("V")
+            buf = "\0" * 4
+            GL.GenTextures(1, buf)
+            tex_id = buf.unpack1("V")
 
-          GL.BindTexture(GL::TEXTURE_2D, tex_id)
-          GL.TexImage2D(GL::TEXTURE_2D, 0, GL::RGBA,
-                        @model.skin_width, @model.skin_height, 0,
-                        GL::RGBA, GL::UNSIGNED_BYTE, rgba)
-          GL.TexParameteri(GL::TEXTURE_2D, GL::TEXTURE_MIN_FILTER, GL::LINEAR_MIPMAP_LINEAR)
-          GL.TexParameteri(GL::TEXTURE_2D, GL::TEXTURE_MAG_FILTER, GL::LINEAR)
-          GL.GenerateMipmap(GL::TEXTURE_2D)
+            GL.BindTexture(GL::TEXTURE_2D, tex_id)
+            GL.TexImage2D(GL::TEXTURE_2D, 0, GL::RGBA,
+                          @model.skin_width, @model.skin_height, 0,
+                          GL::RGBA, GL::UNSIGNED_BYTE, rgba)
+            GL.TexParameteri(GL::TEXTURE_2D, GL::TEXTURE_MIN_FILTER, GL::LINEAR_MIPMAP_LINEAR)
+            GL.TexParameteri(GL::TEXTURE_2D, GL::TEXTURE_MAG_FILTER, GL::LINEAR)
+            GL.GenerateMipmap(GL::TEXTURE_2D)
 
-          @skin_textures << tex_id
+            tex_id
+          end
+
+          @skin_textures << textures
         end
       end
     end

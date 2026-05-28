@@ -20,7 +20,7 @@ module Quake
       def parse
         header = read_header
         validate_header!(header)
-        skins = read_skins(header)
+        skins, skin_intervals = read_skins(header)
         stverts = read_stverts(header[:numverts])
         triangles = read_triangles(header[:numtris])
         frames = read_frames(header[:numframes], header[:numverts])
@@ -33,6 +33,7 @@ module Quake
           skin_width: header[:skinwidth],
           skin_height: header[:skinheight],
           skins: skins,
+          skin_intervals: skin_intervals,
           stverts: stverts,
           triangles: triangles,
           frames: frames,
@@ -107,6 +108,7 @@ module Quake
 
       def read_skins(header)
         skins = []
+        skin_intervals = []
         skin_size = header[:skinwidth] * header[:skinheight]
 
         header[:numskins].times do
@@ -116,6 +118,7 @@ module Quake
             pixels = @data[@pos, skin_size]
             @pos += skin_size
             skins << [pixels]
+            skin_intervals << nil
           else # ALIAS_SKIN_GROUP
             num_skins = read_fmt("V").first
             intervals = read_fmt("e" * num_skins)
@@ -129,10 +132,11 @@ module Quake
               group << pixels
             end
             skins << group
+            skin_intervals << intervals
           end
         end
 
-        skins
+        [skins, skin_intervals]
       end
 
       def read_stverts(count)

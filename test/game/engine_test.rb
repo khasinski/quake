@@ -479,6 +479,48 @@ class EngineTest < Minitest::Test
     assert target.instance_variable_get(:@triggered)
   end
 
+  def test_deathmatch_four_pickup_touch_runs_before_quake_checkpowerups_clears_invincibility
+    engine = Quake::Game::Engine.allocate
+    item = Quake::Entity.new(
+      "classname" => "item_health",
+      "origin" => "0 0 0",
+      "model" => "maps/b_bh25.bsp"
+    )
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player_state = Quake::Game::PlayerState.new
+    player_state.health = 75
+    player_state.add_powerup(:pentagram, game_time: 1.0, finish_time: 20.0)
+    sound_events = FakeSoundEvents.new
+
+    engine.deathmatch = 4
+    engine.timelimit = 0
+    engine.fraglimit = 0
+    engine.game_time = 20.0
+    engine.instance_variable_set(:@enable_render, false)
+    engine.instance_variable_set(:@entities, [item])
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@keys, {})
+    engine.instance_variable_set(:@camera, Quake::Camera.new)
+    engine.instance_variable_set(:@item_pickups, Quake::Game::ItemPickups.new([item], deathmatch: 4))
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.instance_variable_set(:@projectiles, [])
+    engine.instance_variable_set(:@attack_finished, 100.0)
+    engine.instance_variable_set(:@view_idle_scale, 0.0)
+
+    engine.stub(:update_player_control, nil) { engine.tick(0.01) }
+
+    assert_equal 75, player_state.health
+    refute engine.item_pickups.picked_up?(item)
+    refute player_state.powerup_warning_time.key?(:pentagram)
+
+    engine.stub(:update_player_control, nil) { engine.tick(0.01) }
+
+    assert_equal 100, player_state.health
+    assert engine.item_pickups.picked_up?(item)
+    assert_includes sound_events.pickup_sounds, "items/health1.wav"
+  end
+
   def test_setup_ambient_sounds_forwards_map_entities_to_sound_events
     engine = Quake::Game::Engine.allocate
     ambient = Quake::Entity.new("classname" => "ambient_drone")

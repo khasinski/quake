@@ -81,6 +81,26 @@ class ItemPickupsTest < Minitest::Test
     refute pickups.picked_up?(ent)
   end
 
+  def test_health_pickup_in_deathmatch_four_waits_for_quake_checkpowerups_to_clear_invincibility
+    ent = make_entity("item_health", Vec3.new(0.0, 0.0, 0.0), "model" => "maps/b_bh25.bsp")
+    pickups = Quake::Game::ItemPickups.new([ent], deathmatch: 4)
+    @ps.health = 75
+    @ps.add_powerup(:pentagram, game_time: 1.0, finish_time: 20.0)
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 20.01)
+
+    assert_empty events
+    assert_equal 75, @ps.health
+    refute pickups.picked_up?(ent)
+
+    @ps.update_powerups(20.01)
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 20.01)
+
+    assert_equal 1, events.size
+    assert_equal 100, @ps.health
+    assert pickups.picked_up?(ent)
+  end
+
   def test_quake_sub_regen_restores_item_model_and_trigger_solidity
     ent = make_entity("item_shells", Vec3.new(0.0, 0.0, 0.0))
     pickups = Quake::Game::ItemPickups.new([ent])
@@ -1323,6 +1343,26 @@ class ItemPickupsTest < Minitest::Test
     assert_empty events
     assert_equal 260, @ps.health
     refute pickups.picked_up?(ent)
+  end
+
+  def test_deathmatch_four_backpack_waits_for_quake_checkpowerups_to_clear_invincibility
+    ent = make_entity("item_backpack", Vec3.new(0.0, 0.0, 0.0), "ammo_shells" => "20")
+    pickups = Quake::Game::ItemPickups.new([ent], deathmatch: 4)
+    @ps.add_powerup(:pentagram, game_time: 1.0, finish_time: 31.0)
+    @ps.health = 260
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 31.01)
+
+    assert_empty events
+    assert_equal 260, @ps.health
+    refute pickups.picked_up?(ent)
+
+    @ps.update_powerups(31.01)
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 31.01)
+
+    assert_equal 1, events.size
+    assert_equal 270, @ps.health
+    assert pickups.picked_up?(ent)
   end
 
   def test_non_item_entities_ignored

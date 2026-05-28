@@ -235,12 +235,6 @@ module Quake
         solid_brush = @entities.select(&:brush_entity?)
         update_player_control(dt, solid_brush)
         @player_state.update_megahealth(@game_time) unless @item_pickups&.owns_megahealth_rot_for?(@player_state)
-        if player_postthink_active?
-          check_powerup_warnings
-          refresh_biosuit_air
-          update_player_powerup_visual_state
-          update_player_powerups
-        end
         update_start_items
         if @item_pickups
           @item_pickups.update(@game_time, player_state: @player_state).each do |evt|
@@ -258,6 +252,10 @@ module Quake
         end
 
         if player_postthink_active?
+          check_powerup_warnings
+          refresh_biosuit_air
+          update_player_powerup_visual_state
+          update_player_powerups
           check_no_ammo_weapon_switch
           fire_weapon if @attack_pressed && @game_time >= @attack_finished
         end

@@ -334,6 +334,7 @@ module Quake
       end
 
       def walk_move(dt, level)
+        old_position = @position
         old_velocity = @velocity
 
         # Desired new position
@@ -366,12 +367,12 @@ module Quake
         no_step_position = @position
         no_step_velocity = @velocity
 
-        @position = contact
+        @position = old_position
         @velocity = Math::Vec3.new(old_velocity.x, old_velocity.y, 0.0)
 
         # Step up
-        step_up = Math::Vec3.new(contact.x, contact.y, contact.z + STEP_SIZE)
-        up_trace = trace_move(level, contact, step_up)
+        step_up = Math::Vec3.new(old_position.x, old_position.y, old_position.z + STEP_SIZE)
+        up_trace = trace_move(level, old_position, step_up)
         raised = up_trace.end_pos
 
         # Move forward from raised position

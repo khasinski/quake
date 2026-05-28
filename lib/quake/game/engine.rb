@@ -1648,13 +1648,14 @@ module Quake
         )
       end
 
-      def apply_radius_damage(origin, damage, ignore: nil)
+      def apply_radius_damage(origin, damage, ignore: nil, attacker_player: true)
         radius = damage + 40.0
         if @player && @player_state&.alive?
           player_center = @player.position + (ENTITY_HULL_MINS + ENTITY_HULL_MAXS) * 0.5
           points = radius_damage_points(origin, player_center, damage, radius)
           if points.positive? && can_radius_damage_position?(@player.position, origin)
-            damage_player(player_damage(points * 0.5))
+            points *= 0.5 if attacker_player
+            damage_player(player_damage(points))
           end
         end
 
@@ -1908,7 +1909,7 @@ module Quake
       def explode_box(ent)
         ent.instance_variable_set(:@takedamage, 0)
         ent.classname = "explo_box"
-        apply_radius_damage(ent.position, 160.0, ignore: ent)
+        apply_radius_damage(ent.position, 160.0, ignore: ent, attacker_player: false)
         @particles&.explosion(ent.position + Math::Vec3.new(0.0, 0.0, 32.0))
       end
 

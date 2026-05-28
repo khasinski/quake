@@ -105,6 +105,19 @@ class WeaponDamageTest < Minitest::Test
     assert target.health < 200.0
   end
 
+  def test_explobox_radius_damage_does_not_apply_player_attacker_half_damage
+    engine = build_engine
+    box = Quake::Entity.new(
+      "classname" => "misc_explobox",
+      "origin" => "0 0 0"
+    )
+    engine.instance_variable_set(:@entities, [box])
+
+    engine.send(:damage_entity, box, 20.0)
+
+    assert_equal(-58, engine.player_state.health)
+  end
+
   def test_quake_takedamage_zero_entity_is_ignored_by_bullets
     engine = build_engine
     target = Quake::Entity.new(

@@ -2117,6 +2117,22 @@ class WeaponDamageTest < Minitest::Test
     assert_vec3_in_delta Vec3.new(95.0, 15.0, 0.0), endpoints[1]
   end
 
+  def test_radius_damage_skips_quake_solid_not_entities
+    engine = build_engine
+    engine.instance_variable_set(:@player, nil)
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "0 0 0",
+      "health" => "50"
+    )
+    target.instance_variable_set(:@solid, 0)
+    engine.instance_variable_set(:@entities, [target])
+
+    engine.send(:apply_radius_damage, Vec3::ORIGIN, 120.0)
+
+    assert_equal 50.0, target.health
+  end
+
   def test_rocket_explosion_effect_is_backed_off_like_quake_temp_entity
     engine = build_engine(level: blocked_level)
     particles = FakeParticles.new

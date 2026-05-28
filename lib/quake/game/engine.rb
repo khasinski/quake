@@ -3426,6 +3426,7 @@ module Quake
 
         @entities.each do |ent|
           next unless ent.damageable?
+          next if ent.instance_variable_defined?(:@solid) && ent.instance_variable_get(:@solid) == SOLID_NOT
           next if ent.brush_entity? && !damageable_brush_entity?(ent)
           next if ent.equal?(ignore)
 

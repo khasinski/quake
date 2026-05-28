@@ -22,8 +22,34 @@ module Quake
     CONTENTS_SKY   = -6
 
     DIST_EPSILON = 0.03125 # 1/32, same as Quake
+    BoxHull = Data.define(:clipnodes, :planes, :first_clipnode, :last_clipnode)
 
     module HullTrace
+      def self.hull_for_box(mins, maxs)
+        clipnodes = 6.times.map do |i|
+          side = i & 1
+          children = Array.new(2)
+          children[side] = CONTENTS_EMPTY
+          children[side ^ 1] = i == 5 ? CONTENTS_SOLID : i + 1
+
+          Quake::Bsp::ClipNode.new(plane_index: i, children: children)
+        end
+
+        planes = [
+          box_plane(type: 0, dist: maxs.x),
+          box_plane(type: 0, dist: mins.x),
+          box_plane(type: 1, dist: maxs.y),
+          box_plane(type: 1, dist: mins.y),
+          box_plane(type: 2, dist: maxs.z),
+          box_plane(type: 2, dist: mins.z)
+        ]
+
+        BoxHull.new(
+          clipnodes: clipnodes, planes: planes,
+          first_clipnode: 0, last_clipnode: 5
+        )
+      end
+
       # Check what content type a point is in, using the clipnode tree.
       # hull_clipnodes: array of ClipNode
       # planes: array of Plane
@@ -207,6 +233,15 @@ module Quake
         when 2 then point.z - plane.dist
         else point.dot(plane.normal) - plane.dist
         end
+      end
+
+      private_class_method def self.box_plane(type:, dist:)
+        normal = case type
+                 when 0 then Math::Vec3.new(1.0, 0.0, 0.0)
+                 when 1 then Math::Vec3.new(0.0, 1.0, 0.0)
+                 else Math::Vec3.new(0.0, 0.0, 1.0)
+                 end
+        Quake::Bsp::Plane.new(normal: normal, dist: dist, type: type)
       end
     end
   end

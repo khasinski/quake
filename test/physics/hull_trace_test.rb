@@ -8,6 +8,22 @@ class HullTraceTest < Minitest::Test
   ClipNode = Quake::Bsp::ClipNode
   Plane = Quake::Bsp::Plane
 
+  def test_hull_for_box_matches_quake_clipnode_setup
+    hull = HullTrace.hull_for_box(
+      Vec3.new(-16.0, -24.0, -32.0),
+      Vec3.new(16.0, 32.0, 64.0)
+    )
+
+    assert_equal 0, hull.first_clipnode
+    assert_equal 5, hull.last_clipnode
+    assert_equal [0, 1, 2, 3, 4, 5], hull.clipnodes.map(&:plane_index)
+    assert_equal [[-1, 1], [2, -1], [-1, 3], [4, -1], [-1, 5], [-2, -1]],
+                 hull.clipnodes.map(&:children)
+    assert_equal [0, 0, 1, 1, 2, 2], hull.planes.map(&:type)
+    assert_equal [16.0, -16.0, 32.0, -24.0, 64.0, -32.0],
+                 hull.planes.map(&:dist)
+  end
+
   def test_point_contents_empty_space
     # Simple tree: one node with plane at x=0
     # children[0] (x>0) = CONTENTS_EMPTY (-1)

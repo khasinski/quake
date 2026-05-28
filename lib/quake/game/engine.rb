@@ -2089,6 +2089,7 @@ module Quake
           end
 
           velocity = projectile.velocity
+          avelocity = projectile.avelocity
           velocity += Math::Vec3.new(0.0, 0.0, -GRAVITY * dt) if toss_projectile?(projectile)
           desired = projectile.position + velocity * dt
           if projectile.voided
@@ -2122,7 +2123,11 @@ module Quake
 
             if projectile.kind == :grenade && !grenade_explodes_on_touch?(ent)
               @sound_events&.on_grenade_bounce
-              next_projectiles << projectile.with(position: hit_pos, velocity: velocity)
+              next_projectiles << projectile.with(
+                position: hit_pos,
+                velocity: velocity,
+                avelocity: grenade_bounce_avelocity(projectile, velocity)
+              )
               next
             end
 
@@ -2146,6 +2151,7 @@ module Quake
             else
               velocity = bounce_velocity(velocity, trace.plane_normal)
               @sound_events&.on_grenade_bounce if projectile.kind == :grenade
+              avelocity = grenade_bounce_avelocity(projectile, velocity)
               desired = trace.end_pos
             end
           end
@@ -2162,7 +2168,7 @@ module Quake
             movetype: projectile.movetype,
             solid: projectile.solid,
             effects: projectile.effects,
-            avelocity: projectile.avelocity,
+            avelocity: avelocity,
             voided: projectile.voided,
             owner: projectile.owner
           )
@@ -2217,6 +2223,12 @@ module Quake
       def grenade_explodes_on_touch?(ent)
         takedamage = ent.instance_variable_get(:@takedamage)
         takedamage == 2
+      end
+
+      def grenade_bounce_avelocity(projectile, velocity)
+        return projectile.avelocity unless projectile.kind == :grenade
+
+        velocity == Math::Vec3::ORIGIN ? Math::Vec3::ORIGIN : projectile.avelocity
       end
 
       def spike_projectile?(projectile)

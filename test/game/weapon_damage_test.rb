@@ -1983,6 +1983,43 @@ class WeaponDamageTest < Minitest::Test
     refute blocker.removed?
   end
 
+  def test_grenade_touch_clears_quake_avelocity_when_stopped
+    engine = build_engine
+    sound_events = FakeSoundEvents.new
+    blocker = Quake::Entity.new(
+      "classname" => "misc_fire",
+      "origin" => "0 0 0"
+    )
+    blocker.instance_variable_set(:@solid, 2)
+    blocker.instance_variable_set(:@takedamage, 0)
+    projectile = Quake::Game::Engine::Projectile.new(
+      kind: :grenade,
+      position: Vec3::ORIGIN,
+      velocity: Vec3::ORIGIN,
+      damage: 120,
+      damage_variance: nil,
+      radius_damage: 120,
+      explode_at: 2.5,
+      model: "progs/grenade.mdl",
+      movetype: 10,
+      solid: 2,
+      effects: 0,
+      avelocity: Vec3.new(300.0, 300.0, 300.0),
+      voided: false,
+      owner: nil
+    )
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.instance_variable_set(:@entities, [blocker])
+    engine.instance_variable_set(:@projectiles, [projectile])
+
+    engine.send(:update_projectiles, 0.0)
+
+    bounced = engine.instance_variable_get(:@projectiles).first
+    assert_equal [:grenade_bounce], sound_events.grenade_events
+    assert_equal Vec3::ORIGIN, bounced.velocity
+    assert_equal Vec3::ORIGIN, bounced.avelocity
+  end
+
   def test_grenade_world_bounce_plays_quake_bounce_sound
     engine = build_engine(level: blocked_level)
     sound_events = FakeSoundEvents.new

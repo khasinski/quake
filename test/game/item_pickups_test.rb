@@ -21,6 +21,7 @@ class ItemPickupsTest < Minitest::Test
     assert_equal "items/health1.wav", events[0][:sound]
     assert_equal 100, @ps.health
     assert_equal "", ent["model"]
+    assert_equal 0, ent.instance_variable_get(:@solid)
     refute ent.removed?
   end
 

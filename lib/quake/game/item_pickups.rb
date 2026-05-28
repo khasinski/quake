@@ -129,6 +129,7 @@ module Quake
           ent.instance_variable_set(:@removed, true)
         else
           ent.properties["model"] = ""
+          ent.instance_variable_set(:@solid, 0)
         end
       end
 

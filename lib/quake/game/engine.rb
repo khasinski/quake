@@ -963,6 +963,7 @@ module Quake
         ent.instance_variable_set(:@solid, 1)
         ent.instance_variable_set(:@movetype, 6)
         ent.velocity = Math::Vec3::ORIGIN
+        ent.position += Math::Vec3.new(0.0, 0.0, 6.0)
         ent.think_time = 0.0
         ent.instance_variable_set(:@think, nil)
       end

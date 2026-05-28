@@ -332,6 +332,7 @@ class EngineTest < Minitest::Test
     assert_equal 1, item.instance_variable_get(:@solid)
     assert_equal 6, item.instance_variable_get(:@movetype)
     assert_equal Quake::Math::Vec3::ORIGIN, item.velocity
+    assert_equal Quake::Math::Vec3.new(0.0, 0.0, 6.0), item.position
     assert_equal 0.0, item.think_time
     assert_nil item.instance_variable_get(:@think)
   end

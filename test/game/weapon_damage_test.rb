@@ -754,6 +754,41 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 5, particles.gunshots.first.fetch(:count)
   end
 
+  def test_laser_projectile_removes_on_solid_trigger_touch_like_quake
+    engine = build_engine
+    particles = FakeParticles.new
+    trigger = Quake::Entity.new(
+      "classname" => "trigger_once",
+      "origin" => "40 0 0"
+    )
+    trigger.instance_variable_set(:@solid, 1)
+    engine.instance_variable_set(:@particles, particles)
+    engine.instance_variable_set(:@entities, [trigger])
+    projectile = Quake::Game::Engine::Projectile.new(
+      kind: :laser,
+      position: Vec3::ORIGIN,
+      velocity: Vec3.new(600.0, 0.0, 0.0),
+      damage: 15,
+      damage_variance: nil,
+      radius_damage: nil,
+      explode_at: 5.0,
+      model: "progs/laser.mdl",
+      movetype: 5,
+      solid: 2,
+      effects: 8,
+      avelocity: Vec3::ORIGIN,
+      voided: false
+    )
+    engine.instance_variable_set(:@projectiles, [projectile])
+
+    engine.send(:update_projectiles, 0.1)
+
+    assert_empty engine.instance_variable_get(:@projectiles)
+    assert_equal 1, particles.gunshots.size
+    assert_vec3_in_delta Vec3.new(16.0, 0.0, 0.0), particles.gunshots.first.fetch(:position)
+    assert_equal 5, particles.gunshots.first.fetch(:count)
+  end
+
   def test_trap_shooter_fires_after_quake_wait_and_repeats
     engine = build_engine
     shooter = Quake::Entity.new(

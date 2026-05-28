@@ -1506,6 +1506,8 @@ module Quake
           dir = distance.zero? ? Math::Vec3::ORIGIN : segment.normalize
           entity_hit = if spike_projectile?(projectile)
                          trace_spike_touch_entity(projectile.position, dir, distance * trace.fraction)
+                       elsif laser_projectile?(projectile)
+                         trace_laser_touch_entity(projectile.position, dir, distance * trace.fraction)
                        elsif projectile.kind == :fireball
                          trace_fireball_touch_entity(projectile.position, dir, distance * trace.fraction)
                        else
@@ -1573,8 +1575,13 @@ module Quake
           damage_entity(ent, player_damage(projectile.damage))
           @particles&.blood(position, count: 1)
         elsif laser_projectile?(projectile)
-          damage_entity(ent, player_damage(projectile.damage))
-          @particles&.blood(laser_impact_position(projectile, position), count: 1)
+          impact = laser_impact_position(projectile, position)
+          if ent.health.positive?
+            damage_entity(ent, player_damage(projectile.damage))
+            @particles&.blood(impact, count: 1)
+          else
+            @particles&.gunshot(impact, count: 5)
+          end
         elsif projectile.kind == :fireball
           damage_entity(ent, player_damage(projectile.damage))
         else
@@ -1759,6 +1766,30 @@ module Quake
       end
 
       def trace_fireball_touch_entity(src, dir, max_dist)
+        best_ent = nil
+        best_t = max_dist
+
+        @entities.each do |ent|
+          next if ent.removed?
+          next unless ent.damageable? || ent.instance_variable_get(:@solid).to_i.positive?
+
+          mins, maxs = damageable_bounds(ent)
+          next unless mins && maxs
+
+          hit_t = ray_aabb(src, dir, mins, maxs)
+          next unless hit_t
+          next if hit_t.negative? || hit_t > best_t
+
+          best_ent = ent
+          best_t = hit_t
+        end
+
+        return nil unless best_ent
+
+        [best_ent, src + dir * best_t]
+      end
+
+      def trace_laser_touch_entity(src, dir, max_dist)
         best_ent = nil
         best_t = max_dist
 

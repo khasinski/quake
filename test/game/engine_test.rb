@@ -1414,13 +1414,18 @@ class EngineTest < Minitest::Test
   def test_trigger_hurt_player_pain_sound_matches_quake_throttle
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
     sound_events = FakeSoundEvents.new
     trigger = Quake::Entity.new("classname" => "trigger_hurt")
+    engine.instance_variable_set(:@player, player)
     engine.instance_variable_set(:@player_state, player_state)
     engine.instance_variable_set(:@sound_events, sound_events)
     engine.game_time = 1.0
 
     engine.stub(:rand, 0.0) { engine.send(:hurt_trigger, trigger) }
+    assert_equal 35, player.instance_variable_get(:@frame)
+    assert_equal 0, player.instance_variable_get(:@weaponframe)
+    assert_in_delta 1.1, player.instance_variable_get(:@pain_nextthink)
     engine.game_time = 1.4
     engine.stub(:rand, 0.9) { engine.send(:hurt_trigger, trigger) }
     engine.game_time = 1.51
@@ -1428,6 +1433,47 @@ class EngineTest < Minitest::Test
 
     assert_equal 85, player_state.health
     assert_equal [:pain1, :pain6], sound_events.player_events
+  end
+
+  def test_player_pain_animation_advances_quake_frames
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.current_weapon = :axe
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@player, player)
+    engine.game_time = 2.0
+
+    engine.send(:select_player_pain_animation)
+
+    assert_equal 29, player.instance_variable_get(:@frame)
+    (30..34).each do |frame|
+      engine.game_time = player.instance_variable_get(:@pain_nextthink)
+      engine.send(:update_player_pain_animation)
+      assert_equal frame, player.instance_variable_get(:@frame)
+    end
+    engine.game_time = player.instance_variable_get(:@pain_nextthink)
+    engine.send(:update_player_pain_animation)
+    assert_nil player.instance_variable_get(:@pain_animation_frames)
+    assert_nil player.instance_variable_get(:@pain_nextthink)
+  end
+
+  def test_player_pain_animation_skips_active_weaponframe_and_invisibility
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@player, player)
+    engine.game_time = 4.0
+
+    player.instance_variable_set(:@weaponframe, 3)
+    engine.send(:select_player_pain_animation)
+    assert_nil player.instance_variable_get(:@pain_animation_frames)
+
+    player.instance_variable_set(:@weaponframe, 0)
+    player_state.add_powerup(:ring, game_time: 4.0)
+    engine.send(:select_player_pain_animation)
+    assert_nil player.instance_variable_get(:@pain_animation_frames)
   end
 
   def test_trigger_hurt_underwater_uses_quake_water_pain_sound

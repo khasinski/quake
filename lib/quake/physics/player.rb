@@ -367,7 +367,7 @@ module Quake
         no_step_velocity = @velocity
 
         @position = contact
-        @velocity = old_velocity
+        @velocity = Math::Vec3.new(old_velocity.x, old_velocity.y, 0.0)
 
         # Step up
         step_up = Math::Vec3.new(contact.x, contact.y, contact.z + STEP_SIZE)
@@ -378,6 +378,9 @@ module Quake
         step_forward = Math::Vec3.new(desired.x, desired.y, raised.z)
         forward_trace = trace_move(level, raised, step_forward)
         forward_pos = forward_trace.end_pos
+        if forward_trace.fraction < 1.0 && forward_trace.plane_normal
+          @velocity = clip_velocity(@velocity, forward_trace.plane_normal)
+        end
 
         # Step back down
         step_down = Math::Vec3.new(forward_pos.x, forward_pos.y, forward_pos.z - STEP_SIZE + old_velocity.z * dt)

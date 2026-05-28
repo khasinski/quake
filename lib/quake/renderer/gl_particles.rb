@@ -53,9 +53,6 @@ module Quake
 
           update_velocity(p, dt)
 
-          # Fade alpha
-          p.a = (p.life * 2.0).clamp(0.0, 1.0)
-
           false
         end
       end

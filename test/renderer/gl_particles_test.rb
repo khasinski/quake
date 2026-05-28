@@ -131,6 +131,21 @@ class GLParticlesTest < Minitest::Test
     assert_in_delta(-10.0, particle.vz)
   end
 
+  def test_particles_remain_opaque_until_quake_die_time
+    particles = Quake::Renderer::GLParticles.new(@palette)
+    particle = Quake::Renderer::GLParticles::Particle.new(
+      0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+      0.0, 0.0, 0.0, 1.0,
+      0.2, 0.0, nil, 0.0
+    )
+    particles.instance_variable_get(:@particles) << particle
+
+    particles.update(0.1)
+
+    assert_equal 1.0, particle.a
+    assert_equal 1, particles.particle_count
+  end
+
   def test_rocket_trail_emits_quake_fire_particles_every_three_units
     particles = Quake::Renderer::GLParticles.new(@palette)
 

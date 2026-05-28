@@ -225,6 +225,7 @@ module Quake
       private
 
       def activate_multi_trigger(ent, activator:)
+        return false if multi_trigger_waiting?(ent)
         return touch_secret_trigger(ent, activator: activator) if ent.classname == "trigger_secret"
 
         ent.instance_variable_set(:@takedamage, 0)
@@ -1404,6 +1405,12 @@ module Quake
 
       def multi_trigger?(ent)
         ["trigger_once", "trigger_multiple", "trigger_secret"].include?(ent.classname)
+      end
+
+      def multi_trigger_waiting?(ent)
+        return false unless multi_trigger?(ent)
+
+        ent.think_time.positive?
       end
 
       def notouch_trigger?(ent)

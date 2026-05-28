@@ -2613,6 +2613,28 @@ class BrushEntitiesTest < Minitest::Test
     assert_in_delta 0.2, trigger.think_time
   end
 
+  def test_targeted_trigger_multiple_does_not_refire_during_quake_wait
+    relay = entity("classname" => "trigger_relay", "target" => "multi")
+    trigger = entity(
+      "classname" => "trigger_multiple",
+      "model" => "*1",
+      "targetname" => "multi",
+      "sounds" => "3",
+      "wait" => "1"
+    )
+    sound_events = TriggerSoundEvents.new
+    brush = Quake::Game::BrushEntities.new(
+      [relay, trigger], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([relay, trigger]), sound_events: sound_events
+    )
+
+    brush.use_targets(relay, activator: relay)
+    brush.use_targets(relay, activator: relay)
+
+    assert_equal ["misc/trigger1.wav"], sound_events.trigger_sounds
+    assert_in_delta 1.0, trigger.think_time
+  end
+
   def test_targeted_trigger_once_removes_after_quake_multi_use
     relay = entity("classname" => "trigger_relay", "target" => "once")
     trigger = entity(
@@ -2638,6 +2660,29 @@ class BrushEntitiesTest < Minitest::Test
     brush.update(0.1, Vec3::ORIGIN)
 
     assert trigger.removed?
+  end
+
+  def test_targeted_trigger_once_does_not_refire_before_quake_remove_think
+    relay = entity("classname" => "trigger_relay", "target" => "once")
+    trigger = entity(
+      "classname" => "trigger_once",
+      "model" => "*1",
+      "targetname" => "once",
+      "sounds" => "2"
+    )
+    sound_events = TriggerSoundEvents.new
+    brush = Quake::Game::BrushEntities.new(
+      [relay, trigger], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([relay, trigger]), sound_events: sound_events
+    )
+
+    brush.use_targets(relay, activator: relay)
+    brush.use_targets(relay, activator: relay)
+
+    assert_equal ["misc/talk.wav"], sound_events.trigger_sounds
+    refute trigger.removed?
+    assert_equal :sub_remove, trigger.instance_variable_get(:@think)
+    assert_in_delta 0.1, trigger.think_time
   end
 
   def test_trigger_multiple_treats_zero_wait_as_quake_default_wait

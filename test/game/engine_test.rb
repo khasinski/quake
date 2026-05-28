@@ -1053,10 +1053,24 @@ class EngineTest < Minitest::Test
     assert_equal 0.0, player.pitch
     assert_equal 0.0, player.instance_variable_get(:@roll)
     assert_equal 0, player.instance_variable_get(:@takedamage)
+    assert_equal "progs/player.mdl", player.instance_variable_get(:@model)
+    assert_equal 61, player.instance_variable_get(:@frame)
+    assert_in_delta 7.1, player.instance_variable_get(:@nextthink)
     refute player.on_ground
     assert_equal Quake::Math::Vec3.new(1.0, 2.0, 80.0), player.velocity
     engine.send(:sync_camera)
     assert_equal Quake::Math::Vec3.new(10.0, 20.0, 22.0), camera.position
+    engine.game_time = 7.099
+    engine.send(:update_player_death_animation)
+    assert_equal 61, player.instance_variable_get(:@frame)
+    assert_equal Quake::Game::PlayerState::DEAD_DYING, player_state.deadflag
+    (62..69).each do |frame|
+      engine.game_time = player.instance_variable_get(:@nextthink)
+      engine.send(:update_player_death_animation)
+      assert_equal frame, player.instance_variable_get(:@frame)
+    end
+    assert_equal Quake::Game::PlayerState::DEAD_DEAD, player_state.deadflag
+    assert_equal(-1, player.instance_variable_get(:@nextthink))
 
     receiver = Quake::Game::PlayerState.new
     events = engine.item_pickups.check_pickups(backpack.position, receiver, game_time: 8.0)
@@ -1509,6 +1523,30 @@ class EngineTest < Minitest::Test
     engine.stub(:rand, 0.0) { engine.send(:damage_player, 100) }
 
     assert_equal 0, player_state.health
+    assert_equal [:death1], sound_events.player_events
+  end
+
+  def test_axe_death_starts_quake_axdeth_sequence
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.current_weapon = :axe
+    player_state.health = 10
+    player_state.ammo.each_key { |type| player_state.ammo[type] = 0 }
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@entities, [])
+    engine.instance_variable_set(:@item_pickups, Quake::Game::ItemPickups.new([]))
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.game_time = 3.0
+
+    engine.stub(:rand, 0.0) { engine.send(:damage_player, 10) }
+
+    assert_equal "progs/player.mdl", player.instance_variable_get(:@model)
+    assert_equal 41, player.instance_variable_get(:@frame)
+    assert_in_delta 3.1, player.instance_variable_get(:@nextthink)
+    assert_equal Quake::Game::PlayerState::DEAD_DYING, player_state.deadflag
     assert_equal [:death1], sound_events.player_events
   end
 

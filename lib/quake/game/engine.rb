@@ -36,6 +36,15 @@ module Quake
         weapon_grenadelauncher weapon_rocketlauncher weapon_lightning
       ].freeze
 
+      PLAYER_DEATH_FRAMES = {
+        axe: (41..49).to_a,
+        a: (50..60).to_a,
+        b: (61..69).to_a,
+        c: (70..84).to_a,
+        d: (85..93).to_a,
+        e: (94..102).to_a
+      }.freeze
+
       attr_reader :pak, :palette, :wad, :window, :level, :entities,
                   :player, :player_state, :camera,
                   :viewmodel, :hud, :particles, :sound_events,
@@ -204,6 +213,7 @@ module Quake
         update_triggered_misc_entities
         update_projectiles(dt)
         update_temporary_entities
+        update_player_death_animation
         if @pending_changelevel && @game_time + 0.000001 >= @pending_changelevel_time.to_f
           run_pending_changelevel
         end
@@ -692,6 +702,7 @@ module Quake
           apply_player_death_state
           @player_state.clear_powerups_on_death
           play_death_sound
+          select_player_death_animation
           return result
         end
 
@@ -804,6 +815,7 @@ module Quake
         @player_state.view_offset = PlayerState::DEATH_VIEW_OFFSET
         @player_state.deadflag = PlayerState::DEAD_DYING
         @player_state.flags &= ~FL_ONGROUND
+        @player&.instance_variable_set(:@model, "progs/player.mdl")
         @player&.instance_variable_set(:@solid, SOLID_NOT)
         @player&.instance_variable_set(:@movetype, MOVETYPE_TOSS)
         @player&.instance_variable_set(:@takedamage, 0)
@@ -837,6 +849,57 @@ module Quake
         throw_player_gib("progs/gib1.mdl")
         throw_player_gib("progs/gib2.mdl")
         throw_player_gib("progs/gib3.mdl")
+      end
+
+      def select_player_death_animation
+        return unless @player && @player_state.health >= -40
+
+        frames = if @player_state.current_weapon == :axe
+                   PLAYER_DEATH_FRAMES.fetch(:axe)
+                 else
+                   PLAYER_DEATH_FRAMES.fetch(random_player_death_sequence)
+                 end
+        @player.instance_variable_set(:@death_animation_frames, frames)
+        @player.instance_variable_set(:@death_animation_index, 0)
+        @player.instance_variable_set(:@frame, frames.fetch(0))
+        @player.instance_variable_set(:@nextthink, @game_time.to_f + 0.1)
+      end
+
+      def random_player_death_sequence
+        case 1 + (rand * 6.0).floor
+        when 1 then :a
+        when 2 then :b
+        when 3 then :c
+        when 4 then :d
+        else :e
+        end
+      end
+
+      def update_player_death_animation
+        return unless @player && @player_state
+        return unless @player_state.deadflag == PlayerState::DEAD_DYING
+
+        nextthink = @player.instance_variable_get(:@nextthink)
+        return unless nextthink && nextthink >= 0.0
+        return if nextthink > @game_time
+
+        frames = @player.instance_variable_get(:@death_animation_frames)
+        return unless frames && !frames.empty?
+
+        index = @player.instance_variable_get(:@death_animation_index).to_i + 1
+        index = frames.length - 1 if index >= frames.length
+        @player.instance_variable_set(:@death_animation_index, index)
+        @player.instance_variable_set(:@frame, frames.fetch(index))
+        if index == frames.length - 1
+          player_dead
+        else
+          @player.instance_variable_set(:@nextthink, @game_time.to_f + 0.1)
+        end
+      end
+
+      def player_dead
+        @player_state.deadflag = PlayerState::DEAD_DEAD
+        @player&.instance_variable_set(:@nextthink, -1)
       end
 
       def gib_velocity_for_damage(damage)

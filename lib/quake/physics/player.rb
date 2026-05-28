@@ -27,6 +27,18 @@ module Quake
       STEP_SIZE     = 18.0
       WATER_FRICTION = 4.0
       WATER_ACCELERATE = 10.0
+      UNSTICK_DISTANCE = 2.0
+      MIN_UNSTICK_PROGRESS = 4.0
+      UNSTICK_DIRECTIONS = [
+        Math::Vec3.new(UNSTICK_DISTANCE, 0.0, 0.0),
+        Math::Vec3.new(0.0, UNSTICK_DISTANCE, 0.0),
+        Math::Vec3.new(-UNSTICK_DISTANCE, 0.0, 0.0),
+        Math::Vec3.new(0.0, -UNSTICK_DISTANCE, 0.0),
+        Math::Vec3.new(UNSTICK_DISTANCE, UNSTICK_DISTANCE, 0.0),
+        Math::Vec3.new(-UNSTICK_DISTANCE, UNSTICK_DISTANCE, 0.0),
+        Math::Vec3.new(UNSTICK_DISTANCE, -UNSTICK_DISTANCE, 0.0),
+        Math::Vec3.new(-UNSTICK_DISTANCE, -UNSTICK_DISTANCE, 0.0)
+      ].freeze
 
       # Camera
       SENSITIVITY   = 0.15
@@ -381,7 +393,11 @@ module Quake
         forward_pos = forward_trace.end_pos
         if forward_trace.fraction < 1.0 && forward_trace.plane_normal
           @velocity = clip_velocity(@velocity, forward_trace.plane_normal)
-          apply_wall_friction(forward_trace.plane_normal) if forward_trace.plane_normal.z.zero?
+          step_trace = forward_trace
+          if step_made_no_xy_progress?(old_position, forward_pos)
+            forward_pos, @velocity, step_trace = try_unstick(level, forward_pos, old_velocity, dt)
+          end
+          apply_wall_friction(step_trace.plane_normal) if step_trace&.plane_normal&.z&.zero?
         end
 
         # Step back down
@@ -396,6 +412,33 @@ module Quake
 
         @position = no_step_position
         @velocity = no_step_velocity
+      end
+
+      def step_made_no_xy_progress?(old_position, step_position)
+        (old_position.x - step_position.x).abs < DIST_EPSILON &&
+          (old_position.y - step_position.y).abs < DIST_EPSILON
+      end
+
+      def try_unstick(level, origin, old_velocity, dt)
+        retry_velocity = Math::Vec3.new(old_velocity.x, old_velocity.y, 0.0)
+
+        UNSTICK_DIRECTIONS.each do |dir|
+          push_trace = trace_move(level, origin, origin + dir)
+          pushed = push_trace.end_pos
+          retry_trace = trace_move(level, pushed, pushed + retry_velocity * dt)
+          next if retry_trace.all_solid
+
+          retry_pos = retry_trace.end_pos
+          clipped_velocity = retry_velocity
+          clipped_velocity = clip_velocity(retry_velocity, retry_trace.plane_normal) if retry_trace.plane_normal
+
+          if (origin.x - retry_pos.x).abs > MIN_UNSTICK_PROGRESS ||
+             (origin.y - retry_pos.y).abs > MIN_UNSTICK_PROGRESS
+            return [retry_pos, clipped_velocity, retry_trace]
+          end
+        end
+
+        [origin, Math::Vec3::ORIGIN, nil]
       end
 
       def trace_move(level, from, to)

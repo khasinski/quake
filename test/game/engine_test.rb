@@ -3579,6 +3579,35 @@ class EngineTest < Minitest::Test
     assert_in_delta 21.0, engine.instance_variable_get(:@drown_pain_finished)
   end
 
+  def test_leaving_full_submersion_uses_quake_gasp_thresholds
+    cases = {
+      9.9 => :gasp_deep,
+      10.0 => :gasp,
+      18.9 => :gasp,
+      19.0 => nil
+    }
+
+    cases.each do |air_finished, expected_sound|
+      engine = Quake::Game::Engine.allocate
+      player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+      player.water_level = 2
+      player_state = Quake::Game::PlayerState.new
+      sound_events = FakeSoundEvents.new
+      engine.instance_variable_set(:@player, player)
+      engine.instance_variable_set(:@player_state, player_state)
+      engine.instance_variable_set(:@sound_events, sound_events)
+      engine.instance_variable_set(:@air_finished, air_finished)
+      engine.instance_variable_set(:@drown_damage, 8.0)
+      engine.game_time = 10.0
+
+      engine.send(:apply_drowning)
+
+      assert_equal [expected_sound].compact, sound_events.player_events
+      assert_in_delta 22.0, engine.instance_variable_get(:@air_finished)
+      assert_equal 2.0, engine.instance_variable_get(:@drown_damage)
+    end
+  end
+
   def test_biosuit_checkpowerups_refreshes_quake_air_finished
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new

@@ -4174,6 +4174,36 @@ class EngineTest < Minitest::Test
     assert_nil player.instance_variable_get(:@nextthink)
   end
 
+  def test_client_kill_applies_quake_extra_frag_penalty_and_respawns
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.frags = 5
+    player_state.health = 80
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3.new(10.0, 20.0, 30.0), yaw: 90.0)
+    player.instance_variable_set(:@model, "progs/player.mdl")
+    player.instance_variable_set(:@solid, 3)
+    player.instance_variable_set(:@movetype, 3)
+    player.instance_variable_set(:@mins, Quake::Math::Vec3.new(-16.0, -16.0, 0.0))
+    player.instance_variable_set(:@maxs, Quake::Math::Vec3.new(16.0, 16.0, 56.0))
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@entities, [])
+    engine.instance_variable_set(:@player_start, Quake::Math::Vec3.new(100.0, 200.0, 300.0))
+    engine.game_time = 9.0
+
+    engine.send(:client_kill)
+
+    assert_equal 3, player_state.frags
+    assert_equal 100, player_state.health
+    assert_equal Quake::Game::PlayerState::DEAD_NO, player_state.deadflag
+    assert_equal Quake::Math::Vec3.new(100.0, 200.0, 301.0), player.position
+    body = engine.entities.find { |ent| ent.classname == "bodyque" }
+    refute_nil body
+    assert_equal "progs/player.mdl", body["model"]
+    assert_equal 60, body.frame
+    assert_equal 6, body.instance_variable_get(:@movetype)
+  end
+
   def test_dying_player_skips_quake_normal_movement
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new

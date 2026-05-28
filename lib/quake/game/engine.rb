@@ -1466,6 +1466,15 @@ module Quake
         @player.instance_variable_set(:@nextthink, -1)
       end
 
+      def client_kill
+        return unless @player && @player_state
+
+        set_suicide_frame
+        @player.instance_variable_set(:@model, "progs/player.mdl")
+        @player_state.frags -= 2
+        respawn_player
+      end
+
       def update_player_control(dt, solid_brush)
         return if @player_state.view_offset == Math::Vec3::ORIGIN
 

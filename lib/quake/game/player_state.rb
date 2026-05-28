@@ -44,6 +44,7 @@ module Quake
       EF_BLUE = 64
       EF_RED = 128
       POWERUP_EFFECT_BITS = EF_DIMLIGHT | EF_BLUE | EF_RED
+      FL_GODMODE = 64
 
       # QuakeC weapons.qc/player.qc weapon fire parameters.
       WEAPON_FIRE = {
@@ -149,7 +150,7 @@ module Quake
         :damage, :damage_variance, :radius_damage, :kick, :animation_frames, :kind
       )
 
-      attr_accessor :health, :armor, :armor_type, :current_weapon
+      attr_accessor :health, :armor, :armor_type, :current_weapon, :flags
       attr_reader :ammo, :weapons_owned, :keys_owned, :serverflags, :powerup_finished, :megahealth_rot_time, :effects
 
       def initialize
@@ -160,6 +161,7 @@ module Quake
         @weapons_owned = Set.new([:axe, :shotgun])
         @keys_owned = Set.new
         @serverflags = 0
+        @flags = 0
         @ammo = { shells: 25, nails: 0, rockets: 0, cells: 0 }
         @powerup_finished = {}
         @megahealth_rot_time = nil
@@ -444,6 +446,7 @@ module Quake
         end
 
         @armor -= save
+        return { take: 0, save: save } if (@flags & FL_GODMODE) != 0
         if game_time && invulnerable_to_damage?(game_time: game_time)
           return { take: 0, save: save }
         end

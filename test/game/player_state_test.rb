@@ -10,6 +10,7 @@ class PlayerStateTest < Minitest::Test
   def test_initial_state
     assert_equal 100, @ps.health
     assert_equal 0, @ps.armor
+    assert_equal 0, @ps.flags
     assert_equal :shotgun, @ps.current_weapon
     assert_equal 25, @ps.ammo[:shells]
     assert_includes @ps.weapons_owned, :axe
@@ -516,6 +517,18 @@ class PlayerStateTest < Minitest::Test
     @ps.add_powerup(:pentagram, game_time: 10.0)
 
     result = @ps.take_damage(10, game_time: 39.0)
+
+    assert_equal({ take: 0, save: 6 }, result)
+    assert_equal 100, @ps.health
+    assert_equal 94, @ps.armor
+    assert_equal 2, @ps.armor_type
+  end
+
+  def test_take_damage_saves_armor_before_quake_godmode_return
+    @ps.add_armor(100, 2)
+    @ps.flags |= Quake::Game::PlayerState::FL_GODMODE
+
+    result = @ps.take_damage(10)
 
     assert_equal({ take: 0, save: 6 }, result)
     assert_equal 100, @ps.health

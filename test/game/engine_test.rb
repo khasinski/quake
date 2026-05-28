@@ -1168,6 +1168,42 @@ class EngineTest < Minitest::Test
     assert_equal :shotgun, player_state.current_weapon
   end
 
+  def test_no_ammo_weapon_switch_skips_dead_player_like_quake_prethink
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.give_weapon(:rocket_launcher, ammo_type: :rockets, ammo_amount: 0)
+    player_state.current_weapon = :rocket_launcher
+    player_state.ammo[:rockets] = 0
+    player_state.health = 0
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@attack_finished, 10.0)
+    engine.game_time = 10.01
+
+    engine.send(:check_no_ammo_weapon_switch)
+
+    assert_equal :rocket_launcher, player_state.current_weapon
+  end
+
+  def test_fire_weapon_skips_dead_player_like_quake_prethink
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player_state = Quake::Game::PlayerState.new
+    player_state.add_powerup(:quad, game_time: 0.0)
+    player_state.health = 0
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.instance_variable_set(:@attack_finished, 0.0)
+    engine.game_time = 1.0
+
+    engine.send(:fire_weapon)
+
+    assert_equal 25, player_state.ammo[:shells]
+    assert_equal 0.0, engine.instance_variable_get(:@attack_finished)
+    assert_empty sound_events.player_events
+  end
+
   def test_powerup_warning_sounds_match_quake_three_second_window
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new

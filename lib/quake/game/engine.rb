@@ -738,6 +738,7 @@ module Quake
       end
 
       def check_no_ammo_weapon_switch
+        return unless @player_state.alive?
         return unless @game_time > @attack_finished
         return if @player_state.current_weapon == :axe
         return unless @player_state.current_ammo_count.to_i.zero?
@@ -748,6 +749,8 @@ module Quake
       end
 
       def fire_weapon
+        return unless @player_state.alive?
+
         play_quad_attack_sound
 
         if lightning_underwater_discharge?

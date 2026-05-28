@@ -1229,6 +1229,32 @@ class BrushEntitiesTest < Minitest::Test
     assert_vec3 Vec3.new(0.0, 0.0, 72.0), plat.instance_variable_get(:@closed_pos)
   end
 
+  def test_untargeted_platform_edge_does_not_hit_quake_center_trigger
+    plat = entity(
+      "classname" => "func_plat",
+      "model" => "*1",
+      "origin" => "0 0 128"
+    )
+    brush = Quake::Game::BrushEntities.new([plat], level_with_model(size: Vec3.new(64.0, 64.0, 64.0)), {})
+
+    brush.update(0.1, Vec3.new(10.0, 32.0, 136.0))
+
+    assert_equal :idle, plat.state
+  end
+
+  def test_untargeted_platform_center_hits_quake_center_trigger
+    plat = entity(
+      "classname" => "func_plat",
+      "model" => "*1",
+      "origin" => "0 0 128"
+    )
+    brush = Quake::Game::BrushEntities.new([plat], level_with_model(size: Vec3.new(64.0, 64.0, 64.0)), {})
+
+    brush.update(0.1, Vec3.new(32.0, 32.0, 136.0))
+
+    assert_equal :opening, plat.state
+  end
+
   def test_platform_ignores_authored_wait_and_uses_quake_top_delay
     plat = entity(
       "classname" => "func_plat",

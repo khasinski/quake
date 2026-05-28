@@ -810,14 +810,14 @@ module Quake
         when STATE_IDLE
           model = @level.models[ent.model_index]
           triggered = ent.instance_variable_get(:@triggered)
-          on_top = model && on_top_of?(ent, model, player_pos)
+          center_touch = model && platform_center_trigger_touch?(ent, model, player_pos)
 
           # Targeted platforms only react to button triggers.
           # Normal platforms also activate when player steps on them.
           should_move = if ent.targetname
                           triggered && !ent.instance_variable_get(:@platform_used)
                         else
-                          triggered || on_top
+                          triggered || center_touch
                         end
 
           if should_move
@@ -1011,6 +1011,30 @@ module Quake
           player_pos.x <= ent.position.x + model.maxs.x &&
           player_pos.y >= ent.position.y + model.mins.y &&
           player_pos.y <= ent.position.y + model.maxs.y
+      end
+
+      def platform_center_trigger_touch?(ent, model, player_pos)
+        return false unless on_top_of?(ent, model, player_pos)
+
+        mins = ent.position + model.mins
+        maxs = ent.position + model.maxs
+        size = model.maxs - model.mins
+        min_x = mins.x + 25.0
+        max_x = maxs.x - 25.0
+        min_y = mins.y + 25.0
+        max_y = maxs.y - 25.0
+
+        if size.x <= 50.0
+          min_x = (mins.x + maxs.x) / 2.0
+          max_x = min_x + 1.0
+        end
+        if size.y <= 50.0
+          min_y = (mins.y + maxs.y) / 2.0
+          max_y = min_y + 1.0
+        end
+
+        player_pos.x >= min_x && player_pos.x <= max_x &&
+          player_pos.y >= min_y && player_pos.y <= max_y
       end
 
       def door_blocked(ent, player_pos, player_state)

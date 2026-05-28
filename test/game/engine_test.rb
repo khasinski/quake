@@ -214,6 +214,23 @@ class EngineTest < Minitest::Test
     assert_equal 7, player_state.serverflags
   end
 
+  def test_samelevel_one_next_level_reloads_current_quake_map
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    trigger = Quake::Entity.new("classname" => "trigger_changelevel", "map" => "e1m5")
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@current_map, "maps/e1m3.bsp")
+    engine.instance_variable_set(:@entities, [trigger])
+    engine.samelevel = 1
+    engine.game_time = 4.0
+
+    engine.send(:next_level)
+
+    assert_equal "maps/e1m3.bsp", engine.instance_variable_get(:@pending_changelevel)
+    assert_in_delta 4.1, engine.instance_variable_get(:@pending_changelevel_time)
+    assert_nil trigger.instance_variable_get(:@think)
+  end
+
   def test_non_start_next_level_uses_first_quake_changelevel_trigger
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new

@@ -619,7 +619,9 @@ module Quake
         return if @pending_changelevel
 
         mapname = current_quake_mapname
-        trigger = if mapname == "start"
+        trigger = if @samelevel.to_i == 1
+                    Entity.new("map" => mapname)
+                  elsif mapname == "start"
                     Entity.new("map" => start_map_next_level)
                   else
                     @entities&.find { |ent| ent.classname == "trigger_changelevel" } ||

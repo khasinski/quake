@@ -3271,6 +3271,27 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal first_finished, trigger.instance_variable_get(:@attack_finished)
   end
 
+  def test_trigger_onlyregistered_reactivates_at_quake_attack_finished_boundary
+    trigger = entity(
+      "classname" => "trigger_onlyregistered",
+      "model" => "*1",
+      "message" => "You need the registered version"
+    )
+    player = entity("classname" => "player")
+    brush = Quake::Game::BrushEntities.new(
+      [trigger, player], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger, player])
+    )
+
+    assert brush.touch_trigger(trigger, activator: player)
+    assert_in_delta 2.0, trigger.instance_variable_get(:@attack_finished)
+
+    brush.update(2.0, Vec3::ORIGIN)
+    assert brush.touch_trigger(trigger, activator: player)
+
+    assert_in_delta 4.0, trigger.instance_variable_get(:@attack_finished)
+  end
+
   def test_trigger_onlyregistered_fires_targets_and_removes_when_registered
     trigger = entity(
       "classname" => "trigger_onlyregistered",

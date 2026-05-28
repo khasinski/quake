@@ -257,21 +257,22 @@ class EngineTest < Minitest::Test
     end
   end
 
-  def test_setup_misc_entities_applies_quake_health_sounds
+  def test_setup_misc_entities_applies_quake_health_spawn_fields
     engine = Quake::Game::Engine.allocate
     health_items = {
-      {} => ["items/health1.wav", 25, 1],
-      { "spawnflags" => "1" } => ["items/r_item1.wav", 15, 0],
-      { "spawnflags" => "2" } => ["items/r_item2.wav", 100, 2],
-      { "spawnflags" => "3" } => ["items/r_item1.wav", 15, 0]
+      {} => ["maps/b_bh25.bsp", "items/health1.wav", 25, 1],
+      { "spawnflags" => "1" } => ["maps/b_bh10.bsp", "items/r_item1.wav", 15, 0],
+      { "spawnflags" => "2" } => ["maps/b_bh100.bsp", "items/r_item2.wav", 100, 2],
+      { "spawnflags" => "3" } => ["maps/b_bh10.bsp", "items/r_item1.wav", 15, 0]
     }.map do |properties, fields|
-      [Quake::Entity.new({ "classname" => "item_health" }.merge(properties)), fields]
+      [Quake::Entity.new({ "classname" => "item_health", "model" => "maps/stale.bsp" }.merge(properties)), fields]
     end
     engine.instance_variable_set(:@entities, health_items.map(&:first))
 
     engine.send(:setup_misc_entities)
 
-    health_items.each do |ent, (sound, healamount, healtype)|
+    health_items.each do |ent, (model, sound, healamount, healtype)|
+      assert_equal model, ent["model"]
       assert_equal :health_touch, ent.instance_variable_get(:@touch)
       assert_equal sound, ent.instance_variable_get(:@noise)
       assert_equal healamount, ent.instance_variable_get(:@healamount)

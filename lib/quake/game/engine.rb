@@ -1068,6 +1068,7 @@ module Quake
 
       def setup_health_item(ent)
         health = health_spawn_fields(ent)
+        ent.properties["model"] = health[:model]
         ent.instance_variable_set(:@touch, :health_touch)
         ent.instance_variable_set(:@noise, health[:noise])
         ent.instance_variable_set(:@healamount, health[:healamount])
@@ -1092,11 +1093,11 @@ module Quake
 
       def health_spawn_fields(ent)
         if (ent.spawnflags & 1) != 0
-          { noise: "items/r_item1.wav", healamount: 15, healtype: 0 }
+          { model: "maps/b_bh10.bsp", noise: "items/r_item1.wav", healamount: 15, healtype: 0 }
         elsif (ent.spawnflags & 2) != 0
-          { noise: "items/r_item2.wav", healamount: 100, healtype: 2 }
+          { model: "maps/b_bh100.bsp", noise: "items/r_item2.wav", healamount: 100, healtype: 2 }
         else
-          { noise: "items/health1.wav", healamount: 25, healtype: 1 }
+          { model: "maps/b_bh25.bsp", noise: "items/health1.wav", healamount: 25, healtype: 1 }
         end
       end
 

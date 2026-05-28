@@ -35,6 +35,30 @@ class ItemPickupsTest < Minitest::Test
     assert_equal "items/custom_health.wav", events.fetch(0).fetch(:sound)
   end
 
+  def test_pickup_health_uses_spawned_quake_heal_fields
+    ent = make_entity("item_health", Vec3.new(0.0, 0.0, 0.0))
+    ent.instance_variable_set(:@healamount, 7)
+    ent.instance_variable_set(:@healtype, 0)
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    @ps.health = 50
+    pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+
+    assert_equal 57, @ps.health
+  end
+
+  def test_pickup_health_uses_spawned_quake_mega_healtype
+    ent = make_entity("item_health", Vec3.new(0.0, 0.0, 0.0))
+    ent.instance_variable_set(:@healamount, 100)
+    ent.instance_variable_set(:@healtype, 2)
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 3.0)
+
+    assert_equal 200, @ps.health
+    assert_equal 8.0, @ps.megahealth_rot_time
+  end
+
   def test_pickup_health_already_full
     ent = make_entity("item_health", Vec3.new(100.0, 200.0, 0.0))
     pickups = Quake::Game::ItemPickups.new([ent])

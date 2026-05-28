@@ -964,16 +964,19 @@ module Quake
       end
 
       def setup_health_item(ent)
-        ent.instance_variable_set(:@noise, health_sound(ent))
+        health = health_spawn_fields(ent)
+        ent.instance_variable_set(:@noise, health[:noise])
+        ent.instance_variable_set(:@healamount, health[:healamount])
+        ent.instance_variable_set(:@healtype, health[:healtype])
       end
 
-      def health_sound(ent)
+      def health_spawn_fields(ent)
         if (ent.spawnflags & 1) != 0
-          "items/r_item1.wav"
+          { noise: "items/r_item1.wav", healamount: 15, healtype: 0 }
         elsif (ent.spawnflags & 2) != 0
-          "items/r_item2.wav"
+          { noise: "items/r_item2.wav", healamount: 100, healtype: 2 }
         else
-          "items/health1.wav"
+          { noise: "items/health1.wav", healamount: 25, healtype: 1 }
         end
       end
 

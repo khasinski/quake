@@ -137,18 +137,7 @@ module Quake
       def try_pickup(ps, defn, ent, game_time:, water_level:)
         case defn[:type]
         when :health
-          # Health items: check spawnflags for mega/rotten
-          amount = defn[:amount]
-          mega = false
-          if (flags = ent["spawnflags"])
-            flags = flags.to_i
-            if flags & 1 != 0 # rotten (small health, 15hp, can exceed 100 but not by much)
-              amount = 15
-            elsif flags & 2 != 0 # mega health
-              amount = 100
-              mega = true
-            end
-          end
+          amount, mega = health_pickup_fields(defn, ent)
           ps.add_health(amount, mega: mega, game_time: game_time)
 
         when :armor
@@ -195,6 +184,21 @@ module Quake
           defn.fetch(:big_amount, defn[:amount])
         else
           defn[:amount]
+        end
+      end
+
+      def health_pickup_fields(defn, ent)
+        healamount = ent.instance_variable_get(:@healamount)
+        healtype = ent.instance_variable_get(:@healtype)
+        return [healamount, healtype == 2] unless healamount.nil? || healtype.nil?
+
+        flags = (ent["spawnflags"] || "0").to_i
+        if flags & 1 != 0
+          [15, false]
+        elsif flags & 2 != 0
+          [100, true]
+        else
+          [defn[:amount], false]
         end
       end
 

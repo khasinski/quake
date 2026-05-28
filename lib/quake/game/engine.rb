@@ -1452,7 +1452,6 @@ module Quake
 
       def quake_jump_movement_keys(keys)
         return keys unless @player_state
-        return keys if @player.water_level >= 2
 
         jump_pressed = keys[SDL::SCANCODE_SPACE]
         unless jump_pressed
@@ -1460,6 +1459,7 @@ module Quake
           return keys
         end
 
+        return keys if @player.water_level >= 2
         return keys unless @player.on_ground
 
         if (@player_state.flags & PlayerState::FL_JUMPRELEASED).zero?

@@ -1629,6 +1629,22 @@ class EngineTest < Minitest::Test
                  player_state.flags & Quake::Game::PlayerState::FL_JUMPRELEASED
   end
 
+  def test_quake_jump_release_flag_is_set_underwater_when_jump_button_is_up
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player.water_level = 2
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@keys, {})
+
+    movement_keys = engine.send(:quake_player_movement_keys)
+
+    assert_same engine.keys, movement_keys
+    assert_equal Quake::Game::PlayerState::FL_JUMPRELEASED,
+                 player_state.flags & Quake::Game::PlayerState::FL_JUMPRELEASED
+  end
+
   def test_quake_jump_release_flag_blocks_pogo_jump_until_released
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new

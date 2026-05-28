@@ -1552,6 +1552,19 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal :opening, plat.state
   end
 
+  def test_untargeted_platform_center_trigger_spans_bottom_to_top_like_quake
+    plat = entity(
+      "classname" => "func_plat",
+      "model" => "*1",
+      "origin" => "0 0 128"
+    )
+    brush = Quake::Game::BrushEntities.new([plat], level_with_model(size: Vec3.new(64.0, 64.0, 64.0)), {})
+
+    brush.update(0.1, Vec3.new(32.0, 32.0, 190.0))
+
+    assert_equal :opening, plat.state
+  end
+
   def test_low_trigger_platform_uses_quake_eight_unit_center_height
     plat = entity(
       "classname" => "func_plat",
@@ -1561,7 +1574,7 @@ class BrushEntitiesTest < Minitest::Test
     )
     brush = Quake::Game::BrushEntities.new([plat], level_with_model(size: Vec3.new(64.0, 64.0, 64.0)), {})
 
-    brush.update(0.1, Vec3.new(32.0, 32.0, 137.0))
+    brush.update(0.1, Vec3.new(32.0, 32.0, 145.0))
 
     assert_equal :idle, plat.state
   end
@@ -1575,7 +1588,7 @@ class BrushEntitiesTest < Minitest::Test
     )
     brush = Quake::Game::BrushEntities.new([plat], level_with_model(size: Vec3.new(64.0, 64.0, 64.0)), {})
 
-    brush.update(0.1, Vec3.new(32.0, 32.0, 136.0))
+    brush.update(0.1, Vec3.new(32.0, 32.0, 144.0))
 
     assert_equal :opening, plat.state
   end

@@ -1111,13 +1111,19 @@ module Quake
       end
 
       def platform_center_trigger_touch?(ent, model, player_pos)
-        top_z = ent.position.z + model.maxs.z
-        return false unless player_pos.z >= top_z - 8.0
-        if (ent.spawnflags & PLAT_LOW_TRIGGER) != 0
-          return false unless player_pos.z <= top_z
-        else
-          return false unless player_pos.z <= top_z + 24.0
-        end
+        lower_origin_z, upper_origin_z = [
+          ent.instance_variable_get(:@closed_pos).z,
+          ent.instance_variable_get(:@open_pos).z
+        ].minmax
+        bottom_top_z = lower_origin_z + model.maxs.z
+        top_trigger_z = if (ent.spawnflags & PLAT_LOW_TRIGGER) != 0
+                          bottom_top_z + 8.0
+                        else
+                          upper_origin_z + model.maxs.z + 8.0
+                        end
+
+        return false unless player_pos.z >= bottom_top_z
+        return false unless player_pos.z <= top_trigger_z
 
         mins = ent.position + model.mins
         maxs = ent.position + model.maxs

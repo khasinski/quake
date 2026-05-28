@@ -1371,6 +1371,8 @@ module Quake
         @player&.instance_variable_set(:@solid, SOLID_NOT)
         @player&.instance_variable_set(:@movetype, MOVETYPE_TOSS)
         @player&.instance_variable_set(:@takedamage, 0)
+        @player&.instance_variable_set(:@touch, nil)
+        @player&.instance_variable_set(:@effects, 0)
         @player.on_ground = false if @player
         return apply_player_gib_state(inflictor: inflictor) if @player_state.health < -40
         @player&.instance_variable_set(:@pitch, 0.0)
@@ -1584,6 +1586,7 @@ module Quake
         @player.instance_variable_set(:@solid, SOLID_SLIDEBOX)
         @player.instance_variable_set(:@movetype, MOVETYPE_WALK)
         @player.instance_variable_set(:@takedamage, DAMAGE_AIM)
+        @player.instance_variable_set(:@effects, 0)
         @player.instance_variable_set(:@pausetime, 0.0)
         @player.instance_variable_set(:@mins, ENTITY_HULL_MINS)
         @player.instance_variable_set(:@maxs, ENTITY_HULL_MAXS)

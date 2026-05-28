@@ -84,6 +84,7 @@ class EngineTest < Minitest::Test
     assert_equal 3, engine.player.instance_variable_get(:@solid)
     assert_equal 3, engine.player.instance_variable_get(:@movetype)
     assert_equal 2, engine.player.instance_variable_get(:@takedamage)
+    assert_equal 0, engine.player.instance_variable_get(:@effects)
     assert_equal 0.0, engine.player.instance_variable_get(:@pausetime)
     assert_equal Quake::Math::Vec3.new(-16.0, -16.0, -24.0), engine.player.instance_variable_get(:@mins)
     assert_equal Quake::Math::Vec3.new(16.0, 16.0, 32.0), engine.player.instance_variable_get(:@maxs)
@@ -2823,6 +2824,8 @@ class EngineTest < Minitest::Test
     player.instance_variable_set(:@pitch, 18.0)
     player.instance_variable_set(:@roll, -12.0)
     player.instance_variable_set(:@takedamage, 2)
+    player.instance_variable_set(:@touch, :player_touch)
+    player.instance_variable_set(:@effects, 64)
     engine.instance_variable_set(:@player, player)
     camera = Quake::Camera.new
     engine.instance_variable_set(:@camera, camera)
@@ -2859,6 +2862,8 @@ class EngineTest < Minitest::Test
     assert_equal 0.0, player.pitch
     assert_equal 0.0, player.instance_variable_get(:@roll)
     assert_equal 0, player.instance_variable_get(:@takedamage)
+    assert_nil player.instance_variable_get(:@touch)
+    assert_equal 0, player.instance_variable_get(:@effects)
     assert_equal "progs/player.mdl", player.instance_variable_get(:@model)
     assert_equal 61, player.instance_variable_get(:@frame)
     assert_in_delta 7.1, player.instance_variable_get(:@nextthink)

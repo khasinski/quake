@@ -217,6 +217,27 @@ class SoundEventsTest < Minitest::Test
     ], mixer.played
   end
 
+  def test_ambient_entity_maps_all_quake_misc_ambient_sounds
+    expected = {
+      "ambient_flouro_buzz" => ["ambience/buzz1.wav", 128],
+      "ambient_drip" => ["ambience/drip1.wav", 64],
+      "ambient_comp_hum" => ["ambience/comp1.wav", 128],
+      "ambient_thunder" => ["ambience/thunder1.wav", 64],
+      "ambient_light_buzz" => ["ambience/fl_hum1.wav", 64],
+      "ambient_swamp1" => ["ambience/swamp1.wav", 64],
+      "ambient_swamp2" => ["ambience/swamp2.wav", 64]
+    }
+
+    expected.each do |classname, (path, volume)|
+      mixer = FakeMixer.new
+      events = Quake::Sound::Events.new(mixer)
+
+      events.on_ambient_entity(Struct.new(:classname).new(classname))
+
+      assert_equal [{ path: path, volume: volume, loop_count: -1 }], mixer.played
+    end
+  end
+
   def test_light_fluoro_uses_quake_ambient_hum
     mixer = FakeMixer.new
     events = Quake::Sound::Events.new(mixer)

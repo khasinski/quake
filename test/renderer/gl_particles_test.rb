@@ -298,6 +298,19 @@ class GLParticlesTest < Minitest::Test
     assert emitted.all? { |particle| particle.vx.zero? && particle.vy.zero? && particle.vz.zero? }
   end
 
+  def test_blood_rocket_trail_uses_vanilla_quake_slowgrav_fallthrough
+    particles = Quake::Renderer::GLParticles.new(@palette)
+
+    particles.stub(:rand, 0.0) do
+      particles.rocket_trail(Vec3::ORIGIN, Vec3.new(1.0, 0.0, 0.0), type: 2)
+    end
+    particle = particles.instance_variable_get(:@particles).first
+
+    particles.update(0.25)
+
+    assert_in_delta(-10.0, particle.vz)
+  end
+
   def test_tracer_rocket_trail_alternates_quake_side_velocity_and_color
     particles = Quake::Renderer::GLParticles.new(@palette)
 

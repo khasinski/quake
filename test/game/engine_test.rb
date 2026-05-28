@@ -681,6 +681,43 @@ class EngineTest < Minitest::Test
     assert_equal Quake::Math::Vec3::ORIGIN, intermission.angles
   end
 
+  def test_find_intermission_spot_prefers_first_quake_intermission_at_low_random_cycle
+    engine = Quake::Game::Engine.allocate
+    first = Quake::Entity.new("classname" => "info_intermission", "targetname" => "first")
+    second = Quake::Entity.new("classname" => "info_intermission", "targetname" => "second")
+    start = Quake::Entity.new("classname" => "info_player_start")
+    engine.instance_variable_set(:@entities, [start, first, second])
+    engine.define_singleton_method(:rand) { 0.0 }
+
+    assert_same first, engine.send(:find_intermission_spot)
+  end
+
+  def test_find_intermission_spot_advances_and_wraps_like_quake_random_cycle
+    engine = Quake::Game::Engine.allocate
+    first = Quake::Entity.new("classname" => "info_intermission", "targetname" => "first")
+    second = Quake::Entity.new("classname" => "info_intermission", "targetname" => "second")
+    engine.instance_variable_set(:@entities, [first, second])
+    engine.define_singleton_method(:rand) { 0.9 }
+
+    assert_same second, engine.send(:find_intermission_spot)
+  end
+
+  def test_find_intermission_spot_falls_back_to_quake_player_start
+    engine = Quake::Game::Engine.allocate
+    start = Quake::Entity.new("classname" => "info_player_start")
+    engine.instance_variable_set(:@entities, [start])
+
+    assert_same start, engine.send(:find_intermission_spot)
+  end
+
+  def test_find_intermission_spot_requires_quake_intermission_or_player_start
+    engine = Quake::Game::Engine.allocate
+    engine.instance_variable_set(:@entities, [])
+
+    error = assert_raises(RuntimeError) { engine.send(:find_intermission_spot) }
+    assert_equal "FindIntermission: no spot", error.message
+  end
+
   def test_setup_misc_entities_applies_quake_path_corner_movetarget_state
     engine = Quake::Game::Engine.allocate
     corner = Quake::Entity.new("classname" => "path_corner", "targetname" => "corner1")

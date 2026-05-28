@@ -2820,6 +2820,25 @@ module Quake
         ent.angles = vec3_property(ent, "mangle")
       end
 
+      def find_intermission_spot
+        intermissions = (@entities || []).select { |ent| ent.classname == "info_intermission" }
+        unless intermissions.empty?
+          spot = intermissions.first
+          cyc = rand * 4.0
+          while cyc > 1.0
+            index = intermissions.index(spot) + 1
+            spot = intermissions[index] || intermissions.first
+            cyc -= 1.0
+          end
+          return spot
+        end
+
+        start = (@entities || []).find { |ent| ent.classname == "info_player_start" }
+        return start if start
+
+        raise "FindIntermission: no spot"
+      end
+
       def setup_teleport_destination(ent)
         return if ent.instance_variable_get(:@teleport_destination_setup)
 

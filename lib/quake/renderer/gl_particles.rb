@@ -108,6 +108,33 @@ module Quake
         end
       end
 
+      # Quake temp entity TE_LAVASPLASH.
+      def lava_splash(pos)
+        (-16...16).each do |i|
+          (-16...16).each do |j|
+            color_idx = 224 + (rand * 8).to_i
+            color = @palette.rgb(color_idx)
+            dir_x = j * 8.0 + (rand * 8).to_i
+            dir_y = i * 8.0 + (rand * 8).to_i
+            dir_z = 256.0
+            length = ::Math.sqrt(dir_x * dir_x + dir_y * dir_y + dir_z * dir_z)
+            vel = 50.0 + (rand * 64).to_i
+            scale = vel / length
+            emit(
+              x: pos.x + dir_x,
+              y: pos.y + dir_y,
+              z: pos.z + (rand * 64).to_i,
+              vx: dir_x * scale,
+              vy: dir_y * scale,
+              vz: dir_z * scale,
+              r: color[0] / 255.0, g: color[1] / 255.0, b: color[2] / 255.0,
+              life: 2.0 + (rand * 32).to_i * 0.02,
+              gravity_scale: 1.0
+            )
+          end
+        end
+      end
+
       # Item pickup sparkle
       def pickup_effect(pos)
         20.times do

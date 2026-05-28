@@ -150,6 +150,19 @@ class GLParticlesTest < Minitest::Test
     assert emitted.any? { |particle| particle.z > 28.0 }
   end
 
+  def test_lava_splash_matches_quake_particle_grid
+    particles = Quake::Renderer::GLParticles.new(@palette)
+
+    particles.lava_splash(Vec3::ORIGIN)
+    emitted = particles.instance_variable_get(:@particles)
+
+    assert_equal 1024, emitted.size
+    assert emitted.all? { |particle| (224.0 / 255.0..231.0 / 255.0).cover?(particle.r) }
+    assert emitted.all? { |particle| (2.0..2.62).cover?(particle.life) }
+    assert emitted.all? { |particle| particle.gravity_scale == 1.0 }
+    assert emitted.all? { |particle| particle.vz.positive? }
+  end
+
   def test_color_mapped_explosion_matches_quake_particle_count_and_colors
     particles = Quake::Renderer::GLParticles.new(@palette)
 

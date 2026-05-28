@@ -197,6 +197,32 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal "Button fired", player.instance_variable_get(:@centerprint)
   end
 
+  def test_shootable_button_disables_and_restores_quake_takedamage
+    button = entity(
+      "classname" => "func_button",
+      "model" => "*1",
+      "health" => "4",
+      "angle" => "0",
+      "speed" => "60",
+      "wait" => "0.1"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [button], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {}
+    )
+
+    assert brush.damage_brush_entity(button, 4.0, activator: button)
+
+    assert_equal 4.0, button.health
+    assert_equal 0, button.instance_variable_get(:@takedamage)
+
+    brush.update(1.0, Vec3.new(128.0, 128.0, 128.0))
+    brush.update(0.1, Vec3.new(128.0, 128.0, 128.0))
+    brush.update(1.0, Vec3.new(128.0, 128.0, 128.0))
+
+    assert_equal :closed, button.state
+    assert_equal 1, button.instance_variable_get(:@takedamage)
+  end
+
   def test_door_uses_quakec_default_wait_lip_and_move_distance
     door = entity(
       "classname" => "func_door",

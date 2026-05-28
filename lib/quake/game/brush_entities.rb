@@ -788,6 +788,7 @@ module Quake
           if ent.instance_variable_get(:@move_fraction) >= 1.0
             ent.state = STATE_CLOSED
             ent.instance_variable_set(:@shot_disabled, false)
+            ent.instance_variable_set(:@takedamage, 1) if shootable_button?(ent)
           end
         end
       end
@@ -1161,6 +1162,7 @@ module Quake
 
         ent.health = ent.instance_variable_get(:@max_health)
         ent.instance_variable_set(:@shot_disabled, true)
+        ent.instance_variable_set(:@takedamage, 0)
         ent.instance_variable_set(:@button_activator, activator) if activator
         ent.state = STATE_OPENING unless [STATE_OPENING, STATE_OPEN].include?(ent.state)
         ent.instance_variable_set(:@move_fraction, 0.0)

@@ -167,6 +167,7 @@ module Quake
       def update_megahealth_item(ent, game_time, player_state)
         owner = player_state || ent.instance_variable_get(:@owner)
         if owner && owner.health > PlayerState::MAX_HEALTH
+          owner.health -= 1 if player_state.nil?
           ent.think_time = game_time.to_f + 1.0
         else
           ent.instance_variable_set(:@think, :sub_regen)

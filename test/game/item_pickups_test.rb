@@ -88,6 +88,7 @@ class ItemPickupsTest < Minitest::Test
 
     @ps.health = 150
     pickups.update(7.0)
+    assert_equal 149, @ps.health
     assert_equal :item_megahealth_rot, ent.instance_variable_get(:@think)
     assert_equal 8.0, ent.think_time
 

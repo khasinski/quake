@@ -1603,8 +1603,26 @@ module Quake
         ent.instance_variable_set(:@movetype, 6)
         ent.velocity = Math::Vec3::ORIGIN
         ent.position += Math::Vec3.new(0.0, 0.0, 6.0)
+        return unless drop_item_to_floor(ent)
+
         ent.think_time = 0.0
         ent.instance_variable_set(:@think, nil)
+      end
+
+      def drop_item_to_floor(ent)
+        return true unless @level
+
+        start_pos = ent.position
+        end_pos = start_pos + Math::Vec3.new(0.0, 0.0, -256.0)
+        trace = Physics::HullTrace.trace_world_and_entities(@level, start_pos, end_pos, @entities)
+        if trace.fraction == 1.0 || trace.all_solid
+          ent.instance_variable_set(:@removed, true)
+          return false
+        end
+
+        ent.position = trace.end_pos
+        ent.flags |= FL_ONGROUND
+        true
       end
 
       def setup_key_item(ent)

@@ -626,6 +626,81 @@ class EngineTest < Minitest::Test
     assert_nil item.instance_variable_get(:@think)
   end
 
+  def test_update_start_items_drops_quake_place_item_to_floor
+    engine = Quake::Game::Engine.allocate
+    item = Quake::Entity.new(
+      "classname" => "item_health",
+      "model" => "maps/b_bh25.bsp",
+      "origin" => "10 20 64"
+    )
+    item.think_time = 2.0
+    item.instance_variable_set(:@think, :place_item)
+    engine.instance_variable_set(:@game_time, 2.0)
+    engine.instance_variable_set(:@entities, [item])
+    engine.instance_variable_set(:@level, Object.new)
+    trace = Quake::Physics::TraceResult.new(
+      all_solid: false,
+      start_solid: false,
+      in_open: true,
+      in_water: false,
+      fraction: 0.25,
+      end_pos: Quake::Math::Vec3.new(10.0, 20.0, 6.0),
+      plane_normal: nil,
+      plane_dist: nil
+    )
+    calls = []
+    tracer = lambda do |level, from, to, brush_entities, hull_num: 1|
+      calls << [level, from, to, brush_entities, hull_num]
+      trace
+    end
+
+    Quake::Physics::HullTrace.stub(:trace_world_and_entities, tracer) do
+      engine.send(:update_start_items)
+    end
+
+    assert_equal 1, calls.size
+    assert_same engine.instance_variable_get(:@level), calls.fetch(0).fetch(0)
+    assert_equal Quake::Math::Vec3.new(10.0, 20.0, 70.0), calls.fetch(0).fetch(1)
+    assert_equal Quake::Math::Vec3.new(10.0, 20.0, -186.0), calls.fetch(0).fetch(2)
+    assert_equal [item], calls.fetch(0).fetch(3)
+    assert_equal Quake::Math::Vec3.new(10.0, 20.0, 6.0), item.position
+    assert_equal 256 | Quake::Game::Engine::FL_ONGROUND, item.flags
+    assert_equal 0.0, item.think_time
+    assert_nil item.instance_variable_get(:@think)
+    refute item.removed?
+  end
+
+  def test_update_start_items_removes_quake_place_item_when_droptofloor_fails
+    engine = Quake::Game::Engine.allocate
+    item = Quake::Entity.new(
+      "classname" => "item_health",
+      "model" => "maps/b_bh25.bsp",
+      "origin" => "10 20 64"
+    )
+    item.think_time = 2.0
+    item.instance_variable_set(:@think, :place_item)
+    engine.instance_variable_set(:@game_time, 2.0)
+    engine.instance_variable_set(:@entities, [item])
+    engine.instance_variable_set(:@level, Object.new)
+    trace = Quake::Physics::TraceResult.new(
+      all_solid: false,
+      start_solid: false,
+      in_open: true,
+      in_water: false,
+      fraction: 1.0,
+      end_pos: Quake::Math::Vec3.new(10.0, 20.0, -186.0),
+      plane_normal: nil,
+      plane_dist: nil
+    )
+
+    Quake::Physics::HullTrace.stub(:trace_world_and_entities, trace) do
+      engine.send(:update_start_items)
+    end
+
+    assert item.removed?
+    assert_equal :place_item, item.instance_variable_get(:@think)
+  end
+
   def test_setup_misc_entities_applies_quake_viewthing_spawn_state
     engine = Quake::Game::Engine.allocate
     viewthing = Quake::Entity.new("classname" => "viewthing")

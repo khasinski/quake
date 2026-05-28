@@ -286,7 +286,10 @@ module Quake
 
         when :sigil
           picked = ps.add_sigil(ent.spawnflags)
-          ent.classname = "" if picked
+          if picked
+            ps.instance_variable_set(:@centerprint, "You got the rune!")
+            ent.classname = ""
+          end
           picked
 
         when :backpack

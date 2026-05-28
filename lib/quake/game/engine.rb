@@ -365,6 +365,16 @@ module Quake
       ROCKET_LIFETIME = 5.0
       SPIKE_LIFETIME = 6.0
       LASER_LIFETIME = 5.0
+      PLAYER_WEAPON_ITEM_BITS = {
+        shotgun: 1,
+        super_shotgun: 2,
+        nailgun: 4,
+        super_nailgun: 8,
+        grenade_launcher: 16,
+        rocket_launcher: 32,
+        lightning_gun: 64,
+        axe: 4096
+      }.freeze
       Projectile = Data.define(
         :kind, :position, :velocity, :damage, :damage_variance, :radius_damage, :explode_at,
         :model, :movetype, :solid, :effects, :avelocity, :voided, :owner
@@ -670,6 +680,7 @@ module Quake
         was_alive = @player_state.alive?
         result = @player_state.take_damage(amount, game_time: @game_time)
         if was_alive && !@player_state.alive?
+          drop_player_backpack
           @player_state.clear_powerups_on_death
           play_death_sound
           return result
@@ -729,6 +740,39 @@ module Quake
         index = ((rand * 4.0) + 1.0).round
         index = [[index, 1].max, 5].min
         @sound_events&.on_player(:"death#{index}")
+      end
+
+      def drop_player_backpack
+        return unless @player_state
+        return unless @player
+
+        ammo = @player_state.ammo
+        return unless ammo.values.sum.positive?
+
+        backpack = Entity.new("classname" => "item_backpack", "origin" => backpack_origin_string)
+        backpack.instance_variable_set(:@items, PLAYER_WEAPON_ITEM_BITS.fetch(@player_state.current_weapon, 0))
+        backpack.instance_variable_set(:@ammo_shells, ammo[:shells])
+        backpack.instance_variable_set(:@ammo_nails, ammo[:nails])
+        backpack.instance_variable_set(:@ammo_rockets, ammo[:rockets])
+        backpack.instance_variable_set(:@ammo_cells, ammo[:cells])
+        backpack.velocity = Math::Vec3.new(-100.0 + rand * 200.0, -100.0 + rand * 200.0, 300.0)
+        backpack.flags = 256
+        backpack.instance_variable_set(:@solid, 1)
+        backpack.instance_variable_set(:@movetype, 6)
+        backpack.properties["model"] = "progs/backpack.mdl"
+        backpack.instance_variable_set(:@mins, Math::Vec3.new(-16.0, -16.0, 0.0))
+        backpack.instance_variable_set(:@maxs, Math::Vec3.new(16.0, 16.0, 56.0))
+        backpack.instance_variable_set(:@touch, :backpack_touch)
+        backpack.think_time = @game_time.to_f + 120.0
+        backpack.instance_variable_set(:@think, :sub_remove)
+        @entities << backpack if @entities
+        @item_pickups&.add_entity(backpack)
+        backpack
+      end
+
+      def backpack_origin_string
+        origin = @player.position - Math::Vec3.new(0.0, 0.0, 24.0)
+        "#{origin.x} #{origin.y} #{origin.z}"
       end
 
       def check_powerup_warnings

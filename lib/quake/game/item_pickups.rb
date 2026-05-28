@@ -85,6 +85,10 @@ module Quake
         @picked_up = Set.new # entity object_ids that have been collected
       end
 
+      def add_entity(ent)
+        @item_entities << ent if ITEMS.key?(ent.classname)
+      end
+
       def update(game_time, player_state: nil)
         events = []
         @item_entities.each do |ent|

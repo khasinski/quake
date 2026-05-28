@@ -1004,6 +1004,46 @@ class EngineTest < Minitest::Test
     assert_equal 0, player_state.effects
   end
 
+  def test_lethal_damage_drops_quake_backpack_with_player_ammo_and_weapon
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.give_weapon(:rocket_launcher, ammo_type: :rockets, ammo_amount: 5)
+    player_state.health = 25
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@player, Quake::Physics::Player.new(position: Quake::Math::Vec3.new(10.0, 20.0, 30.0)))
+    engine.instance_variable_set(:@entities, [])
+    engine.instance_variable_set(:@item_pickups, Quake::Game::ItemPickups.new([]))
+    engine.instance_variable_set(:@sound_events, FakeSoundEvents.new)
+    engine.game_time = 7.0
+
+    engine.stub(:rand, 0.25) { engine.send(:damage_player, 50) }
+
+    backpack = engine.entities.fetch(0)
+    assert_equal "item_backpack", backpack.classname
+    assert_equal Quake::Math::Vec3.new(10.0, 20.0, 6.0), backpack.position
+    assert_equal Quake::Math::Vec3.new(-50.0, -50.0, 300.0), backpack.velocity
+    assert_equal 256, backpack.flags
+    assert_equal 1, backpack.instance_variable_get(:@solid)
+    assert_equal 6, backpack.instance_variable_get(:@movetype)
+    assert_equal "progs/backpack.mdl", backpack["model"]
+    assert_equal Quake::Math::Vec3.new(-16.0, -16.0, 0.0), backpack.instance_variable_get(:@mins)
+    assert_equal Quake::Math::Vec3.new(16.0, 16.0, 56.0), backpack.instance_variable_get(:@maxs)
+    assert_equal :backpack_touch, backpack.instance_variable_get(:@touch)
+    assert_equal :sub_remove, backpack.instance_variable_get(:@think)
+    assert_equal 127.0, backpack.think_time
+    assert_equal 32, backpack.instance_variable_get(:@items)
+    assert_equal 25, backpack.instance_variable_get(:@ammo_shells)
+    assert_equal 5, backpack.instance_variable_get(:@ammo_rockets)
+
+    receiver = Quake::Game::PlayerState.new
+    events = engine.item_pickups.check_pickups(backpack.position, receiver, game_time: 8.0)
+
+    assert_equal :backpack, events.fetch(0).fetch(:type)
+    assert_includes receiver.weapons_owned, :rocket_launcher
+    assert_equal 50, receiver.ammo[:shells]
+    assert_equal 5, receiver.ammo[:rockets]
+  end
+
   def test_trigger_push_applies_quakec_velocity_scale
     engine = build_engine
     skip "pak0.pak not found" unless engine

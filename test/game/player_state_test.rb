@@ -31,6 +31,22 @@ class PlayerStateTest < Minitest::Test
     assert_equal 100, @ps.health
   end
 
+  def test_add_health_rejects_dead_player_like_quake_t_heal
+    @ps.health = 0
+
+    refute @ps.add_health(25)
+
+    assert_equal 0, @ps.health
+  end
+
+  def test_add_health_ceils_amount_like_quake_t_heal
+    @ps.health = 80
+
+    assert @ps.add_health(2.2)
+
+    assert_equal 83, @ps.health
+  end
+
   def test_add_mega_health
     assert @ps.add_health(100, mega: true)
     assert_equal 200, @ps.health

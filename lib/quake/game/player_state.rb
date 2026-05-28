@@ -305,8 +305,10 @@ module Quake
       # Add health, returns true if picked up
       def add_health(amount, mega: false, game_time: nil)
         max = mega ? MAX_MEGA_HEALTH : MAX_HEALTH
+        return false if @health <= 0
         return false if @health >= max
 
+        amount = amount.to_f.ceil
         @health = [@health + amount, max].min
         @megahealth_rot_time = game_time.to_f + 5.0 if mega && game_time
         true

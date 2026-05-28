@@ -414,6 +414,18 @@ class ItemPickupsTest < Minitest::Test
     assert_equal 100, @ps.health # 90 + 15 capped at 100
   end
 
+  def test_pickup_health_does_not_revive_dead_player_like_quake
+    ent = make_entity("item_health", Vec3.new(0.0, 0.0, 0.0))
+    pickups = Quake::Game::ItemPickups.new([ent])
+    @ps.health = 0
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+
+    assert_empty events
+    assert_equal 0, @ps.health
+    refute pickups.picked_up?(ent)
+  end
+
   def test_powerup_pickup_events_use_quake_sounds
     powerups = {
       "item_artifact_super_damage" => "items/damage.wav",

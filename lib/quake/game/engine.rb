@@ -58,7 +58,7 @@ module Quake
       attr_reader :pak, :palette, :wad, :window, :level, :entities,
                   :player, :player_state, :camera,
                   :viewmodel, :hud, :particles, :sound_events,
-                  :brush_game, :item_pickups
+                  :brush_game, :item_pickups, :dynamic_lights
       attr_accessor :game_time
       attr_writer :attack_pressed
 
@@ -248,6 +248,7 @@ module Quake
       end
 
       def render
+        build_dynamic_lights
         @world_renderer.render(@camera, @window.aspect_ratio)
         @brush_renderer&.render(@entities)
 
@@ -402,6 +403,10 @@ module Quake
       EF_ZOMGIB = 32
       EF_TRACER2 = 64
       EF_TRACER3 = 128
+      ENTITY_EFFECT_BRIGHTFIELD = 1
+      ENTITY_EFFECT_MUZZLEFLASH = 2
+      ENTITY_EFFECT_BRIGHTLIGHT = 4
+      ENTITY_EFFECT_DIMLIGHT = 8
       PLAYER_WEAPON_ITEM_BITS = {
         shotgun: 1,
         super_shotgun: 2,
@@ -430,6 +435,7 @@ module Quake
           kind == :fireball ? "fireball" : kind.to_s
         end
       end
+      DynamicLight = Data.define(:key, :origin, :radius, :minlight, :die)
       WeaponSound = Data.define(:sound)
 
       def build_renderers
@@ -2508,6 +2514,70 @@ module Quake
             time: @game_time
           )
         end
+      end
+
+      def build_dynamic_lights
+        lights = []
+        @entities&.each_with_index do |ent, index|
+          next if ent.removed?
+
+          lights.concat(quake_effect_dynamic_lights(
+                          ent.effects,
+                          origin: ent.position,
+                          angles: ent.angles,
+                          key: index + 1
+                        ))
+        end
+        @projectiles&.each_with_index do |projectile, index|
+          lights.concat(quake_effect_dynamic_lights(
+                          projectile.effects,
+                          origin: projectile.position,
+                          angles: projectile.angles,
+                          key: 10_000 + index
+                        ))
+        end
+        @dynamic_lights = lights
+      end
+
+      def quake_effect_dynamic_lights(effects, origin:, angles:, key:)
+        lights = []
+        effects = effects.to_i
+
+        if (effects & ENTITY_EFFECT_MUZZLEFLASH) != 0
+          lights << DynamicLight.new(
+            key: key,
+            origin: origin + Math::Vec3.new(0.0, 0.0, 16.0) + angle_forward(angles) * 18.0,
+            radius: 200.0 + quake_effect_light_jitter,
+            minlight: 32.0,
+            die: @game_time.to_f + 0.1
+          )
+        end
+
+        if (effects & ENTITY_EFFECT_BRIGHTLIGHT) != 0
+          lights << DynamicLight.new(
+            key: key,
+            origin: origin + Math::Vec3.new(0.0, 0.0, 16.0),
+            radius: 400.0 + quake_effect_light_jitter,
+            minlight: 0.0,
+            die: @game_time.to_f + 0.001
+          )
+        end
+
+        if (effects & ENTITY_EFFECT_DIMLIGHT) != 0
+          lights << DynamicLight.new(
+            key: key,
+            origin: origin,
+            radius: 200.0 + quake_effect_light_jitter,
+            minlight: 0.0,
+            die: @game_time.to_f + 0.001
+          )
+        end
+
+        lights
+      end
+
+      def quake_effect_light_jitter
+        (rand * 32.0).to_i
       end
 
       def projectile_angles_from_velocity(velocity)

@@ -826,6 +826,103 @@ class EngineTest < Minitest::Test
     assert_equal 5.0, call.fetch(:roll)
   end
 
+  def test_quake_effect_dynamic_lights_match_client_entity_effects
+    engine = Quake::Game::Engine.allocate
+    engine.game_time = 3.0
+    origin = Quake::Math::Vec3.new(10.0, 20.0, 30.0)
+    angles = Quake::Math::Vec3::ORIGIN
+
+    engine.stub(:rand, 0.25) do
+      lights = engine.send(
+        :quake_effect_dynamic_lights,
+        Quake::Game::Engine::ENTITY_EFFECT_MUZZLEFLASH,
+        origin: origin,
+        angles: angles,
+        key: 7
+      )
+
+      assert_equal 1, lights.size
+      light = lights.first
+      assert_equal 7, light.key
+      assert_equal Quake::Math::Vec3.new(28.0, 20.0, 46.0), light.origin
+      assert_equal 208.0, light.radius
+      assert_equal 32.0, light.minlight
+      assert_in_delta 3.1, light.die, 0.000001
+    end
+  end
+
+  def test_quake_effect_dynamic_lights_apply_bright_and_dim_parameters
+    engine = Quake::Game::Engine.allocate
+    engine.game_time = 5.0
+    origin = Quake::Math::Vec3.new(1.0, 2.0, 3.0)
+    effects = Quake::Game::Engine::ENTITY_EFFECT_BRIGHTLIGHT |
+              Quake::Game::Engine::ENTITY_EFFECT_DIMLIGHT
+
+    engine.stub(:rand, 0.0) do
+      lights = engine.send(
+        :quake_effect_dynamic_lights,
+        effects,
+        origin: origin,
+        angles: Quake::Math::Vec3::ORIGIN,
+        key: 9
+      )
+
+      assert_equal 2, lights.size
+      bright, dim = lights
+      assert_equal Quake::Math::Vec3.new(1.0, 2.0, 19.0), bright.origin
+      assert_equal 400.0, bright.radius
+      assert_equal 0.0, bright.minlight
+      assert_in_delta 5.001, bright.die, 0.000001
+      assert_equal origin, dim.origin
+      assert_equal 200.0, dim.radius
+      assert_equal 0.0, dim.minlight
+      assert_in_delta 5.001, dim.die, 0.000001
+    end
+  end
+
+  def test_build_dynamic_lights_collects_active_entity_and_projectile_effects
+    engine = Quake::Game::Engine.allocate
+    engine.game_time = 2.0
+    dim_entity = Quake::Entity.new(
+      "classname" => "lightning_target",
+      "origin" => "10 20 30",
+      "effects" => Quake::Game::Engine::ENTITY_EFFECT_DIMLIGHT.to_s
+    )
+    removed_entity = Quake::Entity.new(
+      "classname" => "removed",
+      "effects" => Quake::Game::Engine::ENTITY_EFFECT_BRIGHTLIGHT.to_s
+    )
+    removed_entity.instance_variable_set(:@removed, true)
+    projectile = Quake::Game::Engine::Projectile.new(
+      kind: :laser,
+      position: Quake::Math::Vec3.new(50.0, 60.0, 70.0),
+      velocity: Quake::Math::Vec3.new(600.0, 0.0, 0.0),
+      damage: 15,
+      damage_variance: nil,
+      radius_damage: nil,
+      explode_at: 7.0,
+      model: "progs/laser.mdl",
+      movetype: 5,
+      solid: 2,
+      effects: Quake::Game::Engine::ENTITY_EFFECT_DIMLIGHT,
+      angles: Quake::Math::Vec3::ORIGIN,
+      avelocity: Quake::Math::Vec3::ORIGIN,
+      voided: false,
+      owner: nil
+    )
+    engine.instance_variable_set(:@entities, [dim_entity, removed_entity])
+    engine.instance_variable_set(:@projectiles, [projectile])
+
+    engine.stub(:rand, 0.0) do
+      engine.send(:build_dynamic_lights)
+    end
+
+    assert_equal [1, 10_000], engine.dynamic_lights.map(&:key)
+    assert_equal Quake::Math::Vec3.new(10.0, 20.0, 30.0), engine.dynamic_lights.first.origin
+    assert_equal Quake::Math::Vec3.new(50.0, 60.0, 70.0), engine.dynamic_lights.last.origin
+    assert_equal [200.0, 200.0], engine.dynamic_lights.map(&:radius)
+  end
+
   def test_render_hides_viewmodel_while_quake_ring_powerup_is_active
     engine = render_engine_with_viewmodel
     engine.player_state.add_powerup(:ring, game_time: 1.0)

@@ -164,6 +164,7 @@ module Quake
 
         # Player + camera (reset position to start)
         @player = Physics::Player.new(position: @player_start, yaw: @player_yaw)
+        set_player_spawn_entity_state
         @camera = Camera.new(position: player_eye_position, yaw: @player_yaw)
 
         build_renderers if @enable_render
@@ -967,16 +968,22 @@ module Quake
         @player.instance_variable_set(:@yaw, (@player_yaw || 0.0).to_f)
         @player.instance_variable_set(:@pitch, 0.0)
         @player.instance_variable_set(:@roll, 0.0)
+        set_player_spawn_entity_state
+        @viewmodel&.set_weapon(@player_state.current_weapon_model)
+        sync_camera if @camera
+      end
+
+      def set_player_spawn_entity_state
         @player.instance_variable_set(:@model, "progs/player.mdl")
         @player.instance_variable_set(:@frame, 0)
         @player.instance_variable_set(:@solid, SOLID_SLIDEBOX)
         @player.instance_variable_set(:@movetype, MOVETYPE_WALK)
         @player.instance_variable_set(:@takedamage, DAMAGE_AIM)
+        @player.instance_variable_set(:@mins, ENTITY_HULL_MINS)
+        @player.instance_variable_set(:@maxs, ENTITY_HULL_MAXS)
         @player.instance_variable_set(:@nextthink, nil)
         @player.instance_variable_set(:@death_animation_frames, nil)
         @player.instance_variable_set(:@pain_animation_frames, nil)
-        @viewmodel&.set_weapon(@player_state.current_weapon_model)
-        sync_camera if @camera
       end
 
       def copy_player_to_body_queue

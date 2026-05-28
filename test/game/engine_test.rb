@@ -77,6 +77,12 @@ class EngineTest < Minitest::Test
     assert_equal Quake::Game::PlayerState::FL_CLIENT, engine.player_state.flags
     assert_empty engine.player_state.powerup_finished
     assert_equal 0, engine.player_state.effects
+    assert_equal "progs/player.mdl", engine.player.instance_variable_get(:@model)
+    assert_equal 3, engine.player.instance_variable_get(:@solid)
+    assert_equal 3, engine.player.instance_variable_get(:@movetype)
+    assert_equal 2, engine.player.instance_variable_get(:@takedamage)
+    assert_equal Quake::Math::Vec3.new(-16.0, -16.0, -24.0), engine.player.instance_variable_get(:@mins)
+    assert_equal Quake::Math::Vec3.new(16.0, 16.0, 32.0), engine.player.instance_variable_get(:@maxs)
   ensure
     engine&.shutdown
   end
@@ -1720,6 +1726,8 @@ class EngineTest < Minitest::Test
     assert_equal 3, player.instance_variable_get(:@solid)
     assert_equal 3, player.instance_variable_get(:@movetype)
     assert_equal 2, player.instance_variable_get(:@takedamage)
+    assert_equal Quake::Math::Vec3.new(-16.0, -16.0, -24.0), player.instance_variable_get(:@mins)
+    assert_equal Quake::Math::Vec3.new(16.0, 16.0, 32.0), player.instance_variable_get(:@maxs)
     assert_nil player.instance_variable_get(:@nextthink)
     bodies = engine.entities.select { |ent| ent.classname == "bodyque" }
     assert_equal 4, bodies.length

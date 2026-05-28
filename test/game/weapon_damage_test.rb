@@ -1652,6 +1652,42 @@ class WeaponDamageTest < Minitest::Test
     assert_vec3_in_delta Vec3.new(60.0, 0.0, 0.0), endpoints.first
   end
 
+  def test_radius_damage_uses_quake_offset_candamage_traces_for_entities
+    engine = build_engine(level: level_with_models([bsp_model]))
+    engine.instance_variable_set(:@player, nil)
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "80 0 0",
+      "health" => "150"
+    )
+    engine.instance_variable_set(:@entities, [target])
+
+    endpoints = []
+    trace = lambda do |_level, _from, to, _brush_entities, hull_num:|
+      endpoints << to
+      visible = to == Vec3.new(95.0, 15.0, 0.0)
+      Quake::Physics::TraceResult.new(
+        all_solid: false,
+        start_solid: false,
+        in_open: true,
+        in_water: false,
+        fraction: visible ? 1.0 : 0.0,
+        end_pos: to,
+        plane_normal: nil,
+        plane_dist: nil
+      )
+    end
+
+    Quake::Physics::HullTrace.stub(:trace_world_and_entities, trace) do
+      engine.send(:apply_radius_damage, Vec3::ORIGIN, 120.0)
+    end
+
+    assert_equal 70.0, target.health
+    assert_equal 2, endpoints.size
+    assert_vec3_in_delta Vec3.new(80.0, 0.0, 0.0), endpoints[0]
+    assert_vec3_in_delta Vec3.new(95.0, 15.0, 0.0), endpoints[1]
+  end
+
   def test_rocket_explosion_effect_is_backed_off_like_quake_temp_entity
     engine = build_engine(level: blocked_level)
     particles = FakeParticles.new

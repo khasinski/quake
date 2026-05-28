@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "opengl"
+require_relative "gl_warp_subdivision"
 
 module Quake
   module Renderer
@@ -9,6 +10,8 @@ module Quake
     #   - Left half (128x128): solid background layer
     #   - Right half (128x128): alpha foreground layer (index 0 = transparent)
     class GLSky
+      include GLWarpSubdivision
+
       def initialize(level, palette, texture_manager)
         @level = level
         @palette = palette
@@ -157,7 +160,9 @@ module Quake
           next unless tex.name.start_with?("sky")
 
           verts = Bsp::FaceVertices.extract(@level, face)
-          @sky_surfaces << { vertices: verts, face_index: face_index }
+          subdivide_polygon(verts).each do |poly_verts|
+            @sky_surfaces << { vertices: poly_verts, face_index: face_index }
+          end
         end
         puts "Found #{@sky_surfaces.size} sky surfaces"
       end

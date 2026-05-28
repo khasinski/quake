@@ -2844,6 +2844,27 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal 0.0, trigger.think_time
   end
 
+  def test_trigger_hurt_uses_quake_takedamage_gate_even_without_positive_health
+    trigger = entity(
+      "classname" => "trigger_hurt",
+      "model" => "*1",
+      "dmg" => "12"
+    )
+    target = entity("classname" => "info_notnull", "health" => "0", "takedamage" => "1")
+    brush = Quake::Game::BrushEntities.new(
+      [trigger, target], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger, target])
+    )
+
+    assert brush.touch_trigger(trigger, activator: target)
+
+    assert_equal(-12.0, target.health)
+    assert_equal 0, trigger.instance_variable_get(:@solid)
+    assert_equal :hurt_on, trigger.instance_variable_get(:@think)
+    assert trigger.instance_variable_get(:@touch_disabled)
+    assert_in_delta 1.0, trigger.think_time
+  end
+
   def test_trigger_hurt_reenables_touch_after_quake_hurt_on_delay
     trigger = entity(
       "classname" => "trigger_hurt",

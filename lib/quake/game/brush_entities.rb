@@ -1305,10 +1305,10 @@ module Quake
       end
 
       def touch_hurt(ent, activator)
-        return false unless activator&.respond_to?(:damageable?) && activator.damageable?
+        return false unless activator_takedamage?(activator)
 
         ent.instance_variable_set(:@solid, 0)
-        activator.take_damage((ent["dmg"] || "5").to_f)
+        damage_takedamage_activator(activator, (ent["dmg"] || "5").to_f)
         ent.instance_variable_set(:@think, :hurt_on)
         ent.instance_variable_set(:@touch_disabled, true)
         ent.think_time = 1.0
@@ -1752,6 +1752,18 @@ module Quake
 
       def trigger_model_index(ent)
         ent.instance_variable_get(:@trigger_model_index)
+      end
+
+      def activator_takedamage?(activator)
+        activator && activator.instance_variable_get(:@takedamage).to_i != 0
+      end
+
+      def damage_takedamage_activator(activator, damage)
+        if activator.respond_to?(:damageable?) && activator.damageable?
+          activator.take_damage(damage)
+        else
+          activator.health -= damage.to_f.ceil if activator.respond_to?(:health) && activator.respond_to?(:health=)
+        end
       end
 
       def init_trigger_class?(ent)

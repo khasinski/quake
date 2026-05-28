@@ -165,7 +165,7 @@ module Quake
 
       attr_accessor :health, :armor, :armor_type, :current_weapon, :flags, :deathtype,
                     :deadflag, :view_offset, :weapon_model, :face_anim_time, :frags,
-                    :show_hostile
+                    :show_hostile, :b_switch
       attr_reader :ammo, :weapons_owned, :keys_owned, :serverflags, :powerup_finished,
                   :powerup_warning_time, :megahealth_rot_time, :effects, :weapon_gettime
 
@@ -191,6 +191,7 @@ module Quake
         @face_anim_time = 0.0
         @frags = 0
         @show_hostile = 0.0
+        @b_switch = 8
       end
 
       def current_ammo_type
@@ -573,7 +574,7 @@ module Quake
         true
       end
 
-      def add_backpack(ammo:, weapon: nil, water_level: 0, game_time: nil)
+      def add_backpack(ammo:, weapon: nil, water_level: 0, game_time: nil, b_switch: nil)
         return false unless alive?
 
         ammo.each do |type, amount|
@@ -583,9 +584,29 @@ module Quake
         if weapon
           current = @current_weapon
           give_weapon(weapon, game_time: game_time)
-          @current_weapon = current if weapon == :lightning_gun && water_level.positive?
+          @current_weapon = current unless backpack_weapon_switch_allowed?(weapon, water_level, b_switch)
         end
         true
+      end
+
+      def backpack_weapon_switch_allowed?(weapon, water_level, b_switch)
+        return false if weapon == :lightning_gun && water_level.positive?
+
+        switch_limit = b_switch.to_i
+        switch_limit = 8 if switch_limit.zero?
+        weapon_code(weapon) <= switch_limit
+      end
+
+      def weapon_code(weapon)
+        case weapon
+        when :super_shotgun then 3
+        when :nailgun then 4
+        when :super_nailgun then 5
+        when :grenade_launcher then 6
+        when :rocket_launcher then 7
+        when :lightning_gun then 8
+        else 1
+        end
       end
 
       # Give weapon, returns true if Quake weapon_touch accepts the pickup.

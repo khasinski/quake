@@ -1191,6 +1191,38 @@ class ItemPickupsTest < Minitest::Test
     assert_equal :super_nailgun, @ps.current_weapon
   end
 
+  def test_pickup_backpack_honors_quake_b_switch_limit_for_auto_switch
+    @ps.b_switch = 3
+    ent = make_entity(
+      "item_backpack",
+      Vec3.new(0.0, 0.0, 0.0),
+      "items" => "32",
+      "ammo_rockets" => "5"
+    )
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+
+    assert_includes @ps.weapons_owned, :rocket_launcher
+    assert_equal 5, @ps.ammo[:rockets]
+    assert_equal :shotgun, @ps.current_weapon
+  end
+
+  def test_pickup_backpack_zero_quake_b_switch_defaults_to_all_weapon_switches
+    @ps.b_switch = 0
+    ent = make_entity(
+      "item_backpack",
+      Vec3.new(0.0, 0.0, 0.0),
+      "items" => "32",
+      "ammo_rockets" => "5"
+    )
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+
+    assert_equal :rocket_launcher, @ps.current_weapon
+  end
+
   def test_pickup_backpack_does_not_switch_to_lightning_in_water_like_quake
     ent = make_entity(
       "item_backpack",

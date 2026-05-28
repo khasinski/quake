@@ -355,7 +355,8 @@ module Quake
             ammo: backpack_ammo(ent),
             weapon: backpack_weapon(ent),
             water_level: water_level,
-            game_time: game_time
+            game_time: game_time,
+            b_switch: ps.respond_to?(:b_switch) ? ps.b_switch : 8
           )
           apply_deathmatch_rocket_backpack_minimum(ps, ent) if picked
           picked

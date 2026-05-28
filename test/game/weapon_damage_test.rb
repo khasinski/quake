@@ -1129,6 +1129,28 @@ class WeaponDamageTest < Minitest::Test
     assert_empty engine.instance_variable_get(:@projectiles)
   end
 
+  def test_rocket_projectile_explodes_on_solid_non_damageable_entity_like_quake
+    engine = build_engine
+    particles = FakeParticles.new
+    blocker = Quake::Entity.new(
+      "classname" => "func_illusionary",
+      "origin" => "40 0 16"
+    )
+    blocker.instance_variable_set(:@solid, 2)
+    blocker.instance_variable_set(:@takedamage, 0)
+    engine.instance_variable_set(:@particles, particles)
+    engine.instance_variable_set(:@entities, [blocker])
+
+    engine.send(:fire_rocket, rocket_event)
+    engine.stub(:rand, 0.0) do
+      engine.send(:update_projectiles, 0.1)
+    end
+
+    assert_equal 1, particles.explosions.size
+    assert_empty engine.instance_variable_get(:@projectiles)
+    refute blocker.removed?
+  end
+
   def test_rocket_projectile_world_impact_does_not_apply_radius_damage_through_wall
     engine = build_engine(level: blocked_level)
     splash = Quake::Entity.new(
@@ -1526,6 +1548,26 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 10.0, target.health
     assert_equal [:grenade_bounce], sound_events.grenade_events
     refute_empty engine.instance_variable_get(:@projectiles)
+  end
+
+  def test_grenade_touch_bounces_off_solid_non_damageable_entity_like_quake
+    engine = build_engine
+    sound_events = FakeSoundEvents.new
+    blocker = Quake::Entity.new(
+      "classname" => "misc_fire",
+      "origin" => "40 0 0"
+    )
+    blocker.instance_variable_set(:@solid, 2)
+    blocker.instance_variable_set(:@takedamage, 0)
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.instance_variable_set(:@entities, [blocker])
+
+    engine.send(:fire_grenade, grenade_event)
+    engine.send(:update_projectiles, 0.1)
+
+    assert_equal [:grenade_bounce], sound_events.grenade_events
+    refute_empty engine.instance_variable_get(:@projectiles)
+    refute blocker.removed?
   end
 
   def test_grenade_world_bounce_plays_quake_bounce_sound

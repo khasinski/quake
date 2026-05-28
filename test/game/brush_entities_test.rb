@@ -1628,6 +1628,25 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal :plat_use, plat.instance_variable_get(:@use)
   end
 
+  def test_targeted_platform_use_starts_down_immediately_like_quake
+    relay = entity("classname" => "trigger_relay", "target" => "lower_me")
+    plat = entity(
+      "classname" => "func_plat",
+      "model" => "*1",
+      "origin" => "0 0 128",
+      "targetname" => "lower_me"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [relay, plat], level_with_model(size: Vec3.new(64.0, 64.0, 64.0)),
+      target_map([relay, plat])
+    )
+
+    brush.use_targets(relay, activator: relay)
+
+    assert_equal :opening, plat.state
+    refute plat.instance_variable_get(:@triggered)
+  end
+
   def test_platform_preserves_quake_mangle_and_clears_angles
     plat = entity(
       "classname" => "func_plat",

@@ -850,6 +850,11 @@ module Quake
             ent.instance_variable_set(:@triggered, false)
           end
         when STATE_OPENING
+          if ent.instance_variable_get(:@activated_at_time) == @time
+            ent.instance_variable_set(:@activated_at_time, nil)
+            return
+          end
+
           move_toward(ent, ent.instance_variable_get(:@open_pos), dt)
           platform_blocked(ent, player_pos, player_state)
           if ent.instance_variable_get(:@move_fraction) >= 1.0
@@ -872,6 +877,11 @@ module Quake
             ent.state = STATE_CLOSING
           end
         when STATE_CLOSING
+          if ent.instance_variable_get(:@activated_at_time) == @time
+            ent.instance_variable_set(:@activated_at_time, nil)
+            return
+          end
+
           move_toward(ent, ent.instance_variable_get(:@closed_pos), dt)
           platform_blocked(ent, player_pos, player_state)
           if ent.instance_variable_get(:@move_fraction) >= 1.0
@@ -1698,12 +1708,11 @@ module Quake
             next
           end
 
-          trigger_linked_doors(ent, activator: activator) if target_activated_brush?(ent)
+          if platform_entity?(ent)
+            use_platform(ent)
+            next
+          end
         end
-      end
-
-      def target_activated_brush?(ent)
-        ent.classname == "plat" || ent.classname == "func_plat"
       end
 
       def use_door(ent, activator:)
@@ -1743,6 +1752,10 @@ module Quake
         ["train", "misc_teleporttrain"].include?(ent.classname)
       end
 
+      def platform_entity?(ent)
+        ent.classname == "plat" || ent.classname == "func_plat"
+      end
+
       def use_train(ent)
         return unless ent.state == STATE_IDLE
 
@@ -1750,13 +1763,27 @@ module Quake
         start_train_next(ent)
       end
 
-      def trigger_linked_doors(ent, activator:)
-        linked_door_group(ent).each do |member|
-          member.instance_variable_set(:@triggered, true)
-          member.instance_variable_set(:@trigger_activator, activator)
-          # Reset movement fraction for re-triggering
-          member.instance_variable_set(:@move_fraction, 0.0)
+      def use_platform(ent)
+        return if ent.instance_variable_get(:@use) == :sub_null
+
+        if ent.instance_variable_get(:@targeted_platform)
+          ent.instance_variable_set(:@use, :sub_null)
+          raise "plat_use: not in up state" unless ent.state == STATE_IDLE
+
+          ent.instance_variable_set(:@platform_used, true)
+          ent.instance_variable_set(:@triggered, false)
+          ent.instance_variable_set(:@move_fraction, 0.0)
+          ent.instance_variable_set(:@activated_at_time, @time)
+          ent.state = STATE_OPENING
+          return
         end
+
+        return unless ent.state == STATE_IDLE || ent.state == STATE_CLOSED
+
+        ent.instance_variable_set(:@triggered, false)
+        ent.instance_variable_set(:@move_fraction, 0.0)
+        ent.instance_variable_set(:@activated_at_time, @time)
+        ent.state = STATE_CLOSING
       end
 
       def open_linked_doors_now(ent, activator:)

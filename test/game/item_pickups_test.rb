@@ -68,6 +68,19 @@ class ItemPickupsTest < Minitest::Test
     assert_equal "maps/b_bh25.bsp", ent["model"]
   end
 
+  def test_health_pickup_in_deathmatch_four_rejects_invincible_finish_frame_like_quake
+    ent = make_entity("item_health", Vec3.new(0.0, 0.0, 0.0), "model" => "maps/b_bh25.bsp")
+    pickups = Quake::Game::ItemPickups.new([ent], deathmatch: 4)
+    @ps.health = 75
+    @ps.add_powerup(:pentagram, game_time: 1.0, finish_time: 20.0)
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 20.0)
+
+    assert_empty events
+    assert_equal 75, @ps.health
+    refute pickups.picked_up?(ent)
+  end
+
   def test_quake_sub_regen_restores_item_model_and_trigger_solidity
     ent = make_entity("item_shells", Vec3.new(0.0, 0.0, 0.0))
     pickups = Quake::Game::ItemPickups.new([ent])
@@ -342,6 +355,18 @@ class ItemPickupsTest < Minitest::Test
     assert_equal 0, @ps.armor
     refute pickups.picked_up?(ent)
     assert_equal "progs/armor.mdl", ent["model"]
+  end
+
+  def test_armor_pickup_in_deathmatch_four_rejects_invincible_finish_frame_like_quake
+    ent = make_entity("item_armor2", Vec3.new(0.0, 0.0, 0.0), "model" => "progs/armor.mdl")
+    pickups = Quake::Game::ItemPickups.new([ent], deathmatch: 4)
+    @ps.add_powerup(:pentagram, game_time: 1.0, finish_time: 20.0)
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 20.0)
+
+    assert_empty events
+    assert_equal 0, @ps.armor
+    refute pickups.picked_up?(ent)
   end
 
   def test_pickup_ammo
@@ -1224,6 +1249,19 @@ class ItemPickupsTest < Minitest::Test
     assert_empty events
     assert_equal 260, @ps.health
     assert_equal 25, @ps.ammo[:shells]
+    refute pickups.picked_up?(ent)
+  end
+
+  def test_deathmatch_four_backpack_rejects_invincible_finish_frame_like_quake
+    ent = make_entity("item_backpack", Vec3.new(0.0, 0.0, 0.0), "ammo_shells" => "20")
+    pickups = Quake::Game::ItemPickups.new([ent], deathmatch: 4)
+    @ps.add_powerup(:pentagram, game_time: 1.0, finish_time: 31.0)
+    @ps.health = 260
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 31.0)
+
+    assert_empty events
+    assert_equal 260, @ps.health
     refute pickups.picked_up?(ent)
   end
 

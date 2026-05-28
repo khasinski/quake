@@ -349,34 +349,84 @@ module Quake
 
   # Parses the BSP entity string into an array of Entity objects.
   module EntityParser
+    SINGLE_CHAR_TOKENS = "{})(:'"
+
     def self.parse(entity_string)
       entities = []
       current = nil
+      tokens = tokenize(entity_string)
+      index = 0
 
-      entity_string.each_line do |line|
-        line = line.strip
-        case line
+      while index < tokens.length
+        token = tokens[index]
+        case token
         when "{"
           current = {}
         when "}"
           entities << Entity.new(current) if current
           current = nil
         else
-          if current && line =~ /\A"([^"]+)"\s+"([^"]*)"\z/
-            key = normalize_key($1)
-            value = decode_string($2)
-            next if key.start_with?("_")
+          if current
+            key = normalize_key(token)
+            index += 1
+            value = decode_string(tokens[index] || "")
 
-            if key == "angle"
-              current["angles"] = "0 #{value} 0"
-            else
-              current[key] = value
+            unless key.start_with?("_")
+              if key == "angle"
+                current["angles"] = "0 #{value} 0"
+              else
+                current[key] = value
+              end
             end
           end
         end
+        index += 1
       end
 
       entities
+    end
+
+    def self.tokenize(data)
+      tokens = []
+      index = 0
+
+      while index < data.length
+        char = data[index]
+
+        if char.ord <= 32
+          index += 1
+          next
+        end
+
+        if char == "/" && data[index + 1] == "/"
+          index += 2
+          index += 1 while index < data.length && data[index] != "\n"
+          next
+        end
+
+        if char == '"'
+          index += 1
+          start = index
+          index += 1 while index < data.length && data[index] != '"'
+          tokens << data[start...index]
+          index += 1
+          next
+        end
+
+        if SINGLE_CHAR_TOKENS.include?(char)
+          tokens << char
+          index += 1
+          next
+        end
+
+        start = index
+        while index < data.length && data[index].ord > 32 && !SINGLE_CHAR_TOKENS.include?(data[index])
+          index += 1
+        end
+        tokens << data[start...index]
+      end
+
+      tokens
     end
 
     def self.normalize_key(key)

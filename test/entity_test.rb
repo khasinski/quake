@@ -114,6 +114,19 @@ class EntityParserTest < Minitest::Test
     assert_equal "func_door", entities[2].classname
   end
 
+  def test_parser_accepts_compact_token_stream_like_quake_com_parse
+    entities = Quake::EntityParser.parse(<<~ENT)
+      { "classname" "worldspawn" "message" "Introduction" }
+      { "classname" "info_player_start" "origin" "0 0 24" }
+    ENT
+
+    assert_equal 2, entities.size
+    assert_equal "worldspawn", entities[0].classname
+    assert_equal "Introduction", entities[0].message
+    assert_equal "info_player_start", entities[1].classname
+    assert_equal Quake::Math::Vec3.new(0.0, 0.0, 24.0), entities[1].position
+  end
+
   def test_brush_entity_detection
     entities = Quake::EntityParser.parse(<<~ENT)
       {

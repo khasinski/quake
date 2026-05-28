@@ -673,6 +673,23 @@ class EngineTest < Minitest::Test
     assert_equal 800.0, engine.send(:current_gravity)
   end
 
+  def test_worldspawn_initializes_quake_body_queue
+    engine = Quake::Game::Engine.allocate
+    world = Quake::Entity.new("classname" => "worldspawn")
+    engine.instance_variable_set(:@entities, [world])
+
+    engine.send(:initialize_body_queue)
+
+    bodies = engine.entities.select { |ent| ent.classname == "bodyque" }
+    assert_equal 4, bodies.length
+    assert_equal bodies.rotate, bodies.map { |body| body.instance_variable_get(:@owner) }
+    assert_equal 0, engine.instance_variable_get(:@body_queue_index)
+
+    engine.send(:initialize_body_queue)
+
+    assert_equal 4, engine.entities.count { |ent| ent.classname == "bodyque" }
+  end
+
   def test_toss_projectiles_use_quake_world_gravity
     engine = Quake::Game::Engine.allocate
     projectile = Quake::Game::Engine::Projectile.new(

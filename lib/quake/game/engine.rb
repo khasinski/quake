@@ -153,6 +153,7 @@ module Quake
         configure_world_gravity(map_name)
         @entities = EntityParser.parse(@level.entities)
         @target_map = EntityParser.build_target_map(@entities)
+        initialize_body_queue
         @projectiles = []
         @temporary_dynamic_lights = []
         @temporary_beams = []
@@ -1779,9 +1780,12 @@ module Quake
       end
 
       def initialize_body_queue
-        return if @body_queue
+        return if @body_queue && @body_queue.all? { |body| @entities&.include?(body) }
 
         @body_queue = 4.times.map { Entity.new("classname" => "bodyque") }
+        @body_queue.each_with_index do |body, index|
+          body.instance_variable_set(:@owner, @body_queue[(index + 1) % @body_queue.length])
+        end
         @body_queue_index = 0
         @entities ||= []
         @entities.concat(@body_queue)

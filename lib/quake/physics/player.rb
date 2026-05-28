@@ -289,7 +289,7 @@ module Quake
           )
 
           if result.fraction < 1.0 && result.plane_normal &&
-             result.plane_normal.z >= MIN_GROUND_NORMAL_Z
+             result.plane_normal.z > MIN_GROUND_NORMAL_Z
             @on_ground = true
             @position = result.end_pos if !result.start_solid && !result.all_solid
             # Zero out negative z velocity when grounded (matches Quake's
@@ -388,7 +388,7 @@ module Quake
         down_trace = trace_move(level, forward_pos, step_down)
 
         if down_trace.fraction < 1.0 && down_trace.plane_normal &&
-           down_trace.plane_normal.z >= MIN_GROUND_NORMAL_Z
+           down_trace.plane_normal.z > MIN_GROUND_NORMAL_Z
           @position = down_trace.end_pos
           return
         end

@@ -148,6 +148,21 @@ module Quake
         end
       end
 
+      # Quake temp entity TE_TAREXPLOSION: tarbaby blob explosion.
+      def blob_explosion(pos)
+        1024.times do |i|
+          color_idx = i.odd? ? 66 + (rand * 6).to_i : 150 + (rand * 6).to_i
+          color = @palette.rgb(color_idx)
+          emit(
+            x: pos.x + rand * 32 - 16, y: pos.y + rand * 32 - 16, z: pos.z + rand * 32 - 16,
+            vx: (rand * 512) - 256, vy: (rand * 512) - 256, vz: (rand * 512) - 256,
+            r: color[0] / 255.0, g: color[1] / 255.0, b: color[2] / 255.0,
+            life: 1.0 + (rand * 9).to_i * 0.05,
+            ramp_type: i.odd? ? :blob : :blob2
+          )
+        end
+      end
+
       # Blood spurt
       def blood(pos, count: 20)
         count.times do
@@ -199,6 +214,10 @@ module Quake
           p.vx -= p.vx * dt
           p.vy -= p.vy * dt
           p.vz -= p.vz * dt
+          p.vz -= grav
+        when :blob2
+          p.vx -= p.vx * dvel
+          p.vy -= p.vy * dvel
           p.vz -= grav
         else
           p.vz -= GRAVITY * p.gravity_scale * dt

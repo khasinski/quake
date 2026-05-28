@@ -164,4 +164,33 @@ class GLParticlesTest < Minitest::Test
     assert_in_delta(-10.0, particle.vy)
     assert_in_delta 30.0, particle.vz
   end
+
+  def test_blob_explosion_matches_quake_particle_count_types_and_colors
+    particles = Quake::Renderer::GLParticles.new(@palette)
+
+    particles.blob_explosion(Vec3::ORIGIN)
+    emitted = particles.instance_variable_get(:@particles)
+
+    assert_equal 1024, emitted.size
+    assert_equal 512, emitted.count { |particle| particle.ramp_type == :blob }
+    assert_equal 512, emitted.count { |particle| particle.ramp_type == :blob2 }
+    assert emitted.select { |particle| particle.ramp_type == :blob }.all? { |particle| (66.0 / 255.0..71.0 / 255.0).cover?(particle.r) }
+    assert emitted.select { |particle| particle.ramp_type == :blob2 }.all? { |particle| (150.0 / 255.0..155.0 / 255.0).cover?(particle.r) }
+  end
+
+  def test_blob2_particles_dampen_horizontal_velocity_like_quake
+    particles = Quake::Renderer::GLParticles.new(@palette)
+    particle = Quake::Renderer::GLParticles::Particle.new(
+      0.0, 0.0, 0.0, 10.0, -5.0, 20.0,
+      0.0, 0.0, 0.0, 1.0,
+      1.0, 0.0, :blob2, 0.0
+    )
+    particles.instance_variable_get(:@particles) << particle
+
+    particles.update(0.25)
+
+    assert_in_delta 0.0, particle.vx
+    assert_in_delta 0.0, particle.vy
+    assert_in_delta 10.0, particle.vz
+  end
 end

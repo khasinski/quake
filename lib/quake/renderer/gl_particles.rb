@@ -119,15 +119,15 @@ module Quake
 
       # Explosion burst
       def explosion(pos)
-        128.times do
+        1024.times do |i|
           color = @palette.rgb(0x6d)
           emit(
             x: pos.x + rand * 16 - 8, y: pos.y + rand * 16 - 8, z: pos.z + rand * 16 - 8,
             vx: (rand * 512) - 256, vy: (rand * 512) - 256, vz: (rand * 512) - 256,
             r: color[0] / 255.0, g: color[1] / 255.0, b: color[2] / 255.0,
-            life: 0.5 + rand * 0.5,
+            life: 5.0,
             gravity_scale: 0.05,
-            ramp_type: :explosion
+            ramp_type: i.odd? ? :explosion : :explosion2
           )
         end
       end
@@ -148,7 +148,7 @@ module Quake
       end
 
       # Quake temp entity TE_GUNSHOT: a small wall puff at bullet impact.
-      def gunshot(pos, count: 3)
+      def gunshot(pos, count: 20)
         count.times do
           color = @palette.rgb(0)
           emit(

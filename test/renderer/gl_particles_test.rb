@@ -116,4 +116,23 @@ class GLParticlesTest < Minitest::Test
 
     assert_in_delta 30.0, particle.vz
   end
+
+  def test_explosion_emits_quake_particle_count_and_types
+    particles = Quake::Renderer::GLParticles.new(@palette)
+
+    particles.explosion(Vec3::ORIGIN)
+    emitted = particles.instance_variable_get(:@particles)
+
+    assert_equal 1024, emitted.size
+    assert_equal 512, emitted.count { |particle| particle.ramp_type == :explosion }
+    assert_equal 512, emitted.count { |particle| particle.ramp_type == :explosion2 }
+  end
+
+  def test_gunshot_default_count_matches_quake_temp_entity
+    particles = Quake::Renderer::GLParticles.new(@palette)
+
+    particles.gunshot(Vec3::ORIGIN)
+
+    assert_equal 20, particles.particle_count
+  end
 end

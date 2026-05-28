@@ -8,6 +8,8 @@ module Quake
     class Reader
       IDPOLYHEADER = 0x4F504449 # "IDPO" in little-endian
       MDL_VERSION = 6
+      MAX_LBM_HEIGHT = 480
+      MAXALIASVERTS = 2000
 
       def initialize(data)
         @data = data
@@ -16,6 +18,7 @@ module Quake
 
       def parse
         header = read_header
+        validate_header!(header)
         skins = read_skins(header)
         stverts = read_stverts(header[:numverts])
         triangles = read_triangles(header[:numtris])
@@ -68,6 +71,32 @@ module Quake
           flags: flags,
           size: size
         }
+      end
+
+      def validate_header!(header)
+        if header[:skinheight] > MAX_LBM_HEIGHT
+          raise "model has a skin taller than #{MAX_LBM_HEIGHT}"
+        end
+
+        raise "model has no vertices" if header[:numverts] <= 0
+
+        if header[:numverts] > MAXALIASVERTS
+          raise "model has too many vertices"
+        end
+
+        raise "model has no triangles" if header[:numtris] <= 0
+
+        if (header[:skinwidth] & 0x03) != 0
+          raise "Mod_LoadAliasModel: skinwidth not multiple of 4"
+        end
+
+        if header[:numskins] < 1
+          raise "Mod_LoadAliasModel: Invalid # of skins: #{header[:numskins]}"
+        end
+
+        if header[:numframes] < 1
+          raise "Mod_LoadAliasModel: Invalid # of frames: #{header[:numframes]}"
+        end
       end
 
       def read_skins(header)

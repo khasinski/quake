@@ -6,6 +6,7 @@ require_relative "../../lib/quake/mdl/reader"
 
 class MdlReaderTest < Minitest::Test
   PAK_PATH = File.join(__dir__, "../../data/id1/pak0.pak")
+  IDPOLYHEADER = 0x4F504449
 
   def setup
     skip "pak0.pak not found" unless File.exist?(PAK_PATH)
@@ -89,5 +90,84 @@ class MdlReaderTest < Minitest::Test
         assert_equal expected_size, pixels.bytesize
       end
     end
+  end
+
+  def test_rejects_alias_skinwidth_not_multiple_of_four_like_quake
+    error = assert_raises(RuntimeError) do
+      Quake::Mdl::Reader.new(mdl_header(skinwidth: 3)).parse
+    end
+
+    assert_match(/skinwidth not multiple of 4/, error.message)
+  end
+
+  def test_rejects_alias_model_without_vertices_like_quake
+    error = assert_raises(RuntimeError) do
+      Quake::Mdl::Reader.new(mdl_header(numverts: 0)).parse
+    end
+
+    assert_match(/no vertices/, error.message)
+  end
+
+  def test_rejects_alias_model_without_skins_like_quake
+    error = assert_raises(RuntimeError) do
+      Quake::Mdl::Reader.new(mdl_header(numskins: 0)).parse
+    end
+
+    assert_match(/Invalid # of skins: 0/, error.message)
+  end
+
+  def test_rejects_alias_skin_taller_than_quake_lbm_height
+    error = assert_raises(RuntimeError) do
+      Quake::Mdl::Reader.new(mdl_header(skinheight: 481)).parse
+    end
+
+    assert_match(/skin taller than 480/, error.message)
+  end
+
+  def test_rejects_alias_model_with_too_many_vertices_like_quake
+    error = assert_raises(RuntimeError) do
+      Quake::Mdl::Reader.new(mdl_header(numverts: 2001)).parse
+    end
+
+    assert_match(/too many vertices/, error.message)
+  end
+
+  def test_rejects_alias_model_without_triangles_like_quake
+    error = assert_raises(RuntimeError) do
+      Quake::Mdl::Reader.new(mdl_header(numtris: 0)).parse
+    end
+
+    assert_match(/no triangles/, error.message)
+  end
+
+  def test_rejects_alias_model_without_frames_like_quake
+    error = assert_raises(RuntimeError) do
+      Quake::Mdl::Reader.new(mdl_header(numframes: 0)).parse
+    end
+
+    assert_match(/Invalid # of frames: 0/, error.message)
+  end
+
+  private
+
+  def mdl_header(
+    numskins: 1,
+    skinwidth: 4,
+    skinheight: 1,
+    numverts: 1,
+    numtris: 1,
+    numframes: 1
+  )
+    [
+      IDPOLYHEADER, 6,
+      1.0, 1.0, 1.0,
+      0.0, 0.0, 0.0,
+      1.0,
+      0.0, 0.0, 0.0,
+      numskins, skinwidth, skinheight,
+      numverts, numtris, numframes,
+      0, 0,
+      1.0
+    ].pack("VVeeeeeeeeeeVVVVVVVVe")
   end
 end

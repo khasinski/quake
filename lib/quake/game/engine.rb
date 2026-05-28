@@ -214,6 +214,15 @@ module Quake
       def tick(dt)
         @game_time += dt
 
+        if @intermission_running
+          intermission_think
+          sync_camera
+          return unless @enable_render
+
+          render
+          return
+        end
+
         # Brush entities first (so collision uses current positions)
         if @brush_game
           @brush_game.update(dt, @player.position, player_state: @player_state)
@@ -692,9 +701,51 @@ module Quake
       end
 
       def run_pending_changelevel
-        next_map = changelevel_destination_map(@pending_changelevel)
+        @intermission_next_map = changelevel_destination_map(@pending_changelevel)
         @pending_changelevel = nil
         @pending_changelevel_time = nil
+        execute_changelevel
+      end
+
+      def execute_changelevel
+        @intermission_running = true
+        @intermission_exittime = @game_time.to_f + 5.0
+        @intermission_spot = find_intermission_spot
+        @intermission_origin = @intermission_spot.position
+        @intermission_angles = vec3_property(@intermission_spot, "mangle")
+        freeze_intermission_player(@player) if @player
+        (@entities || []).each { |ent| freeze_intermission_player(ent) if ent.classname == "player" }
+      end
+
+      def freeze_intermission_player(player)
+        player.instance_variable_set(:@takedamage, 0)
+        player.instance_variable_set(:@solid, SOLID_NOT)
+        player.instance_variable_set(:@movetype, MOVETYPE_NONE)
+        if player.respond_to?(:model_index=)
+          player.model_index = 0
+        else
+          player.instance_variable_set(:@modelindex, 0)
+        end
+      end
+
+      def intermission_think
+        return if @game_time.to_f < @intermission_exittime.to_f
+        return unless intermission_exit_button_down?
+
+        complete_intermission_changelevel
+      end
+
+      def intermission_exit_button_down?
+        @attack_pressed || (@keys || {})[SDL::SCANCODE_SPACE]
+      end
+
+      def complete_intermission_changelevel
+        next_map = @intermission_next_map
+        @intermission_running = false
+        @intermission_next_map = nil
+        @intermission_spot = nil
+        @intermission_origin = nil
+        @intermission_angles = nil
 
         # QuakeC changelevel_touch saves SetChangeParms before Host_Changelevel
         # spawns the next server. PlayerState remains persistent after applying

@@ -32,6 +32,16 @@ class EngineTest < Minitest::Test
     assert_equal "maps/e1m1.bsp", engine.dump_state[:map]
     engine.tick(0.01)
 
+    assert_equal "maps/e1m1.bsp", engine.dump_state[:map]
+    assert engine.instance_variable_get(:@intermission_running)
+    assert_in_delta 5.1, engine.instance_variable_get(:@intermission_exittime)
+
+    engine.attack_pressed = true
+    engine.tick(4.99)
+
+    assert_equal "maps/e1m1.bsp", engine.dump_state[:map]
+    engine.tick(0.01)
+
     assert_equal "maps/e1m2.bsp", engine.dump_state[:map]
     assert_includes engine.player_state.weapons_owned, :rocket_launcher
     assert_equal 5, engine.player_state.ammo[:rockets]
@@ -50,10 +60,15 @@ class EngineTest < Minitest::Test
     engine.instance_variable_set(:@player_state, player_state)
     engine.instance_variable_set(:@pending_changelevel, "maps/e1m2.bsp")
     engine.instance_variable_set(:@pending_changelevel_time, 1.0)
+    engine.instance_variable_set(:@current_map, "maps/e1m1.bsp")
+    engine.instance_variable_set(:@entities, [Quake::Entity.new("classname" => "info_player_start")])
     loaded_map = nil
 
     engine.stub(:load_map, proc { |map| loaded_map = map }) do
       engine.send(:run_pending_changelevel)
+      engine.attack_pressed = true
+      engine.game_time = 6.0
+      engine.send(:intermission_think)
     end
 
     assert_equal "maps/e1m2.bsp", loaded_map
@@ -61,6 +76,35 @@ class EngineTest < Minitest::Test
     assert_equal 25, player_state.ammo[:shells]
     refute player_state.has_key?(:silver)
     assert_empty player_state.powerup_finished
+  end
+
+  def test_execute_changelevel_sets_quake_intermission_state_and_freezes_players
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    other_player = Quake::Entity.new("classname" => "player")
+    intermission = Quake::Entity.new(
+      "classname" => "info_intermission",
+      "origin" => "10 20 30",
+      "mangle" => "1 2 3"
+    )
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@entities, [other_player, intermission])
+    engine.game_time = 12.0
+
+    engine.send(:execute_changelevel)
+
+    assert engine.instance_variable_get(:@intermission_running)
+    assert_in_delta 17.0, engine.instance_variable_get(:@intermission_exittime)
+    assert_same intermission, engine.instance_variable_get(:@intermission_spot)
+    assert_equal Quake::Math::Vec3.new(10.0, 20.0, 30.0), engine.instance_variable_get(:@intermission_origin)
+    assert_equal Quake::Math::Vec3.new(1.0, 2.0, 3.0), engine.instance_variable_get(:@intermission_angles)
+    assert_equal 0, player.instance_variable_get(:@takedamage)
+    assert_equal Quake::Game::Engine::SOLID_NOT, player.instance_variable_get(:@solid)
+    assert_equal Quake::Game::Engine::MOVETYPE_NONE, player.instance_variable_get(:@movetype)
+    assert_equal 0, other_player.instance_variable_get(:@takedamage)
+    assert_equal Quake::Game::Engine::SOLID_NOT, other_player.instance_variable_get(:@solid)
+    assert_equal Quake::Game::Engine::MOVETYPE_NONE, other_player.instance_variable_get(:@movetype)
+    assert_equal 0, other_player.model_index
   end
 
   def test_load_map_resets_quake_putclientinserver_runtime_fields

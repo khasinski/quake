@@ -151,6 +151,15 @@ class EntityParserTest < Minitest::Test
     assert_match(/ED_ParseEntity: closing brace without data/, error.message)
   end
 
+  def test_parser_stops_at_nul_like_quake_com_parse
+    entities = Quake::EntityParser.parse(
+      "{ \"classname\" \"worldspawn\" }\0{ \"classname\" \"info_player_start\" }"
+    )
+
+    assert_equal 1, entities.size
+    assert_equal "worldspawn", entities.first.classname
+  end
+
   def test_brush_entity_detection
     entities = Quake::EntityParser.parse(<<~ENT)
       {

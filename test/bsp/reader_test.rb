@@ -100,6 +100,7 @@ class BspReaderValidationTest < Minitest::Test
   LUMP_VERTICES = Quake::Bsp::Reader::LUMP_VERTICES
   LUMP_MODELS = Quake::Bsp::Reader::LUMP_MODELS
   LUMP_MARKSURFACES = Quake::Bsp::Reader::LUMP_MARKSURFACES
+  LUMP_ENTITIES = Quake::Bsp::Reader::LUMP_ENTITIES
 
   def test_rejects_fractional_vertex_lump_like_quake
     error = assert_raises(RuntimeError) do
@@ -182,6 +183,16 @@ class BspReaderValidationTest < Minitest::Test
     ).parse
 
     assert_equal 0, level.texinfo.first.flags
+  end
+
+  def test_preserves_entity_lump_nul_terminator_like_quake
+    entity_lump = "{ \"classname\" \"worldspawn\" }\0{ \"classname\" \"info_player_start\" }"
+    level = Quake::Bsp::Reader.new(bsp_with_lump(LUMP_ENTITIES, entity_lump)).parse
+
+    assert_equal entity_lump, level.entities
+    entities = Quake::EntityParser.parse(level.entities)
+    assert_equal 1, entities.size
+    assert_equal "worldspawn", entities.first.classname
   end
 
   private

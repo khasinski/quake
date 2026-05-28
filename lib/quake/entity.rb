@@ -404,6 +404,7 @@ module Quake
 
       while index < data.length
         char = data[index]
+        break if char == "\0"
 
         if char.ord <= 32
           index += 1

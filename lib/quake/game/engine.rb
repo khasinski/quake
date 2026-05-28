@@ -604,6 +604,7 @@ module Quake
           if @player.water_type == Physics::CONTENTS_WATER
             @sound_events&.on_player(:water_land)
           elsif @jump_flag < -650.0
+            @player_state.deathtype = "falling"
             damage_player(5)
             @sound_events&.on_player(:land_hurt)
           else

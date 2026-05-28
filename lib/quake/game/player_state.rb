@@ -151,7 +151,7 @@ module Quake
         :damage, :damage_variance, :radius_damage, :kick, :animation_frames, :kind
       )
 
-      attr_accessor :health, :armor, :armor_type, :current_weapon, :flags
+      attr_accessor :health, :armor, :armor_type, :current_weapon, :flags, :deathtype
       attr_reader :ammo, :weapons_owned, :keys_owned, :serverflags, :powerup_finished, :megahealth_rot_time, :effects
 
       def initialize
@@ -167,6 +167,7 @@ module Quake
         @powerup_finished = {}
         @megahealth_rot_time = nil
         @effects = 0
+        @deathtype = ""
       end
 
       def current_ammo_type
@@ -423,6 +424,7 @@ module Quake
 
       def reset_spawn_runtime_fields
         @flags = FL_CLIENT
+        @deathtype = ""
         clear_temporary_powerups
       end
 

@@ -323,6 +323,7 @@ class WeaponDamageTest < Minitest::Test
     engine.send(:apply_fall_damage)
 
     assert_equal 95, engine.player_state.health
+    assert_equal "falling", engine.player_state.deathtype
     assert_equal [:land_hurt], sound_events.player_events
     assert_equal 0.0, engine.instance_variable_get(:@jump_flag)
   end
@@ -351,6 +352,7 @@ class WeaponDamageTest < Minitest::Test
     engine.send(:apply_fall_damage)
 
     assert_equal 100, engine.player_state.health
+    assert_equal "", engine.player_state.deathtype
     assert_equal [:land], sound_events.player_events
   end
 

@@ -620,6 +620,7 @@ class PlayerStateTest < Minitest::Test
     assert_empty @ps.powerup_finished
     assert_equal 0, @ps.effects
     assert_nil @ps.megahealth_rot_time
+    assert_equal "", @ps.deathtype
   end
 
   def test_reset_spawn_runtime_fields_matches_quake_putclientinserver
@@ -629,12 +630,14 @@ class PlayerStateTest < Minitest::Test
     @ps.ammo[:rockets] = 6
     @ps.give_weapon(:rocket_launcher, ammo_type: :rockets, ammo_amount: 0)
     @ps.flags |= Quake::Game::PlayerState::FL_GODMODE
+    @ps.deathtype = "falling"
     @ps.add_powerup(:quad, game_time: 10.0)
     @ps.update_powerups(20.0)
 
     @ps.reset_spawn_runtime_fields
 
     assert_equal Quake::Game::PlayerState::FL_CLIENT, @ps.flags
+    assert_equal "", @ps.deathtype
     assert_empty @ps.powerup_finished
     assert_equal 0, @ps.effects
     assert_equal 77, @ps.health

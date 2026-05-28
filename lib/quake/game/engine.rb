@@ -2317,6 +2317,7 @@ module Quake
           damage_pos = damageable_position(ent)
           points = radius_damage_points(origin, radius_damage_center(ent), damage, radius)
           if points.positive? && can_radius_damage_entity?(ent, damage_pos, origin)
+            points *= 0.5 if ent.equal?(radius_attacker)
             ent.instance_variable_set(:@deathtype, deathtype) if deathtype
             damage_entity(
               ent,

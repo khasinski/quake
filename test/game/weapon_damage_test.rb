@@ -157,6 +157,28 @@ class WeaponDamageTest < Minitest::Test
     assert_in_delta 0.0, engine.player.velocity.z
   end
 
+  def test_radius_damage_halves_quake_damage_to_non_player_attacker
+    engine = build_engine
+    attacker = Quake::Entity.new(
+      "classname" => "monster_ogre",
+      "origin" => "80 0 0",
+      "health" => "100"
+    )
+    engine.instance_variable_set(:@entities, [attacker])
+
+    engine.send(
+      :apply_radius_damage,
+      attacker.position,
+      120.0,
+      attacker: attacker,
+      attacker_player: false,
+      inflictor: attacker
+    )
+
+    assert_equal 41.0, attacker.health
+    refute attacker.removed?
+  end
+
   def test_explobox_radius_damage_does_not_inherit_player_quad_damage
     engine = build_engine
     engine.player_state.add_powerup(:quad, game_time: 0.0)

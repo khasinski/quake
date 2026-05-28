@@ -214,6 +214,38 @@ class EngineTest < Minitest::Test
     assert_equal 7, player_state.serverflags
   end
 
+  def test_non_start_next_level_uses_first_quake_changelevel_trigger
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    first_trigger = Quake::Entity.new("classname" => "trigger_changelevel", "map" => "e1m5")
+    later_trigger = Quake::Entity.new("classname" => "trigger_changelevel", "map" => "e1m4")
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@current_map, "maps/e1m3.bsp")
+    engine.instance_variable_set(:@entities, [first_trigger, later_trigger])
+    engine.game_time = 4.0
+
+    engine.send(:next_level)
+
+    assert_equal "maps/e1m5.bsp", engine.instance_variable_get(:@pending_changelevel)
+    assert_in_delta 4.1, engine.instance_variable_get(:@pending_changelevel_time)
+    assert_equal :execute_changelevel, first_trigger.instance_variable_get(:@think)
+    assert_nil later_trigger.instance_variable_get(:@think)
+  end
+
+  def test_non_start_next_level_without_trigger_reloads_current_quake_map
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@current_map, "maps/e2m6.bsp")
+    engine.instance_variable_set(:@entities, [Quake::Entity.new("classname" => "info_player_start")])
+    engine.game_time = 9.0
+
+    engine.send(:next_level)
+
+    assert_equal "maps/e2m6.bsp", engine.instance_variable_get(:@pending_changelevel)
+    assert_in_delta 9.1, engine.instance_variable_get(:@pending_changelevel_time)
+  end
+
   def test_trigger_changelevel_requires_map_key
     engine = build_engine
     skip "pak0.pak not found" unless engine

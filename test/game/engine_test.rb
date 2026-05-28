@@ -1748,6 +1748,24 @@ class EngineTest < Minitest::Test
     assert_equal [trigger, player_state], brush_game.used
   end
 
+  def test_player_touched_changelevel_schedules_quake_execute_changelevel_think
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    brush_game = RecordingBrushGame.new
+    trigger = Quake::Entity.new("classname" => "trigger_changelevel", "map" => "e1m2")
+    engine.instance_variable_set(:@game_time, 3.0)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@brush_game, brush_game)
+
+    engine.send(:handle_trigger, trigger)
+
+    assert trigger.instance_variable_get(:@touch_disabled)
+    assert_equal :execute_changelevel, trigger.instance_variable_get(:@think)
+    assert_in_delta 3.1, trigger.think_time
+    assert_equal "maps/e1m2.bsp", engine.instance_variable_get(:@pending_changelevel)
+    assert_in_delta 3.1, engine.instance_variable_get(:@pending_changelevel_time)
+  end
+
   def test_item_pickup_targets_use_player_as_quake_activator
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new

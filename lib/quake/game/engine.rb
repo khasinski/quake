@@ -1725,7 +1725,9 @@ module Quake
           points = radius_damage_points(origin, player_center, damage, radius)
           if points.positive? && can_radius_damage_position?(@player.position, origin)
             points *= 0.5 if attacker_player
-            damage_player(player_damage(points))
+            player_points = player_damage(points)
+            apply_player_damage_momentum(player_points, inflictor || origin)
+            damage_player(player_points)
           end
         end
 
@@ -1852,6 +1854,14 @@ module Quake
         return @player if attacker.nil? || attacker.equal?(@player_state)
 
         attacker
+      end
+
+      def apply_player_damage_momentum(amount, inflictor)
+        center = inflictor_damage_center(inflictor)
+        return unless center
+
+        dir = (@player.position - center).normalize
+        @player.velocity = @player.velocity + dir * amount.to_f * 8.0
       end
 
       def apply_damage_momentum(ent, amount, inflictor)

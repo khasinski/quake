@@ -139,6 +139,24 @@ class WeaponDamageTest < Minitest::Test
     assert_equal(-58, engine.player_state.health)
   end
 
+  def test_radius_damage_adds_quake_momentum_to_player
+    engine = build_engine
+
+    engine.send(
+      :apply_radius_damage,
+      Vec3.new(80.0, 0.0, 0.0),
+      120.0,
+      attacker: engine.player_state,
+      attacker_player: true,
+      inflictor: Vec3.new(80.0, 0.0, 0.0)
+    )
+
+    assert_equal 60, engine.player_state.health
+    assert_in_delta(-319.8, engine.player.velocity.x, 0.1)
+    assert_in_delta 0.0, engine.player.velocity.y
+    assert_in_delta 0.0, engine.player.velocity.z
+  end
+
   def test_explobox_radius_damage_does_not_inherit_player_quad_damage
     engine = build_engine
     engine.player_state.add_powerup(:quad, game_time: 0.0)

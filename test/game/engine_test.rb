@@ -174,6 +174,8 @@ class EngineTest < Minitest::Test
 
     assert_equal "progs/b_s_key.mdl", silver["model"]
     assert_equal "progs/b_g_key.mdl", gold["model"]
+    assert_equal :key_touch, silver.instance_variable_get(:@touch)
+    assert_equal :key_touch, gold.instance_variable_get(:@touch)
     assert_equal "misc/basekey.wav", silver.instance_variable_get(:@noise)
     assert_equal "misc/basekey.wav", gold.instance_variable_get(:@noise)
     assert_equal "silver keycard", silver.instance_variable_get(:@netname)
@@ -218,6 +220,7 @@ class EngineTest < Minitest::Test
 
     engine.send(:setup_misc_entities)
 
+    assert_equal :sigil_touch, sigil.instance_variable_get(:@touch)
     assert_equal "misc/runekey.wav", sigil.instance_variable_get(:@noise)
   end
 
@@ -236,6 +239,7 @@ class EngineTest < Minitest::Test
     engine.send(:setup_misc_entities)
 
     powerups.each do |ent, (sound, netname, items, effects)|
+      assert_equal :powerup_touch, ent.instance_variable_get(:@touch)
       assert_equal sound, ent.instance_variable_get(:@noise)
       assert_equal netname, ent.instance_variable_get(:@netname)
       assert_equal items, ent.instance_variable_get(:@items)

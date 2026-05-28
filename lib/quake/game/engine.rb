@@ -988,6 +988,7 @@ module Quake
         worldtype = current_worldtype
         key = key_spawn_fields(ent.classname, worldtype)
         ent.properties["model"] = key[:model]
+        ent.instance_variable_set(:@touch, :key_touch)
         ent.instance_variable_set(:@noise, key_sound(worldtype))
         ent.instance_variable_set(:@netname, key[:netname])
         ent.instance_variable_set(:@items, key[:items])
@@ -996,11 +997,13 @@ module Quake
       def setup_sigil_item(ent)
         raise "no spawnflags" if ent.spawnflags.zero?
 
+        ent.instance_variable_set(:@touch, :sigil_touch)
         ent.instance_variable_set(:@noise, "misc/runekey.wav")
       end
 
       def setup_powerup_item(ent)
         powerup = powerup_spawn_fields(ent.classname)
+        ent.instance_variable_set(:@touch, :powerup_touch)
         ent.instance_variable_set(:@noise, powerup[:noise])
         ent.instance_variable_set(:@netname, powerup[:netname])
         ent.instance_variable_set(:@items, powerup[:items])

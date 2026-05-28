@@ -133,6 +133,27 @@ class GLViewmodelTest < Minitest::Test
     assert_equal true, renderer.calls.fetch(0).fetch(:view_model)
   end
 
+  def test_render_passes_quake_viewmodel_lighting_to_alias_renderer
+    renderer = FakeAliasRenderer.new
+    viewmodel = Quake::Renderer::GLViewmodel.allocate
+    viewmodel.instance_variable_set(:@current_model_path, "progs/v_shot.mdl")
+    viewmodel.instance_variable_set(:@weapon_renderers, { "progs/v_shot.mdl" => renderer })
+    viewmodel.instance_variable_set(:@bob, 0.0)
+    viewmodel.instance_variable_set(:@animation_frames, [])
+    viewmodel.instance_variable_set(:@animation_time, 0.0)
+
+    stub_gl_methods(
+      DepthRange: ->(*args) {},
+      Enable: ->(*args) {}
+    ) do
+      viewmodel.render(Quake::Camera.new, 1.6, ambient_light: 48.0, shade_light: 96.0)
+    end
+
+    call = renderer.calls.fetch(0)
+    assert_equal 48.0, call.fetch(:ambient_light)
+    assert_equal 96.0, call.fetch(:shade_light)
+  end
+
   def test_set_weapon_resets_quake_weaponframe_animation
     viewmodel = Quake::Renderer::GLViewmodel.allocate
     viewmodel.instance_variable_set(:@current_model_path, "progs/v_shot.mdl")

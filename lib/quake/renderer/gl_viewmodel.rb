@@ -51,7 +51,7 @@ module Quake
         @animation_time = 0.0
       end
 
-      def render(camera, aspect, visible: true)
+      def render(camera, aspect, visible: true, ambient_light: 200.0, shade_light: 200.0)
         return unless visible
         return unless @current_model_path
 
@@ -75,6 +75,8 @@ module Quake
           yaw: camera.yaw,
           pitch: -camera.pitch,
           roll: camera.roll,
+          ambient_light: ambient_light,
+          shade_light: shade_light,
           view_model: true
         )
 

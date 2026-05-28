@@ -308,7 +308,7 @@ module Quake
         render_projectiles
         render_temp_beams
         @particles&.render
-        @viewmodel&.render(viewmodel_camera, @window.aspect_ratio, visible: viewmodel_visible?)
+        render_viewmodel
         @view_blend&.render(current_view_blend)
         @hud&.render(@player_state, time: @game_time)
       end
@@ -409,6 +409,20 @@ module Quake
 
       def viewmodel_visible?
         @player_state&.alive? && !@player_state.powerup_active?(:ring, game_time: @game_time)
+      end
+
+      def render_viewmodel
+        return unless @viewmodel
+
+        camera = viewmodel_camera
+        ambient_light, shade_light = alias_entity_lighting(camera.position)
+        @viewmodel.render(
+          camera,
+          @window.aspect_ratio,
+          visible: viewmodel_visible?,
+          ambient_light: ambient_light,
+          shade_light: shade_light
+        )
       end
 
       ENTITY_HULL_MINS = Math::Vec3.new(-16.0, -16.0, -24.0)

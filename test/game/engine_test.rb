@@ -1300,6 +1300,21 @@ class EngineTest < Minitest::Test
     assert_equal [0.0], engine.viewmodel.camera_pitches
   end
 
+  def test_render_lights_viewmodel_from_quake_view_entity_origin
+    engine = render_engine_with_viewmodel
+    engine.camera.position = Quake::Math::Vec3.new(10.03125, 20.03125, 52.03125)
+    sampled_origins = []
+
+    engine.stub(:alias_entity_lighting, ->(origin) { sampled_origins << origin; [48.0, 96.0] }) do
+      engine.render
+    end
+
+    assert_equal [Quake::Math::Vec3.new(10.0, 20.0, 52.0)], sampled_origins
+    assert_equal [48.0], engine.viewmodel.ambient_lights
+    assert_equal [96.0], engine.viewmodel.shade_lights
+    assert_equal [Quake::Math::Vec3.new(10.0, 20.0, 52.0)], engine.viewmodel.camera_positions
+  end
+
   def test_trigger_teleport_moves_player_to_destination_with_quakec_offset_and_velocity
     engine = build_engine
     skip "pak0.pak not found" unless engine
@@ -3740,6 +3755,7 @@ class EngineTest < Minitest::Test
 
   class FakeViewmodel
     attr_reader :visible_calls, :camera_pitches, :camera_positions, :camera_yaws
+    attr_reader :ambient_lights, :shade_lights
     attr_reader :bob
 
     def initialize
@@ -3747,14 +3763,18 @@ class EngineTest < Minitest::Test
       @camera_pitches = []
       @camera_positions = []
       @camera_yaws = []
+      @ambient_lights = []
+      @shade_lights = []
       @bob = 0.0
     end
 
-    def render(camera, _aspect, visible:)
+    def render(camera, _aspect, visible:, ambient_light: nil, shade_light: nil)
       @visible_calls << visible
       @camera_pitches << camera.pitch
       @camera_positions << camera.position
       @camera_yaws << camera.yaw
+      @ambient_lights << ambient_light
+      @shade_lights << shade_light
     end
   end
 

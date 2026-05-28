@@ -8,6 +8,8 @@ module Quake
     # Each brush entity references a model in the BSP models array (models[1], [2], etc.)
     # and has a position/angle from its entity definition.
     class GLBrushModel
+      BACKFACE_EPSILON = 0.01
+
       def initialize(level, texture_manager, lightmap)
         @level = level
         @texture_manager = texture_manager
@@ -20,7 +22,7 @@ module Quake
 
       # Render all brush entities at their current positions.
       # entities: array of Entity objects that have model_index set
-      def render(entities)
+      def render(entities, view_origin: Math::Vec3::ORIGIN)
         GL.Enable(GL::TEXTURE_2D)
         GL.Color3f(1.0, 1.0, 1.0)
 
@@ -33,13 +35,14 @@ module Quake
           GL.PushMatrix
           GL.Translatef(ent.position.x, ent.position.y, ent.position.z)
 
-          if ent.angle != 0.0 && ent.angles != Math::Vec3::ORIGIN
-            GL.Rotatef(ent.angles.x, 1.0, 0.0, 0.0)
-            GL.Rotatef(ent.angles.y, 0.0, 1.0, 0.0)
-            GL.Rotatef(ent.angles.z, 0.0, 0.0, 1.0)
+          if brush_model_rotated?(ent)
+            GL.Rotatef(ent.angles.y, 0.0, 0.0, 1.0)
+            GL.Rotatef(-ent.angles.x, 0.0, 1.0, 0.0)
+            GL.Rotatef(ent.angles.z, 1.0, 0.0, 0.0)
           end
 
-          render_model_surfaces(surfaces)
+          modelorg = brush_model_modelorg(view_origin, ent)
+          render_model_surfaces(surfaces, modelorg)
 
           GL.PopMatrix
         end
@@ -71,7 +74,9 @@ module Quake
               texcoords: surf.texcoords,
               miptex_index: texinfo.miptex_index,
               face_index: face_index,
-              texinfo_index: face.texinfo_index
+              texinfo_index: face.texinfo_index,
+              plane_index: face.plane_index,
+              flags: face.flags
             }
           end
 
@@ -82,7 +87,9 @@ module Quake
         puts "Precomputed #{total} brush model surfaces across #{@model_surfaces.size} sub-models"
       end
 
-      def render_model_surfaces(surfaces)
+      def render_model_surfaces(surfaces, modelorg)
+        surfaces = surfaces.select { |surf| brush_surface_visible?(surf, modelorg) }
+
         # Group by texture for fewer bind calls
         current_miptex = -1
 
@@ -157,6 +164,56 @@ module Quake
         GL.DepthFunc(GL::LESS)
         GL.Disable(GL::BLEND)
         GL.TexEnvi(GL::TEXTURE_ENV, GL::TEXTURE_ENV_MODE, GL::MODULATE)
+      end
+
+      def brush_surface_visible?(surf, modelorg)
+        plane = @level.planes[surf[:plane_index]]
+        return true unless plane
+
+        dot = modelorg.dot(plane.normal) - plane.dist
+        if (surf[:flags].to_i & Bsp::Face::SURF_PLANEBACK) != 0
+          dot < -BACKFACE_EPSILON
+        else
+          dot > BACKFACE_EPSILON
+        end
+      end
+
+      def brush_model_rotated?(ent)
+        ent.angles != Math::Vec3::ORIGIN
+      end
+
+      def brush_model_modelorg(view_origin, ent)
+        modelorg = view_origin - ent.position
+        return modelorg unless brush_model_rotated?(ent)
+
+        forward, right, up = quake_angle_vectors(ent.angles)
+        Math::Vec3.new(
+          modelorg.dot(forward),
+          -modelorg.dot(right),
+          modelorg.dot(up)
+        )
+      end
+
+      def quake_angle_vectors(angles)
+        sy = ::Math.sin(deg2rad(angles.y))
+        cy = ::Math.cos(deg2rad(angles.y))
+        sp = ::Math.sin(deg2rad(angles.x))
+        cp = ::Math.cos(deg2rad(angles.x))
+        sr = ::Math.sin(deg2rad(angles.z))
+        cr = ::Math.cos(deg2rad(angles.z))
+
+        forward = Math::Vec3.new(cp * cy, cp * sy, -sp)
+        right = Math::Vec3.new((-sr * sp * cy) + (cr * sy),
+                               (-sr * sp * sy) - (cr * cy),
+                               -sr * cp)
+        up = Math::Vec3.new((cr * sp * cy) + (sr * sy),
+                            (cr * sp * sy) - (sr * cy),
+                            cr * cp)
+        [forward, right, up]
+      end
+
+      def deg2rad(deg)
+        deg * ::Math::PI / 180.0
       end
     end
   end

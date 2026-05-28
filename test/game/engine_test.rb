@@ -3740,7 +3740,7 @@ class EngineTest < Minitest::Test
   end
 
   class FakeBrushRenderer
-    def render(_entities); end
+    def render(_entities, view_origin: nil); end
   end
 
   class FakeItemPickups

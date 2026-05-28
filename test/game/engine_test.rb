@@ -1218,6 +1218,7 @@ class EngineTest < Minitest::Test
 
   def test_render_keeps_quake_weapon_punch_off_viewmodel
     engine = render_engine_with_viewmodel
+    engine.camera.position = Quake::Math::Vec3.new(10.03125, 20.03125, 52.03125)
     engine.camera.pitch = -2.0
     engine.instance_variable_set(:@weapon_punch_angle, Quake::Math::Vec3.new(-2.0, 0.0, 0.0))
 
@@ -1226,6 +1227,7 @@ class EngineTest < Minitest::Test
     world_renderer = engine.instance_variable_get(:@world_renderer)
     assert_equal [-2.0], world_renderer.camera_pitches
     assert_equal [0.0], engine.viewmodel.camera_pitches
+    assert_equal [Quake::Math::Vec3.new(10.0, 20.0, 52.0)], engine.viewmodel.camera_positions
   end
 
   def test_trigger_teleport_moves_player_to_destination_with_quakec_offset_and_velocity
@@ -3523,16 +3525,18 @@ class EngineTest < Minitest::Test
   end
 
   class FakeViewmodel
-    attr_reader :visible_calls, :camera_pitches
+    attr_reader :visible_calls, :camera_pitches, :camera_positions
 
     def initialize
       @visible_calls = []
       @camera_pitches = []
+      @camera_positions = []
     end
 
     def render(camera, _aspect, visible:)
       @visible_calls << visible
       @camera_pitches << camera.pitch
+      @camera_positions << camera.position
     end
   end
 

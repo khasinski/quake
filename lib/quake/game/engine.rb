@@ -450,6 +450,11 @@ module Quake
       MAX_BEAMS = 24
       VIEW_ENTITY = 1
       VIEW_ORIGIN_NUDGE = 1.0 / 32.0
+      VIEW_ORIGIN_NUDGE_VECTOR = Math::Vec3.new(
+        VIEW_ORIGIN_NUDGE,
+        VIEW_ORIGIN_NUDGE,
+        VIEW_ORIGIN_NUDGE
+      )
       WEAPON_PUNCH_DECAY = 10.0
       WEAPON_PUNCH_ANGLES = {
         small: Math::Vec3.new(-2.0, 0.0, 0.0),
@@ -1035,10 +1040,9 @@ module Quake
 
       def viewmodel_camera
         punch = current_weapon_punch_angle
-        return @camera if punch.length.zero?
 
         camera = Camera.new(
-          position: @camera.position,
+          position: @camera.position - VIEW_ORIGIN_NUDGE_VECTOR,
           yaw: @camera.yaw - punch.y,
           pitch: @camera.pitch - punch.x,
           fov: @camera.fov,

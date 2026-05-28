@@ -50,6 +50,46 @@ class GLViewmodelTest < Minitest::Test
     assert_equal 1, renderer.calls.size
   end
 
+  def test_render_applies_quake_default_viewsize_weapon_z_fudge
+    renderer = FakeAliasRenderer.new
+    viewmodel = Quake::Renderer::GLViewmodel.allocate
+    viewmodel.instance_variable_set(:@current_model_path, "progs/v_shot.mdl")
+    viewmodel.instance_variable_set(:@weapon_renderers, { "progs/v_shot.mdl" => renderer })
+    viewmodel.instance_variable_set(:@bob, 0.0)
+    viewmodel.instance_variable_set(:@animation_frames, [])
+    viewmodel.instance_variable_set(:@animation_time, 0.0)
+    camera = Quake::Camera.new(position: Quake::Math::Vec3.new(10.0, 20.0, 30.0))
+
+    stub_gl_methods(
+      DepthRange: ->(*args) {},
+      Enable: ->(*args) {}
+    ) do
+      viewmodel.render(camera, 1.6)
+    end
+
+    assert_equal Quake::Math::Vec3.new(10.0, 20.0, 32.0), renderer.calls.fetch(0).fetch(:position)
+  end
+
+  def test_render_places_weapon_with_quake_bob_forward_push
+    renderer = FakeAliasRenderer.new
+    viewmodel = Quake::Renderer::GLViewmodel.allocate
+    viewmodel.instance_variable_set(:@current_model_path, "progs/v_shot.mdl")
+    viewmodel.instance_variable_set(:@weapon_renderers, { "progs/v_shot.mdl" => renderer })
+    viewmodel.instance_variable_set(:@bob, 4.0)
+    viewmodel.instance_variable_set(:@animation_frames, [])
+    viewmodel.instance_variable_set(:@animation_time, 0.0)
+    camera = Quake::Camera.new(position: Quake::Math::Vec3.new(10.0, 20.0, 30.0), yaw: 0.0)
+
+    stub_gl_methods(
+      DepthRange: ->(*args) {},
+      Enable: ->(*args) {}
+    ) do
+      viewmodel.render(camera, 1.6)
+    end
+
+    assert_equal Quake::Math::Vec3.new(11.6, 20.0, 32.0), renderer.calls.fetch(0).fetch(:position)
+  end
+
   def test_set_weapon_resets_quake_weaponframe_animation
     viewmodel = Quake::Renderer::GLViewmodel.allocate
     viewmodel.instance_variable_set(:@current_model_path, "progs/v_shot.mdl")

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "opengl"
+require_relative "../math/vec3"
 
 module Quake
   module Renderer
@@ -13,6 +14,7 @@ module Quake
       CL_BOB      = 0.02   # cl_bob: amplitude multiplier
       CL_BOBCYCLE = 0.6    # cl_bobcycle: seconds per full bob cycle
       CL_BOBUP    = 0.5    # cl_bobup: fraction of cycle spent going up
+      VIEWMODEL_Z_FUDGE = 2.0 # scr_viewsize 100 in Quake's V_CalcRefdef
 
       # Current bob value (applied to camera Z by the game loop)
       attr_reader :bob
@@ -58,10 +60,11 @@ module Quake
 
         # Compress depth range so weapon always appears in front of world
         GL.DepthRange(0.0, 0.3)
-        # Weapon origin = camera position + forward*bob*0.4
-        # Camera already has the vertical bob applied (in the game loop),
-        # so only the forward push is needed here.
-        pos = camera.position + camera.forward * (@bob * 0.4)
+        # Weapon origin = view origin + forward*bob*0.4 plus the default
+        # scr_viewsize 100 Z fudge from Quake's V_CalcRefdef.
+        pos = camera.position +
+              camera.forward * (@bob * 0.4) +
+              Quake::Math::Vec3.new(0.0, 0.0, VIEWMODEL_Z_FUDGE)
 
         GL.Enable(GL::TEXTURE_2D)
 

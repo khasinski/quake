@@ -834,14 +834,15 @@ module Quake
 
       def update_platform(ent, dt, player_pos, player_state = nil)
         case ent.state
-        when STATE_IDLE
+        when STATE_IDLE, STATE_CLOSED
           model = @level.models[ent.model_index]
           triggered = ent.instance_variable_get(:@triggered)
           center_touch = model && platform_center_trigger_touch?(ent, model, player_pos)
+          targeted_waiting_for_first_use = ent.targetname && ent.instance_variable_get(:@targeted_platform)
 
           # Targeted platforms only react to button triggers.
-          # Normal platforms also activate when player steps on them.
-          should_move = if ent.targetname
+          # Once lowered, they behave like normal platforms again.
+          should_move = if targeted_waiting_for_first_use
                           if triggered && ent.instance_variable_get(:@platform_used)
                             raise "plat_use: not in up state"
                           end
@@ -865,7 +866,8 @@ module Quake
           platform_blocked(ent, player_pos, player_state)
           if ent.instance_variable_get(:@move_fraction) >= 1.0
             if ent.instance_variable_get(:@targeted_platform)
-              ent.state = STATE_IDLE
+              enable_normal_platform_operation(ent)
+              ent.state = STATE_CLOSED
               ent.think_time = 0.0
             else
               ent.state = STATE_OPEN
@@ -891,9 +893,17 @@ module Quake
           move_toward(ent, ent.instance_variable_get(:@closed_pos), dt)
           platform_blocked(ent, player_pos, player_state)
           if ent.instance_variable_get(:@move_fraction) >= 1.0
-            ent.state = STATE_IDLE
+            ent.state = STATE_CLOSED
           end
         end
+      end
+
+      def enable_normal_platform_operation(ent)
+        top_pos = ent.instance_variable_get(:@closed_pos)
+        bottom_pos = ent.instance_variable_get(:@open_pos)
+        ent.instance_variable_set(:@closed_pos, bottom_pos)
+        ent.instance_variable_set(:@open_pos, top_pos)
+        ent.instance_variable_set(:@targeted_platform, false)
       end
 
       def update_button(ent, dt, player_pos, player_state = nil)

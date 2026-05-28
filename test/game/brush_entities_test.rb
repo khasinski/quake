@@ -1565,6 +1565,28 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal :closing, plat.state
   end
 
+  def test_platform_center_touch_raises_again_after_reaching_bottom_like_quake
+    plat = entity(
+      "classname" => "func_plat",
+      "model" => "*1",
+      "origin" => "0 0 128",
+      "speed" => "56"
+    )
+    brush = Quake::Game::BrushEntities.new([plat], level_with_model(size: Vec3.new(64.0, 64.0, 64.0)), {})
+
+    brush.update(0.1, Vec3.new(32.0, 32.0, 136.0))
+    brush.update(1.0, Vec3.new(256.0, 256.0, 256.0))
+    brush.update(3.0, Vec3.new(256.0, 256.0, 256.0))
+    brush.update(1.0, Vec3.new(256.0, 256.0, 256.0))
+
+    assert_equal :closed, plat.state
+    assert_vec3 Vec3.new(0.0, 0.0, 72.0), plat.position
+
+    brush.update(0.1, Vec3.new(32.0, 32.0, 136.0))
+
+    assert_equal :opening, plat.state
+  end
+
   def test_platform_uses_quake_sounds_key_for_noises
     default_plat = entity("classname" => "func_plat", "model" => "*1")
     base_plat = entity("classname" => "func_plat", "model" => "*2", "sounds" => "1")
@@ -1647,6 +1669,34 @@ class BrushEntitiesTest < Minitest::Test
     refute plat.instance_variable_get(:@triggered)
   end
 
+  def test_targeted_platform_becomes_normal_after_lowering_like_quake
+    relay = entity("classname" => "trigger_relay", "target" => "lower_me")
+    plat = entity(
+      "classname" => "func_plat",
+      "model" => "*1",
+      "origin" => "0 0 128",
+      "targetname" => "lower_me",
+      "speed" => "56"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [relay, plat], level_with_model(size: Vec3.new(64.0, 64.0, 64.0)),
+      target_map([relay, plat])
+    )
+
+    brush.use_targets(relay, activator: relay)
+    brush.update(1.0, Vec3.new(256.0, 256.0, 256.0))
+
+    assert_equal :closed, plat.state
+    assert_vec3 Vec3.new(0.0, 0.0, 72.0), plat.position
+    assert_vec3 Vec3.new(0.0, 0.0, 72.0), plat.instance_variable_get(:@closed_pos)
+    assert_vec3 Vec3.new(0.0, 0.0, 128.0), plat.instance_variable_get(:@open_pos)
+    refute plat.instance_variable_get(:@targeted_platform)
+
+    brush.update(0.1, Vec3.new(32.0, 32.0, 136.0))
+
+    assert_equal :opening, plat.state
+  end
+
   def test_platform_preserves_quake_mangle_and_clears_angles
     plat = entity(
       "classname" => "func_plat",
@@ -1660,7 +1710,8 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal Vec3::ORIGIN, plat.angles
   end
 
-  def test_targeted_platform_second_use_errors_like_quake_plat_use
+  def test_targeted_platform_second_target_use_is_ignored_after_quake_sub_null
+    relay = entity("classname" => "trigger_relay", "target" => "lower_me")
     plat = entity(
       "classname" => "func_plat",
       "model" => "*1",
@@ -1669,21 +1720,20 @@ class BrushEntitiesTest < Minitest::Test
       "speed" => "100"
     )
     brush = Quake::Game::BrushEntities.new(
-      [plat], level_with_model(size: Vec3.new(64.0, 64.0, 64.0)),
-      target_map([plat])
+      [relay, plat], level_with_model(size: Vec3.new(64.0, 64.0, 64.0)),
+      target_map([relay, plat])
     )
 
-    plat.instance_variable_set(:@triggered, true)
-    brush.update(0.1, Vec3::ORIGIN)
+    brush.use_targets(relay, activator: relay)
     brush.update(1.0, Vec3::ORIGIN)
 
     assert_vec3 Vec3.new(0.0, 0.0, 72.0), plat.position
-    assert_equal :idle, plat.state
+    assert_equal :closed, plat.state
 
-    plat.instance_variable_set(:@triggered, true)
-    error = assert_raises(RuntimeError) { brush.update(0.1, Vec3::ORIGIN) }
+    brush.use_targets(relay, activator: relay)
 
-    assert_equal "plat_use: not in up state", error.message
+    assert_equal :closed, plat.state
+    assert_vec3 Vec3.new(0.0, 0.0, 72.0), plat.position
   end
 
   def test_train_spawns_at_first_path_corner_and_starts_if_untargeted

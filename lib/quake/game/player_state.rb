@@ -428,6 +428,7 @@ module Quake
         @current_weapon = :shotgun
         @weapons_owned = Set.new([:axe, :shotgun])
         @keys_owned.clear
+        @flags = FL_CLIENT
         @ammo = { shells: 25, nails: 0, rockets: 0, cells: 0 }
         @megahealth_rot_time = nil
         clear_temporary_powerups

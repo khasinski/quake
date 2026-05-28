@@ -70,6 +70,7 @@ class EngineTest < Minitest::Test
     player_state.health = 45
     player_state.armor = 75
     player_state.armor_type = 2
+    player_state.flags |= Quake::Game::PlayerState::FL_GODMODE
     player_state.ammo[:shells] = 80
     player_state.ammo[:rockets] = 12
     player_state.give_weapon(:rocket_launcher, ammo_type: :rockets, ammo_amount: 0)
@@ -81,6 +82,7 @@ class EngineTest < Minitest::Test
 
     assert_equal 100, player_state.health
     assert_equal 0, player_state.armor
+    assert_equal Quake::Game::PlayerState::FL_CLIENT, player_state.flags
     assert_equal({ shells: 25, nails: 0, rockets: 0, cells: 0 }, player_state.ammo)
     assert_equal Set.new(%i[axe shotgun]), player_state.weapons_owned
     assert_equal :shotgun, player_state.current_weapon

@@ -626,6 +626,7 @@ class PlayerStateTest < Minitest::Test
     @ps.add_sigil(4)
     @ps.armor = 75
     @ps.armor_type = 2
+    @ps.flags |= Quake::Game::PlayerState::FL_GODMODE
     @ps.ammo[:shells] = 80
     @ps.ammo[:rockets] = 12
     @ps.give_weapon(:rocket_launcher, ammo_type: :rockets, ammo_amount: 0)
@@ -638,6 +639,7 @@ class PlayerStateTest < Minitest::Test
     assert_equal 100, @ps.health
     assert_equal 0, @ps.armor
     assert_equal 0, @ps.armor_type
+    assert_equal Quake::Game::PlayerState::FL_CLIENT, @ps.flags
     assert_equal({ shells: 25, nails: 0, rockets: 0, cells: 0 }, @ps.ammo)
     assert_equal Set.new(%i[axe shotgun]), @ps.weapons_owned
     assert_equal :shotgun, @ps.current_weapon

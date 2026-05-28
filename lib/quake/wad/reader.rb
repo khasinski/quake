@@ -23,14 +23,14 @@ module Quake
       end
 
       def read(name)
-        entry = @entries[name.downcase]
+        entry = @entries[cleanup_name(name)]
         return nil unless entry
         @data[entry.offset, entry.size]
       end
 
       # Read a QPic (status bar graphic): 4-byte width, 4-byte height, pixels
       def read_qpic(name)
-        entry = @entries[name.downcase]
+        entry = @entries[cleanup_name(name)]
         return nil unless entry
 
         raw = @data[entry.offset, entry.size]
@@ -57,12 +57,17 @@ module Quake
 
           filepos, disksize, _size, type = @data[offset, 16].unpack("VVVC")
           _compression = @data[offset + 13].unpack1("C")
-          name = @data[offset + 16, 16].unpack1("Z16").downcase
+          name = cleanup_name(@data[offset + 16, 16].unpack1("Z16"))
+          next if @entries.key?(name)
 
           @entries[name] = Entry.new(
             name: name, offset: filepos, size: disksize, type: type
           )
         end
+      end
+
+      def cleanup_name(name)
+        name[0, 16].downcase
       end
     end
   end

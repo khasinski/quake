@@ -1363,6 +1363,97 @@ class EngineTest < Minitest::Test
     assert_equal 5, receiver.ammo[:rockets]
   end
 
+  def test_player_death_drops_quake_quad_when_world_dq_is_enabled
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.ammo.each_key { |type| player_state.ammo[type] = 0 }
+    player_state.add_powerup(:quad, game_time: 5.0)
+    player_state.health = 25
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3.new(10.0, 20.0, 30.0))
+    world = Quake::Entity.new("classname" => "worldspawn", "dq" => "1")
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@entities, [world])
+    engine.instance_variable_set(:@item_pickups, Quake::Game::ItemPickups.new([world]))
+    engine.instance_variable_set(:@sound_events, FakeSoundEvents.new)
+    engine.game_time = 10.0
+
+    engine.stub(:rand, 0.25) { engine.send(:damage_player, 50) }
+
+    quad = engine.entities.find { |ent| ent.classname == "item_artifact_super_damage" }
+    refute_nil quad
+    assert_equal Quake::Math::Vec3.new(10.0, 20.0, 30.0), quad.position
+    assert_equal Quake::Math::Vec3.new(-50.0, -50.0, 300.0), quad.velocity
+    assert_equal 256, quad.flags
+    assert_equal 1, quad.instance_variable_get(:@solid)
+    assert_equal 6, quad.instance_variable_get(:@movetype)
+    assert_equal "progs/quaddama.mdl", quad["model"]
+    assert_equal Quake::Math::Vec3.new(-16.0, -16.0, -24.0), quad.instance_variable_get(:@mins)
+    assert_equal Quake::Math::Vec3.new(16.0, 16.0, 32.0), quad.instance_variable_get(:@maxs)
+    assert_equal "items/damage.wav", quad.instance_variable_get(:@noise)
+    assert_equal 35.0, quad.instance_variable_get(:@cnt)
+    assert_equal :q_touch, quad.instance_variable_get(:@touch)
+    assert_equal 35.0, quad.think_time
+    assert_equal :sub_remove, quad.instance_variable_get(:@think)
+    assert_empty player_state.powerup_finished
+  end
+
+  def test_player_death_drops_quake_ring_when_world_dr_is_enabled
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.ammo.each_key { |type| player_state.ammo[type] = 0 }
+    player_state.add_powerup(:ring, game_time: 5.0)
+    player_state.health = 25
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3.new(1.0, 2.0, 3.0))
+    world = Quake::Entity.new("classname" => "worldspawn", "dr" => "1")
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@entities, [world])
+    engine.instance_variable_set(:@item_pickups, Quake::Game::ItemPickups.new([world]))
+    engine.instance_variable_set(:@sound_events, FakeSoundEvents.new)
+    engine.game_time = 10.0
+
+    engine.stub(:rand, 0.25) { engine.send(:damage_player, 50) }
+
+    ring = engine.entities.find { |ent| ent.classname == "item_artifact_invisibility" }
+    refute_nil ring
+    assert_equal Quake::Math::Vec3.new(1.0, 2.0, 3.0), ring.position
+    assert_equal Quake::Math::Vec3.new(-50.0, -50.0, 300.0), ring.velocity
+    assert_equal 256, ring.flags
+    assert_equal 1, ring.instance_variable_get(:@solid)
+    assert_equal 6, ring.instance_variable_get(:@movetype)
+    assert_equal "progs/invisibl.mdl", ring["model"]
+    assert_equal Quake::Math::Vec3.new(-16.0, -16.0, -24.0), ring.instance_variable_get(:@mins)
+    assert_equal Quake::Math::Vec3.new(16.0, 16.0, 32.0), ring.instance_variable_get(:@maxs)
+    assert_equal "items/inv1.wav", ring.instance_variable_get(:@noise)
+    assert_equal 35.0, ring.instance_variable_get(:@cnt)
+    assert_equal :r_touch, ring.instance_variable_get(:@touch)
+    assert_equal 35.0, ring.think_time
+    assert_empty player_state.powerup_finished
+  end
+
+  def test_player_death_does_not_drop_powerups_without_world_flags
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.ammo.each_key { |type| player_state.ammo[type] = 0 }
+    player_state.add_powerup(:quad, game_time: 5.0)
+    player_state.add_powerup(:ring, game_time: 5.0)
+    player_state.health = 25
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3.new(1.0, 2.0, 3.0))
+    world = Quake::Entity.new("classname" => "worldspawn")
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@entities, [world])
+    engine.instance_variable_set(:@item_pickups, Quake::Game::ItemPickups.new([world]))
+    engine.instance_variable_set(:@sound_events, FakeSoundEvents.new)
+    engine.game_time = 10.0
+
+    engine.stub(:rand, 0.25) { engine.send(:damage_player, 50) }
+
+    refute engine.entities.any? { |ent| ent.classname.start_with?("item_artifact_") }
+    assert_empty player_state.powerup_finished
+  end
+
   def test_trigger_push_applies_quakec_velocity_scale
     engine = build_engine
     skip "pak0.pak not found" unless engine

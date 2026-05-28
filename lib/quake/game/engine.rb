@@ -731,6 +731,7 @@ module Quake
         was_alive = @player_state.alive?
         result = @player_state.take_damage(amount, game_time: @game_time)
         if was_alive && !@player_state.alive?
+          drop_player_powerups
           drop_player_backpack
           apply_player_death_state(inflictor: inflictor)
           @player_state.clear_powerups_on_death
@@ -823,6 +824,57 @@ module Quake
         @entities << backpack if @entities
         @item_pickups&.add_entity(backpack)
         backpack
+      end
+
+      def drop_player_powerups
+        drop_player_powerup(
+          :quad,
+          "dq",
+          "item_artifact_super_damage",
+          "progs/quaddama.mdl",
+          "items/damage.wav",
+          :q_touch
+        )
+        drop_player_powerup(
+          :ring,
+          "dr",
+          "item_artifact_invisibility",
+          "progs/invisibl.mdl",
+          "items/inv1.wav",
+          :r_touch
+        )
+      end
+
+      def drop_player_powerup(powerup, world_key, classname, model, noise, touch)
+        return unless @player_state
+        return unless @player
+        return unless @entities
+        return unless world_info_enabled?(world_key)
+
+        finish_time = @player_state.powerup_finished[powerup]
+        return unless finish_time&.positive?
+
+        item = Entity.new("classname" => classname, "origin" => player_origin_string)
+        item.velocity = Math::Vec3.new(-100.0 + rand * 200.0, -100.0 + rand * 200.0, 300.0)
+        item.flags = 256
+        item.instance_variable_set(:@solid, 1)
+        item.instance_variable_set(:@movetype, MOVETYPE_TOSS)
+        item.properties["model"] = model
+        item.instance_variable_set(:@mins, Math::Vec3.new(-16.0, -16.0, -24.0))
+        item.instance_variable_set(:@maxs, Math::Vec3.new(16.0, 16.0, 32.0))
+        item.instance_variable_set(:@noise, noise)
+        item.instance_variable_set(:@cnt, finish_time.to_f)
+        item.instance_variable_set(:@touch, touch)
+        item.think_time = finish_time.to_f
+        item.instance_variable_set(:@think, :sub_remove)
+        @entities << item
+        @item_pickups&.add_entity(item)
+        item
+      end
+
+      def player_origin_string
+        origin = @player.position
+        "#{origin.x} #{origin.y} #{origin.z}"
       end
 
       def backpack_origin_string
@@ -1896,6 +1948,12 @@ module Quake
       def current_worldtype
         world = @entities.find { |ent| ent.classname == "worldspawn" }
         (world&.[]("worldtype") || "0").to_i
+      end
+
+      def world_info_enabled?(key)
+        world = @entities&.find { |ent| ent.classname == "worldspawn" }
+        value = world&.[](key)
+        value && value.to_f != 0.0
       end
 
       def key_sound(worldtype)

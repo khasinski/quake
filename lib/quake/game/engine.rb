@@ -2284,7 +2284,7 @@ module Quake
 
           if trace.fraction < 1.0 && trace.plane_normal
             impact_pos = trace.end_pos
-            if projectile_touched_sky?(impact_pos)
+            if projectile_removed_by_sky?(projectile, impact_pos)
               next
             elsif projectile.kind == :rocket
               explode_projectile(projectile, impact_pos)
@@ -2328,7 +2328,7 @@ module Quake
       end
 
       def touch_projectile(projectile, position, ent)
-        return if projectile_touched_sky?(position)
+        return if projectile_removed_by_sky?(projectile, position)
 
         touch_inflictor = projectile.with(position: position)
         if projectile.kind == :rocket
@@ -2395,6 +2395,11 @@ module Quake
 
       def projectile_touched_sky?(position)
         point_contents(position) == Physics::CONTENTS_SKY
+      end
+
+      def projectile_removed_by_sky?(projectile, position)
+        (projectile.kind == :rocket || spike_projectile?(projectile) || laser_projectile?(projectile)) &&
+          projectile_touched_sky?(position)
       end
 
       def point_contents(position)

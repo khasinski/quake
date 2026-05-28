@@ -2434,6 +2434,18 @@ class WeaponDamageTest < Minitest::Test
     refute_empty engine.instance_variable_get(:@projectiles)
   end
 
+  def test_grenade_world_bounce_does_not_use_quake_sky_removal
+    engine = build_engine(level: sky_blocked_level)
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@sound_events, sound_events)
+
+    engine.send(:fire_grenade, grenade_event)
+    engine.send(:update_projectiles, 0.1)
+
+    assert_equal [:grenade_bounce], sound_events.grenade_events
+    refute_empty engine.instance_variable_get(:@projectiles)
+  end
+
   private
 
   def build_engine(level: open_level)

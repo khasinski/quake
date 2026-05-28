@@ -274,6 +274,8 @@ module Quake
 
       def setup_teleport_trigger(ent)
         setup_init_trigger(ent)
+        ent.instance_variable_set(:@touch, :teleport_touch)
+        ent.instance_variable_set(:@use, :teleport_use)
         raise "no target" if ent.target.nil? || ent.target.empty?
       end
 
@@ -284,11 +286,13 @@ module Quake
 
       def setup_hurt_trigger(ent)
         setup_init_trigger(ent)
+        ent.instance_variable_set(:@touch, :hurt_touch)
         ent.properties["dmg"] = "5" if ent["dmg"].nil? || ent["dmg"].to_f.zero?
       end
 
       def setup_onlyregistered_trigger(ent)
         setup_init_trigger(ent)
+        ent.instance_variable_set(:@touch, :trigger_onlyregistered_touch)
         ent.instance_variable_set(:@noise, "misc/talk.wav")
       end
 
@@ -348,6 +352,7 @@ module Quake
 
       def setup_push_trigger(ent)
         setup_init_trigger(ent)
+        ent.instance_variable_set(:@touch, :trigger_push_touch)
         ent.speed = 1000.0 unless ent["speed"]
       end
 
@@ -358,6 +363,7 @@ module Quake
           ent.angles = Math::Vec3.new(0.0, 360.0, 0.0)
         end
         setup_init_trigger(ent)
+        ent.instance_variable_set(:@touch, :trigger_monsterjump_touch)
       end
 
       def setup_init_trigger(ent)

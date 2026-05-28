@@ -1607,6 +1607,13 @@ class BrushEntitiesTest < Minitest::Test
       assert_equal 1, trigger.instance_variable_get(:@solid)
       assert_equal 0, trigger.instance_variable_get(:@movetype)
     end
+
+    assert_equal :teleport_touch, triggers[3].instance_variable_get(:@touch)
+    assert_equal :teleport_use, triggers[3].instance_variable_get(:@use)
+    assert_equal :hurt_touch, triggers[5].instance_variable_get(:@touch)
+    assert_equal :trigger_push_touch, triggers[6].instance_variable_get(:@touch)
+    assert_equal :trigger_monsterjump_touch, triggers[7].instance_variable_get(:@touch)
+    assert_equal :trigger_onlyregistered_touch, triggers[8].instance_variable_get(:@touch)
   end
 
   def test_inittrigger_sets_quake_movedir_and_clears_angles

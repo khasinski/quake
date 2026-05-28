@@ -96,6 +96,7 @@ module Quake
       def parse_faces
         data = lump_data(LUMP_FACES, record_size: 20)
         count = data.bytesize / 20
+        @face_count = count
         result = Array.new(count)
         count.times do |i|
           raw = data[i * 20, 20]
@@ -226,7 +227,11 @@ module Quake
 
       def parse_marksurfaces
         data = lump_data(LUMP_MARKSURFACES, record_size: 2)
-        data.unpack("v*")
+        data.unpack("v*").each do |face_index|
+          if face_index >= @face_count
+            raise "Mod_ParseMarksurfaces: bad surface number"
+          end
+        end
       end
 
       def parse_entities

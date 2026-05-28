@@ -94,6 +94,7 @@ class BspReaderTest < Minitest::Test
 end
 
 class BspReaderValidationTest < Minitest::Test
+  LUMP_FACES = Quake::Bsp::Reader::LUMP_FACES
   LUMP_TEXTURES = Quake::Bsp::Reader::LUMP_TEXTURES
   LUMP_VERTICES = Quake::Bsp::Reader::LUMP_VERTICES
   LUMP_MODELS = Quake::Bsp::Reader::LUMP_MODELS
@@ -137,16 +138,38 @@ class BspReaderValidationTest < Minitest::Test
     assert_match(/not 16 aligned/, error.message)
   end
 
+  def test_rejects_marksurface_index_past_loaded_faces_like_quake
+    error = assert_raises(RuntimeError) do
+      Quake::Bsp::Reader.new(
+        bsp_with_lumps(
+          LUMP_FACES => "\0" * 20,
+          LUMP_MARKSURFACES => [1].pack("v")
+        )
+      ).parse
+    end
+
+    assert_match(/bad surface number/, error.message)
+  end
+
   private
 
   def bsp_with_lump(index, bytes)
+    bsp_with_lumps(index => bytes)
+  end
+
+  def bsp_with_lumps(lump_bytes)
     lumps = Array.new(Quake::Bsp::Reader::NUM_LUMPS) { [0, 0] }
     offset = 4 + Quake::Bsp::Reader::NUM_LUMPS * 8
-    lumps[index] = [offset, bytes.bytesize]
+    body = +""
+
+    lump_bytes.sort.each do |index, bytes|
+      lumps[index] = [offset + body.bytesize, bytes.bytesize]
+      body << bytes
+    end
 
     [Quake::Bsp::Reader::BSP_VERSION].pack("l<") +
       lumps.flatten.pack("l<*") +
-      bytes
+      body
   end
 
   def bsp_model(mins:, maxs:)

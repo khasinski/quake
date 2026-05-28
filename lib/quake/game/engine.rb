@@ -1585,8 +1585,12 @@ module Quake
         if projectile.kind == :rocket
           explode_projectile(projectile, position, direct_hit: ent)
         elsif spike_projectile?(projectile)
-          damage_entity(ent, player_damage(projectile.damage))
-          @particles&.blood(position, count: 1)
+          if ent.damageable?
+            damage_entity(ent, player_damage(projectile.damage))
+            @particles&.blood(position, count: 1)
+          else
+            @particles&.gunshot(position, count: 1)
+          end
         elsif laser_projectile?(projectile)
           impact = laser_impact_position(projectile, position)
           if ent.health.positive?
@@ -1778,7 +1782,7 @@ module Quake
 
         @entities.each do |ent|
           next if ent.removed?
-          next unless ent.damageable? || ent.instance_variable_get(:@solid) == 1
+          next unless ent.damageable? || ent.instance_variable_get(:@solid).to_i.positive?
 
           mins, maxs = damageable_bounds(ent)
           next unless mins && maxs

@@ -507,6 +507,27 @@ class WeaponDamageTest < Minitest::Test
     assert_empty engine.instance_variable_get(:@projectiles)
   end
 
+  def test_spike_projectile_impacts_solid_non_damageable_entity_like_quake
+    engine = build_engine
+    particles = FakeParticles.new
+    blocker = Quake::Entity.new(
+      "classname" => "func_illusionary",
+      "origin" => "40 0 16"
+    )
+    blocker.instance_variable_set(:@solid, 2)
+    blocker.instance_variable_set(:@takedamage, 0)
+    engine.instance_variable_set(:@particles, particles)
+    engine.instance_variable_set(:@entities, [blocker])
+
+    engine.send(:fire_spike, spike_event(:nailgun))
+    engine.send(:update_projectiles, 0.1)
+
+    assert_empty particles.bloods
+    assert_equal 1, particles.gunshots.size
+    assert_empty engine.instance_variable_get(:@projectiles)
+    refute blocker.removed?
+  end
+
   def test_spike_projectile_ignores_quake_solid_trigger_entity
     engine = build_engine
     trigger = Quake::Entity.new(

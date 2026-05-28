@@ -4915,6 +4915,36 @@ class EngineTest < Minitest::Test
     assert_equal 7.0, player_state.powerup_finished[:pentagram]
   end
 
+  def test_deathmatch_four_worldspawn_axe_key_skips_quake_weapon_and_ammo_spawn_grant
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    engine.deathmatch = 4
+    engine.axe = 0
+    engine.game_time = 4.0
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@entities, [Quake::Entity.new("classname" => "worldspawn", "axe" => "1")])
+
+    engine.send(:apply_deathmatch_spawn_parms)
+
+    assert_equal 250, player_state.health
+    assert_equal({ shells: 0, nails: 0, rockets: 0, cells: 0 }, player_state.ammo)
+    assert_equal Set[:axe, :shotgun], player_state.weapons_owned
+  end
+
+  def test_putclientinserver_applies_quake_worldspawn_rj_modifier
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    engine.rj = 1.0
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@entities, [Quake::Entity.new("classname" => "worldspawn", "rj" => "2.5")])
+
+    engine.send(:apply_put_client_in_server_spawn_effects)
+
+    assert_equal 2.5, engine.rj
+  end
+
   def test_respawn_applies_quake_spawn_telefrag_damage
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new

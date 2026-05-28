@@ -1726,7 +1726,13 @@ module Quake
         yaw = (@player_yaw || 0.0).to_f
         spawn_teleport_fog(@player.position + angle_forward(Math::Vec3.new(0.0, yaw, 0.0)) * 20.0)
         apply_spawn_telefrag_damage(@player.position)
+        apply_world_spawn_modifiers
         apply_deathmatch_spawn_parms if @player_state.alive?
+      end
+
+      def apply_world_spawn_modifiers
+        world_rj = world_info_value("rj")
+        @rj = world_rj.to_f if world_rj && world_rj.to_f.nonzero?
       end
 
       def apply_deathmatch_spawn_parms
@@ -1736,7 +1742,7 @@ module Quake
           @player_state.armor = 200
           @player_state.armor_type = 3
           @player_state.ammo[:shells] = 0
-          if axe.to_f.zero?
+          if !deathmatch_four_axe_mode?
             @player_state.ammo[:shells] = 255
             @player_state.ammo[:nails] = 255
             @player_state.ammo[:rockets] = 255
@@ -1759,6 +1765,10 @@ module Quake
           )
           @player_state.add_powerup(:pentagram, game_time: @game_time, finish_time: @game_time.to_f + 3.0)
         end
+      end
+
+      def deathmatch_four_axe_mode?
+        axe.to_f.nonzero? || world_info_enabled?("axe")
       end
 
       def apply_spawn_telefrag_damage(origin)

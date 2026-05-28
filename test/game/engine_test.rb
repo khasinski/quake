@@ -262,6 +262,7 @@ class EngineTest < Minitest::Test
     engine.send(:setup_misc_entities)
 
     health_items.each do |ent, (sound, healamount, healtype)|
+      assert_equal :health_touch, ent.instance_variable_get(:@touch)
       assert_equal sound, ent.instance_variable_get(:@noise)
       assert_equal healamount, ent.instance_variable_get(:@healamount)
       assert_equal healtype, ent.instance_variable_get(:@healtype)

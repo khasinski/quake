@@ -1043,6 +1043,7 @@ module Quake
 
       def setup_health_item(ent)
         health = health_spawn_fields(ent)
+        ent.instance_variable_set(:@touch, :health_touch)
         ent.instance_variable_set(:@noise, health[:noise])
         ent.instance_variable_set(:@healamount, health[:healamount])
         ent.instance_variable_set(:@healtype, health[:healtype])

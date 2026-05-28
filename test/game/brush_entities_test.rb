@@ -4205,6 +4205,7 @@ class BrushEntitiesTest < Minitest::Test
     brush.use_targets(relay, activator: relay)
 
     assert_in_delta 1.2, teleporter.think_time
+    assert_equal :sub_null, teleporter.instance_variable_get(:@think)
     refute teleporter.instance_variable_get(:@triggered)
   end
 

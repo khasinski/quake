@@ -1750,6 +1750,7 @@ module Quake
 
           if ent.classname == "trigger_teleport"
             ent.think_time = @time + 0.2
+            ent.instance_variable_set(:@think, :sub_null)
             next
           end
 

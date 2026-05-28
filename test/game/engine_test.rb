@@ -3512,9 +3512,11 @@ class EngineTest < Minitest::Test
     assert_equal Quake::Game::Engine::SOLID_NOT, bubble.instance_variable_get(:@solid)
     assert_equal Quake::Math::Vec3.new(0.0, 0.0, 15.0), bubble.velocity
     assert_equal :bubble_bob, bubble.instance_variable_get(:@think)
+    assert_equal :bubble_remove, bubble.instance_variable_get(:@touch)
     assert_in_delta 1.6, bubble.think_time, 0.001
     assert_equal 0, bubble.frame
     assert_equal 0, bubble.instance_variable_get(:@cnt)
+    assert_equal 3, bubble.instance_variable_get(:@waterlevel)
     assert_equal Quake::Math::Vec3.new(-8.0, -8.0, -8.0), bubble.instance_variable_get(:@mins)
     assert_equal Quake::Math::Vec3.new(8.0, 8.0, 8.0), bubble.instance_variable_get(:@maxs)
 
@@ -3536,7 +3538,8 @@ class EngineTest < Minitest::Test
       origin: Quake::Math::Vec3.new(1.0, 2.0, 3.0),
       velocity: Quake::Math::Vec3.new(0.0, 0.0, 15.0),
       frame: 0,
-      cnt: 0
+      cnt: 0,
+      waterlevel: 3
     )
 
     [2.5, 3.0, 3.5, 4.0].each do |time|
@@ -3546,6 +3549,7 @@ class EngineTest < Minitest::Test
 
     split = engine.entities.find { |ent| ent.classname == "bubble" && !ent.equal?(bubble) }
     refute_nil split
+    refute bubble.removed?
     assert_equal 1, bubble.frame
     assert_equal 10, bubble.instance_variable_get(:@cnt)
     assert_equal 1, split.frame
@@ -3554,7 +3558,36 @@ class EngineTest < Minitest::Test
     assert_equal Quake::Game::Engine::MOVETYPE_NOCLIP, split.instance_variable_get(:@movetype)
     assert_equal Quake::Game::Engine::SOLID_NOT, split.instance_variable_get(:@solid)
     assert_equal :bubble_bob, split.instance_variable_get(:@think)
+    assert_equal :bubble_remove, split.instance_variable_get(:@touch)
+    assert_equal 3, split.instance_variable_get(:@waterlevel)
     assert_in_delta 4.5, split.think_time, 0.001
+  end
+
+  def test_bubble_bob_removes_original_when_split_outside_full_water_like_quake
+    engine = Quake::Game::Engine.allocate
+    engine.instance_variable_set(:@entities, [])
+    engine.game_time = 2.0
+    bubble = engine.send(
+      :spawn_bubble,
+      origin: Quake::Math::Vec3.new(1.0, 2.0, 3.0),
+      velocity: Quake::Math::Vec3.new(0.0, 0.0, 15.0),
+      frame: 0,
+      cnt: 3,
+      waterlevel: 2
+    )
+
+    engine.game_time = 2.5
+    engine.stub(:rand, 0.5) { engine.send(:update_temporary_entities) }
+
+    split = engine.entities.find { |ent| ent.classname == "bubble" && !ent.equal?(bubble) }
+    refute_nil split
+    assert bubble.removed?
+    assert_equal 1, bubble.frame
+    assert_equal 10, bubble.instance_variable_get(:@cnt)
+    assert_equal Quake::Math::Vec3.new(1.0, 2.0, 3.0), split.position
+    assert_equal 1, split.frame
+    assert_equal 10, split.instance_variable_get(:@cnt)
+    assert_equal 2, split.instance_variable_get(:@waterlevel)
   end
 
   def test_player_gib_sound_matches_quake_overkill_threshold

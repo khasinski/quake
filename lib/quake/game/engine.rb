@@ -1603,11 +1603,12 @@ module Quake
           origin: owner.position + Math::Vec3.new(0.0, 0.0, 24.0),
           velocity: Math::Vec3.new(0.0, 0.0, 15.0),
           frame: 0,
-          cnt: 0
+          cnt: 0,
+          waterlevel: owner.water_level
         )
       end
 
-      def spawn_bubble(origin:, velocity:, frame:, cnt:)
+      def spawn_bubble(origin:, velocity:, frame:, cnt:, waterlevel: 0)
         bubble = Entity.new(
           "classname" => "bubble",
           "origin" => vec3_string(origin),
@@ -1618,8 +1619,10 @@ module Quake
         bubble.velocity = velocity
         bubble.think_time = @game_time.to_f + 0.5
         bubble.instance_variable_set(:@think, :bubble_bob)
+        bubble.instance_variable_set(:@touch, :bubble_remove)
         bubble.frame = frame
         bubble.instance_variable_set(:@cnt, cnt)
+        bubble.instance_variable_set(:@waterlevel, waterlevel.to_i)
         bubble.instance_variable_set(:@mins, Math::Vec3.new(-8.0, -8.0, -8.0))
         bubble.instance_variable_set(:@maxs, Math::Vec3.new(8.0, 8.0, 8.0))
         @entities << bubble
@@ -1648,13 +1651,14 @@ module Quake
         cnt = ent.instance_variable_get(:@cnt).to_i + 1
         ent.instance_variable_set(:@cnt, cnt)
         if cnt == 4
-          spawn_bubble(origin: ent.position, velocity: ent.velocity, frame: 1, cnt: 10)
+          waterlevel = ent.instance_variable_get(:@waterlevel).to_i
+          spawn_bubble(origin: ent.position, velocity: ent.velocity, frame: 1, cnt: 10, waterlevel: waterlevel)
           ent.frame = 1
           ent.instance_variable_set(:@cnt, 10)
+          ent.instance_variable_set(:@removed, true) if waterlevel != 3
         end
-        if cnt >= 20
+        if ent.instance_variable_get(:@cnt).to_i == 20
           ent.instance_variable_set(:@removed, true)
-          return
         end
 
         rnd1 = ent.velocity.x + (-10.0 + rand * 20.0)

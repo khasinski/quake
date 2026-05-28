@@ -372,6 +372,8 @@ module Quake
       MOVETYPE_BOUNCE = 10
       MOVETYPE_PUSH = 7
       SOLID_NOT = 0
+      SOLID_SLIDEBOX = 3
+      DAMAGE_AIM = 2
       FL_ONGROUND = 512
       GRENADE_FUSE = 2.5
       ROCKET_LIFETIME = 5.0
@@ -944,6 +946,36 @@ module Quake
 
         @attack_pressed = false
         @keys.delete(SDL::SCANCODE_SPACE) if defined?(SDL::SCANCODE_SPACE)
+        respawn_player
+      end
+
+      def respawn_player
+        @player_state.reset_to_new_parms
+        @attack_finished = @game_time
+        @air_finished = @game_time + 12.0
+        @drown_damage = 2.0
+        @drown_pain_finished = 0.0
+        @player_in_water = false
+        @jump_flag = 0.0
+
+        @player.position = (@player_start || Math::Vec3::ORIGIN) + Math::Vec3.new(0.0, 0.0, 1.0)
+        @player.velocity = Math::Vec3::ORIGIN
+        @player.on_ground = false
+        @player.water_level = 0
+        @player.water_type = Physics::CONTENTS_EMPTY
+        @player.instance_variable_set(:@yaw, (@player_yaw || 0.0).to_f)
+        @player.instance_variable_set(:@pitch, 0.0)
+        @player.instance_variable_set(:@roll, 0.0)
+        @player.instance_variable_set(:@model, "progs/player.mdl")
+        @player.instance_variable_set(:@frame, 0)
+        @player.instance_variable_set(:@solid, SOLID_SLIDEBOX)
+        @player.instance_variable_set(:@movetype, MOVETYPE_WALK)
+        @player.instance_variable_set(:@takedamage, DAMAGE_AIM)
+        @player.instance_variable_set(:@nextthink, nil)
+        @player.instance_variable_set(:@death_animation_frames, nil)
+        @player.instance_variable_set(:@pain_animation_frames, nil)
+        @viewmodel&.set_weapon(@player_state.current_weapon_model)
+        sync_camera if @camera
       end
 
       def apply_player_death_friction

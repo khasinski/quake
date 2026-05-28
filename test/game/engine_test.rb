@@ -1674,6 +1674,54 @@ class EngineTest < Minitest::Test
     assert_in_delta 8.0, player.velocity.y, 0.001
   end
 
+  def test_respawnable_player_button_down_resets_quake_spawn_state
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.deadflag = Quake::Game::PlayerState::DEAD_RESPAWNABLE
+    player_state.health = -20
+    player_state.armor = 50
+    player_state.give_weapon(:rocket_launcher, ammo_type: :rockets, ammo_amount: 3)
+    player_state.weapon_model = ""
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3.new(50.0, 60.0, 70.0), yaw: 90.0)
+    player.velocity = Quake::Math::Vec3.new(10.0, 20.0, 30.0)
+    player.on_ground = true
+    player.water_level = 3
+    player.water_type = Quake::Physics::CONTENTS_WATER
+    player.instance_variable_set(:@model, "progs/player.mdl")
+    player.instance_variable_set(:@frame, 60)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_start, Quake::Math::Vec3.new(100.0, 200.0, 300.0))
+    engine.instance_variable_set(:@player_yaw, 45.0)
+    engine.instance_variable_set(:@keys, { SDL::SCANCODE_SPACE => true })
+    engine.instance_variable_set(:@camera, Quake::Camera.new)
+    engine.attack_pressed = true
+    engine.game_time = 9.0
+
+    engine.send(:update_player_control, 0.1, [])
+
+    assert_equal 100, player_state.health
+    assert_equal 0, player_state.armor
+    assert_equal :shotgun, player_state.current_weapon
+    assert_equal 25, player_state.ammo[:shells]
+    assert_equal Quake::Game::PlayerState::DEAD_NO, player_state.deadflag
+    assert_equal Quake::Math::Vec3.new(100.0, 200.0, 301.0), player.position
+    assert_equal Quake::Math::Vec3::ORIGIN, player.velocity
+    refute player.on_ground
+    assert_equal 0, player.water_level
+    assert_equal Quake::Physics::CONTENTS_EMPTY, player.water_type
+    assert_equal 45.0, player.yaw
+    assert_equal "progs/player.mdl", player.instance_variable_get(:@model)
+    assert_equal 0, player.instance_variable_get(:@frame)
+    assert_equal 3, player.instance_variable_get(:@solid)
+    assert_equal 3, player.instance_variable_get(:@movetype)
+    assert_equal 2, player.instance_variable_get(:@takedamage)
+    assert_nil player.instance_variable_get(:@nextthink)
+    assert_equal 9.0, engine.instance_variable_get(:@attack_finished)
+    refute engine.instance_variable_get(:@attack_pressed)
+    refute engine.keys.key?(SDL::SCANCODE_SPACE)
+  end
+
   def test_killing_trigger_hurt_plays_death_sound_without_pain_sound
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new

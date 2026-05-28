@@ -68,6 +68,7 @@ class PlayerTest < Minitest::Test
     player.send(:noclip_move, 0.1, { SDL::SCANCODE_W => true })
 
     assert_equal Vec3.new(20.0, 0.0, 0.0), player.position
+    assert_equal Vec3.new(200.0, 0.0, 0.0), player.velocity
   end
 
   def test_noclip_move_caps_diagonal_client_command_speed
@@ -78,6 +79,16 @@ class PlayerTest < Minitest::Test
     assert_in_delta 15.876446, player.position.x
     assert_in_delta(-27.78378, player.position.y)
     assert_in_delta 0.0, player.position.z
+  end
+
+  def test_noclip_move_clears_velocity_without_input_like_quake
+    player = Quake::Physics::Player.new(position: Vec3::ORIGIN)
+    player.velocity = Vec3.new(100.0, 50.0, 25.0)
+
+    player.send(:noclip_move, 0.1, {})
+
+    assert_equal Vec3::ORIGIN, player.position
+    assert_equal Vec3::ORIGIN, player.velocity
   end
 
   def test_air_accelerate_uses_quake_acceleration_with_thirty_unit_cap

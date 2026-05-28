@@ -468,7 +468,8 @@ module Quake
           wish = wish * (MAX_SPEED / wish_len)
         end
 
-        @position = @position + wish * dt
+        @velocity = wish
+        @position = @position + @velocity * dt
       end
     end
   end

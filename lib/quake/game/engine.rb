@@ -795,7 +795,7 @@ module Quake
       end
 
       def play_player_pain_sound(inflictor: nil)
-        if inflictor&.classname == "teledeath"
+        if inflictor.respond_to?(:classname) && inflictor.classname == "teledeath"
           @sound_events&.on_player(:teledeath)
           return
         end
@@ -2479,7 +2479,7 @@ module Quake
             player_points = player_damage(points)
             apply_player_damage_momentum(player_points, inflictor || origin)
             @player_state.deathtype = deathtype if deathtype
-            damage_player(player_points, inflictor: inflictor || origin)
+            damage_player(player_points, pain_sound: true, inflictor: inflictor || origin)
           end
         end
 

@@ -1930,12 +1930,17 @@ class WeaponDamageTest < Minitest::Test
 
   def test_rocket_splash_applies_quake_half_damage_to_attacker
     engine = build_engine(level: blocked_level)
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@sound_events, sound_events)
 
-    engine.send(:fire_rocket, rocket_event)
-    engine.send(:update_projectiles, 0.1)
+    engine.stub(:rand, 0.0) do
+      engine.send(:fire_rocket, rocket_event)
+      engine.send(:update_projectiles, 0.1)
+    end
 
     assert_equal 52, engine.player_state.health
     assert_equal "rocket", engine.player_state.deathtype
+    assert_equal [:pain1], sound_events.player_events
   end
 
   def test_rocket_projectile_expires_after_quake_lifetime_without_exploding

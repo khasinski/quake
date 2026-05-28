@@ -492,6 +492,7 @@ module Quake
       end
 
       def apply_telefrag_damage(origin)
+        teledeath = teledeath_entity(origin)
         mins = origin + ENTITY_HULL_MINS - Math::Vec3.new(1.0, 1.0, 1.0)
         maxs = origin + ENTITY_HULL_MAXS + Math::Vec3.new(1.0, 1.0, 1.0)
 
@@ -502,7 +503,15 @@ module Quake
           next unless ent_mins && ent_maxs
           next unless aabb_intersect?(mins, maxs, ent_mins, ent_maxs)
 
-          damage_entity(ent, 50_000.0)
+          damage_entity(ent, 50_000.0, attacker: teledeath, inflictor: teledeath)
+        end
+      end
+
+      def teledeath_entity(origin)
+        Entity.new("classname" => "teledeath", "origin" => "#{origin.x} #{origin.y} #{origin.z}").tap do |ent|
+          ent.instance_variable_set(:@owner, @player_state)
+          ent.instance_variable_set(:@movetype, MOVETYPE_NONE)
+          ent.instance_variable_set(:@solid, 1)
         end
       end
 

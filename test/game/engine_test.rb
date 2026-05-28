@@ -685,6 +685,8 @@ class EngineTest < Minitest::Test
 
     assert victim.removed?
     assert_equal(-99.0, victim.health)
+    assert_equal "teledeath", victim.instance_variable_get(:@enemy).classname
+    assert_same engine.player_state, victim.instance_variable_get(:@enemy).instance_variable_get(:@owner)
     refute bystander.removed?
     assert_equal 30.0, bystander.health
   end

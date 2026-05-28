@@ -467,6 +467,7 @@ class WeaponDamageTest < Minitest::Test
     )
     shooter.instance_variable_set(:@triggered, true)
     engine.instance_variable_set(:@entities, [shooter])
+    engine.send(:setup_misc_entities)
 
     engine.send(:update_triggered_misc_entities)
     projectile = engine.instance_variable_get(:@projectiles).first
@@ -479,6 +480,40 @@ class WeaponDamageTest < Minitest::Test
     refute shooter.instance_variable_get(:@triggered)
   end
 
+  def test_trap_spikeshooter_sets_quake_movedir_use_and_clears_angles
+    engine = build_engine
+    shooter = Quake::Entity.new(
+      "classname" => "trap_spikeshooter",
+      "angles" => "0 90 0"
+    )
+    engine.instance_variable_set(:@entities, [shooter])
+
+    engine.send(:setup_misc_entities)
+
+    assert_vec3_in_delta Vec3.new(0.0, 1.0, 0.0), shooter.move_dir
+    assert_equal Vec3::ORIGIN, shooter.angles
+    assert_equal :spikeshooter_use, shooter.instance_variable_get(:@use)
+  end
+
+  def test_trap_spikeshooter_uses_stored_quake_movedir_when_fired
+    engine = build_engine
+    shooter = Quake::Entity.new(
+      "classname" => "trap_spikeshooter",
+      "angles" => "0 90 0"
+    )
+    engine.instance_variable_set(:@entities, [shooter])
+    engine.send(:setup_misc_entities)
+    shooter.angles = Vec3::ORIGIN
+    shooter.angle = 0.0
+    shooter.instance_variable_set(:@triggered, true)
+
+    engine.send(:update_triggered_misc_entities)
+    projectile = engine.instance_variable_get(:@projectiles).first
+
+    assert_in_delta 0.0, projectile.velocity.x
+    assert_in_delta 500.0, projectile.velocity.y
+  end
+
   def test_triggered_trap_spikeshooter_superspike_uses_quake_damage
     engine = build_engine
     shooter = Quake::Entity.new(
@@ -487,6 +522,7 @@ class WeaponDamageTest < Minitest::Test
     )
     shooter.instance_variable_set(:@triggered, true)
     engine.instance_variable_set(:@entities, [shooter])
+    engine.send(:setup_misc_entities)
 
     engine.send(:update_triggered_misc_entities)
     projectile = engine.instance_variable_get(:@projectiles).first
@@ -504,6 +540,7 @@ class WeaponDamageTest < Minitest::Test
     )
     shooter.instance_variable_set(:@triggered, true)
     engine.instance_variable_set(:@entities, [shooter])
+    engine.send(:setup_misc_entities)
 
     engine.send(:update_triggered_misc_entities)
     projectile = engine.instance_variable_get(:@projectiles).first
@@ -614,6 +651,8 @@ class WeaponDamageTest < Minitest::Test
     )
     engine.instance_variable_set(:@entities, [shooter])
     engine.send(:setup_misc_entities)
+
+    assert_equal :spikeshooter_use, shooter.instance_variable_get(:@use)
 
     engine.game_time = 0.74
     engine.send(:update_triggered_misc_entities)

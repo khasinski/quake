@@ -899,7 +899,10 @@ module Quake
       def setup_misc_entities
         @entities.each do |ent|
           case ent.classname
+          when "trap_spikeshooter"
+            setup_trap_spikeshooter(ent)
           when "trap_shooter"
+            setup_trap_spikeshooter(ent)
             ent.wait = 1.0 unless ent.wait.positive?
             ent.think_time = @game_time + ent["nextthink"].to_f + ent.wait
           when "misc_fireball"
@@ -1190,14 +1193,21 @@ module Quake
         ent.think_time = @game_time + ent.wait
       end
 
+      def setup_trap_spikeshooter(ent)
+        ent.move_dir = ent.forward_vector
+        ent.angles = Math::Vec3::ORIGIN
+        ent.instance_variable_set(:@use, :spikeshooter_use)
+      end
+
       def fire_spikeshooter(ent)
         @projectiles ||= []
         laser = (ent.spawnflags & 2) != 0
         superspike = (ent.spawnflags & 1) != 0
+        move_dir = ent.move_dir == Math::Vec3::ORIGIN ? ent.forward_vector : ent.move_dir
         @projectiles << Projectile.new(
           kind: laser ? :laser : (superspike ? :super_spike : :spike),
           position: ent.position,
-          velocity: ent.forward_vector * (laser ? 600.0 : 500.0),
+          velocity: move_dir * (laser ? 600.0 : 500.0),
           damage: laser ? 15 : (superspike ? 18 : 9),
           damage_variance: nil,
           radius_damage: nil,

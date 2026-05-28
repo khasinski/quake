@@ -1140,6 +1140,25 @@ class BrushEntitiesTest < Minitest::Test
     refute brush.damage_brush_entity(door, 1.0, activator: door)
   end
 
+  def test_secret_door_no_shoot_flag_keeps_quake_damage_enabled_while_active
+    door = entity(
+      "classname" => "func_door_secret",
+      "model" => "*1",
+      "spawnflags" => "8"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {}
+    )
+
+    assert brush.damage_brush_entity(door, 1.0, activator: door)
+
+    assert_equal :opening, door.state
+    assert_equal 10_000.0, door.health
+    assert_equal 1, door.instance_variable_get(:@takedamage)
+    assert_equal :fd_secret_use, door.instance_variable_get(:@th_pain)
+    refute door.instance_variable_get(:@shot_disabled)
+  end
+
   def test_secret_door_target_activation_clears_message_and_fires_targets
     door = entity(
       "classname" => "func_door_secret",

@@ -774,7 +774,12 @@ module Quake
             end
           end
         when STATE_OPEN
-          ent.think_time -= dt
+          model = @level.models[ent.model_index]
+          if model && on_top_of?(ent, model, player_pos)
+            ent.think_time = 1.0
+          else
+            ent.think_time -= dt
+          end
           if ent.think_time <= 0
             ent.state = STATE_CLOSING
           end

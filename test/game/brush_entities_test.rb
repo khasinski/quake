@@ -1047,6 +1047,29 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal 3.0, plat.think_time
   end
 
+  def test_platform_delays_going_down_while_player_stands_on_top_like_quake
+    plat = entity(
+      "classname" => "func_plat",
+      "model" => "*1",
+      "origin" => "0 0 128",
+      "speed" => "56"
+    )
+    brush = Quake::Game::BrushEntities.new([plat], level_with_model(size: Vec3.new(64.0, 64.0, 64.0)), {})
+
+    brush.update(0.1, Vec3.new(32.0, 32.0, 136.0))
+    brush.update(1.0, Vec3.new(32.0, 32.0, 136.0))
+    assert_equal :open, plat.state
+
+    brush.update(2.5, Vec3.new(32.0, 32.0, 200.0))
+
+    assert_equal :open, plat.state
+    assert_in_delta 1.0, plat.think_time
+
+    brush.update(1.0, Vec3.new(256.0, 256.0, 256.0))
+
+    assert_equal :closing, plat.state
+  end
+
   def test_platform_uses_quake_sounds_key_for_noises
     default_plat = entity("classname" => "func_plat", "model" => "*1")
     base_plat = entity("classname" => "func_plat", "model" => "*2", "sounds" => "1")

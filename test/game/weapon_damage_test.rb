@@ -1604,6 +1604,28 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 1, particles.explosions.size
     assert_empty engine.instance_variable_get(:@projectiles)
     refute blocker.removed?
+    assert_nil blocker.instance_variable_get(:@deathtype)
+  end
+
+  def test_rocket_projectile_sets_quake_deathtype_on_positive_health_blocker
+    engine = build_engine
+    blocker = Quake::Entity.new(
+      "classname" => "func_wall",
+      "origin" => "40 0 16",
+      "health" => "25"
+    )
+    blocker.instance_variable_set(:@solid, 2)
+    blocker.instance_variable_set(:@takedamage, 0)
+    engine.instance_variable_set(:@entities, [blocker])
+
+    engine.send(:fire_rocket, rocket_event)
+    engine.stub(:rand, 0.0) do
+      engine.send(:update_projectiles, 0.1)
+    end
+
+    assert_equal 25.0, blocker.health
+    assert_equal "rocket", blocker.instance_variable_get(:@deathtype)
+    assert_empty engine.instance_variable_get(:@projectiles)
   end
 
   def test_rocket_projectile_world_impact_does_not_apply_radius_damage_through_wall

@@ -2338,7 +2338,7 @@ module Quake
 
       def explode_projectile(projectile, position, direct_hit: nil)
         explosion_inflictor = projectile.with(position: position)
-        if direct_hit && projectile.kind == :rocket
+        if direct_hit && projectile.kind == :rocket && direct_hit.health.to_f.nonzero?
           direct_damage = projectile.damage + rand * projectile.damage_variance.to_f
           direct_hit.instance_variable_set(:@deathtype, "rocket")
           damage_entity(

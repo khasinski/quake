@@ -2085,6 +2085,81 @@ class EngineTest < Minitest::Test
     assert_in_delta ::Math.sin(0.5) * 0.1, camera.roll, 0.0001
   end
 
+  def test_sync_camera_drifts_pitch_toward_quake_idealpitch
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player.on_ground = true
+    player.instance_variable_set(:@pitch, 20.0)
+    camera = Quake::Camera.new
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, Quake::Game::PlayerState.new)
+    engine.instance_variable_set(:@camera, camera)
+    engine.instance_variable_set(:@view_idealpitch, 0.0)
+    engine.instance_variable_set(:@view_pitch_velocity, 500.0)
+    engine.instance_variable_set(:@view_pitch_nodrift, false)
+    engine.instance_variable_set(:@view_frame_dt, 0.02)
+
+    engine.send(:sync_camera)
+
+    assert_in_delta 10.0, player.pitch, 0.0001
+    assert_in_delta 10.0, camera.pitch, 0.0001
+    assert_in_delta 510.0, engine.instance_variable_get(:@view_pitch_velocity), 0.0001
+  end
+
+  def test_sync_camera_clamps_quake_pitch_drift_at_idealpitch
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player.on_ground = true
+    player.instance_variable_set(:@pitch, 3.0)
+    camera = Quake::Camera.new
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, Quake::Game::PlayerState.new)
+    engine.instance_variable_set(:@camera, camera)
+    engine.instance_variable_set(:@view_idealpitch, 0.0)
+    engine.instance_variable_set(:@view_pitch_velocity, 500.0)
+    engine.instance_variable_set(:@view_pitch_nodrift, false)
+    engine.instance_variable_set(:@view_frame_dt, 0.02)
+
+    engine.send(:sync_camera)
+
+    assert_equal 0.0, player.pitch
+    assert_equal 0.0, camera.pitch
+    assert_equal 0.0, engine.instance_variable_get(:@view_pitch_velocity)
+  end
+
+  def test_quake_pitch_drift_starts_after_forward_move_threshold
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player.on_ground = true
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@keys, { SDL::SCANCODE_W => true })
+    engine.instance_variable_set(:@view_pitch_nodrift, true)
+    engine.instance_variable_set(:@view_pitch_velocity, 0.0)
+    engine.instance_variable_set(:@view_pitch_driftmove, 0.14)
+    engine.instance_variable_set(:@view_frame_dt, 0.02)
+    engine.game_time = 1.0
+
+    engine.send(:drift_view_pitch)
+
+    refute engine.instance_variable_get(:@view_pitch_nodrift)
+    assert_equal 500.0, engine.instance_variable_get(:@view_pitch_velocity)
+    assert_equal 0.0, engine.instance_variable_get(:@view_pitch_driftmove)
+  end
+
+  def test_quake_pitch_drift_stops_when_airborne
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player.on_ground = false
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@view_pitch_velocity, 500.0)
+    engine.instance_variable_set(:@view_pitch_driftmove, 0.2)
+
+    engine.send(:drift_view_pitch)
+
+    assert_equal 0.0, engine.instance_variable_get(:@view_pitch_velocity)
+    assert_equal 0.0, engine.instance_variable_get(:@view_pitch_driftmove)
+  end
+
   def test_sync_camera_applies_quake_movement_view_roll
     engine = Quake::Game::Engine.allocate
     player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN, yaw: 0.0)

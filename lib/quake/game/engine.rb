@@ -123,6 +123,11 @@ module Quake
         @view_oldz = 0.0
         @view_frame_dt = 0.0
         @view_idle_scale = 0.0
+        @view_idealpitch = 0.0
+        @view_pitch_velocity = 0.0
+        @view_pitch_nodrift = true
+        @view_pitch_driftmove = 0.0
+        @view_pitch_laststop = 0.0
         @jump_flag = 0.0
         @game_time = 0.0
       end
@@ -153,6 +158,11 @@ module Quake
         @view_oldz = 0.0
         @view_frame_dt = 0.0
         @view_idle_scale = 0.0
+        @view_idealpitch = 0.0
+        @view_pitch_velocity = 0.0
+        @view_pitch_nodrift = true
+        @view_pitch_driftmove = 0.0
+        @view_pitch_laststop = 0.0
         @attack_finished = @game_time
         @jump_flag = 0.0
         setup_misc_entities
@@ -473,6 +483,8 @@ module Quake
       VIEW_IDLE_YAW_LEVEL = 0.3
       VIEW_IDLE_ROLL_LEVEL = 0.1
       VIEW_IDLE_PITCH_LEVEL = 0.3
+      VIEW_CENTER_MOVE = 0.15
+      VIEW_CENTER_SPEED = 500.0
       WEAPON_PUNCH_DECAY = 10.0
       WEAPON_PUNCH_ANGLES = {
         small: Math::Vec3.new(-2.0, 0.0, 0.0),
@@ -1042,6 +1054,7 @@ module Quake
       end
 
       def sync_camera
+        drift_view_pitch
         eye = player_eye_position
         bob = @viewmodel ? @viewmodel.bob : 0.0
         punch = current_weapon_punch_angle
@@ -1103,6 +1116,67 @@ module Quake
           scale * ::Math.sin(time * VIEW_IDLE_YAW_CYCLE) * VIEW_IDLE_YAW_LEVEL,
           scale * ::Math.sin(time * VIEW_IDLE_ROLL_CYCLE) * VIEW_IDLE_ROLL_LEVEL
         )
+      end
+
+      def start_pitch_drift
+        return if @view_pitch_laststop.to_f == @game_time.to_f
+        return unless @view_pitch_nodrift || @view_pitch_velocity.to_f.zero?
+
+        @view_pitch_velocity = VIEW_CENTER_SPEED
+        @view_pitch_nodrift = false
+        @view_pitch_driftmove = 0.0
+      end
+
+      def stop_pitch_drift
+        @view_pitch_laststop = @game_time.to_f
+        @view_pitch_nodrift = true
+        @view_pitch_velocity = 0.0
+      end
+
+      def drift_view_pitch
+        return unless @player
+        unless @player.on_ground
+          @view_pitch_driftmove = 0.0
+          @view_pitch_velocity = 0.0
+          return
+        end
+
+        if @view_pitch_nodrift
+          if forward_move_pressed?
+            @view_pitch_driftmove = @view_pitch_driftmove.to_f + @view_frame_dt.to_f
+            start_pitch_drift if @view_pitch_driftmove > VIEW_CENTER_MOVE
+          else
+            @view_pitch_driftmove = 0.0
+          end
+          return
+        end
+
+        delta = @view_idealpitch.to_f - @player.pitch.to_f
+        if delta.zero?
+          @view_pitch_velocity = 0.0
+          return
+        end
+
+        move = @view_frame_dt.to_f * @view_pitch_velocity.to_f
+        @view_pitch_velocity = @view_pitch_velocity.to_f + @view_frame_dt.to_f * VIEW_CENTER_SPEED
+        if delta.positive?
+          if move > delta
+            @view_pitch_velocity = 0.0
+            move = delta
+          end
+          @player.instance_variable_set(:@pitch, @player.pitch + move)
+        else
+          if move > -delta
+            @view_pitch_velocity = 0.0
+            move = -delta
+          end
+          @player.instance_variable_set(:@pitch, @player.pitch - move)
+        end
+      end
+
+      def forward_move_pressed?
+        keys = @keys || {}
+        keys[SDL::SCANCODE_W] || keys[SDL::SCANCODE_S]
       end
 
       def viewmodel_camera

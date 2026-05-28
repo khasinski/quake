@@ -1583,6 +1583,7 @@ module Quake
           ent.instance_variable_set(:@th_pain, :sub_null)
         end
         calculate_secret_door_destinations(ent)
+        play_brush_noise(ent, :@noise1)
         start_secret_move(ent, :move1, ent.instance_variable_get(:@secret_dest1))
       end
 
@@ -1642,6 +1643,7 @@ module Quake
         ent.instance_variable_set(:@secret_phase, phase)
         ent.instance_variable_set(:@open_pos, target)
         ent.instance_variable_set(:@move_fraction, 0.0)
+        play_brush_noise(ent, :@noise2)
         ent.state = STATE_OPENING
       end
 
@@ -1650,12 +1652,15 @@ module Quake
         when :move1
           ent.state = :secret_pause1
           ent.think_time = 1.0
+          play_brush_noise(ent, :@noise3)
         when :move2
           ent.state = STATE_OPEN
           ent.think_time = ent.wait
+          play_brush_noise(ent, :@noise3)
         when :move3
           ent.state = :secret_pause2
           ent.think_time = 1.0
+          play_brush_noise(ent, :@noise3)
         when :move4
           ent.state = STATE_CLOSED
           if secret_door_shootable?(ent)
@@ -1665,6 +1670,7 @@ module Quake
             ent.instance_variable_set(:@th_die, :fd_secret_use)
             ent.instance_variable_set(:@shot_disabled, false)
           end
+          play_brush_noise(ent, :@noise3)
         end
       end
 

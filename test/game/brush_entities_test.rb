@@ -1304,6 +1304,42 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal :fd_secret_use, door.instance_variable_get(:@th_die)
   end
 
+  def test_secret_door_plays_quake_latch_winch_and_close_noises
+    door = entity(
+      "classname" => "func_door_secret",
+      "model" => "*1",
+      "angle" => "0",
+      "sounds" => "1",
+      "wait" => "0.5"
+    )
+    sound_events = TriggerSoundEvents.new
+    brush = Quake::Game::BrushEntities.new(
+      [door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {},
+      sound_events: sound_events
+    )
+
+    assert brush.damage_brush_entity(door, 1.0, activator: door)
+    brush.update(0.32, Vec3::ORIGIN)
+    brush.update(1.0, Vec3::ORIGIN)
+    brush.update(1.28, Vec3::ORIGIN)
+    brush.update(0.5, Vec3::ORIGIN)
+    brush.update(1.28, Vec3::ORIGIN)
+    brush.update(1.0, Vec3::ORIGIN)
+    brush.update(0.32, Vec3::ORIGIN)
+
+    assert_equal [
+      "doors/latch2.wav",
+      "doors/winch2.wav",
+      "doors/drclos4.wav",
+      "doors/winch2.wav",
+      "doors/drclos4.wav",
+      "doors/winch2.wav",
+      "doors/drclos4.wav",
+      "doors/winch2.wav",
+      "doors/drclos4.wav"
+    ], sound_events.trigger_sounds
+  end
+
   def test_secret_door_blocked_applies_quake_damage_without_reversing
     door = entity(
       "classname" => "func_door_secret",

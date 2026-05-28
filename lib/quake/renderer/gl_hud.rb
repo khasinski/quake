@@ -15,6 +15,7 @@ module Quake
       VIRTUAL_HEIGHT = 200
       SBAR_HEIGHT    = 24  # status bar height
       DIGIT_WIDTH    = 24  # big number digit width
+      CHAR_SIZE      = 8
       WEAPON_ICONS = [
         [:shotgun, "shotgun"],
         [:super_shotgun, "sshotgun"],
@@ -32,6 +33,7 @@ module Quake
         [:powerup, :biosuit, "sb_suit"],
         [:powerup, :quad, "sb_quad"]
       ].freeze
+      INVENTORY_AMMO_TYPES = %i[shells nails rockets cells].freeze
 
       def initialize(wad, palette, screen_width, screen_height)
         @wad = wad
@@ -146,6 +148,7 @@ module Quake
           draw_pic(index * 24, SBAR_HEIGHT, "#{variant}_#{icon}")
         end
 
+        draw_inventory_ammo(ps)
         draw_inventory_items(ps, time: time)
         draw_sigils(ps)
       end
@@ -158,6 +161,19 @@ module Quake
         end
 
         ps.current_weapon == weapon ? "inv2" : "inv"
+      end
+
+      def draw_inventory_ammo(ps)
+        INVENTORY_AMMO_TYPES.each_with_index do |ammo_type, index|
+          num = format("%3i", ps.ammo.fetch(ammo_type, 0))
+          3.times do |digit_index|
+            ch = num[digit_index]
+            next if ch == " "
+
+            x = ((6 * index) + digit_index + 1) * CHAR_SIZE - 2
+            draw_character(x, SBAR_HEIGHT + 16, 18 + ch.ord - "0".ord)
+          end
+        end
       end
 
       def draw_inventory_items(ps, time: 0.0)
@@ -185,6 +201,28 @@ module Quake
 
           draw_pic(288 + (index * 8), SBAR_HEIGHT, "sb_sigil#{index + 1}")
         end
+      end
+
+      def draw_character(x, y, num)
+        return if num == 32
+
+        tex = @textures["conchars"]
+        return unless tex
+
+        num &= 255
+        row = num >> 4
+        col = num & 15
+        step = 1.0 / 16.0
+        s = col * step
+        t = row * step
+
+        GL.BindTexture(GL::TEXTURE_2D, tex[:id])
+        GL.Begin(GL::QUADS)
+        GL.TexCoord2f(s, t); GL.Vertex2f(x, y + CHAR_SIZE)
+        GL.TexCoord2f(s + step, t); GL.Vertex2f(x + CHAR_SIZE, y + CHAR_SIZE)
+        GL.TexCoord2f(s + step, t + step); GL.Vertex2f(x + CHAR_SIZE, y)
+        GL.TexCoord2f(s, t + step); GL.Vertex2f(x, y)
+        GL.End
       end
 
       # Draw a right-justified number using big digit graphics.
@@ -247,6 +285,8 @@ module Quake
       end
 
       def upload_hud_graphics
+        upload_charset
+
         # Status bar background
         upload_wad_pic("sbar")
 
@@ -311,6 +351,29 @@ module Quake
         GL.TexParameteri(GL::TEXTURE_2D, GL::TEXTURE_WRAP_T, GL::CLAMP_TO_EDGE)
 
         @textures[name] = { id: tex_id, width: qpic.width, height: qpic.height }
+      end
+
+      def upload_charset
+        return unless @wad.list.include?("conchars")
+
+        pixels = @wad.read("conchars").dup
+        pixels = pixels.bytes.map { |idx| idx.zero? ? 255 : idx }.pack("C*")
+        rgba = @palette.indexed_to_rgba(pixels)
+
+        buf = "\0" * 4
+        GL.GenTextures(1, buf)
+        tex_id = buf.unpack1("V")
+
+        GL.BindTexture(GL::TEXTURE_2D, tex_id)
+        GL.TexImage2D(GL::TEXTURE_2D, 0, GL::RGBA,
+                      128, 128, 0,
+                      GL::RGBA, GL::UNSIGNED_BYTE, rgba)
+        GL.TexParameteri(GL::TEXTURE_2D, GL::TEXTURE_MIN_FILTER, GL::NEAREST)
+        GL.TexParameteri(GL::TEXTURE_2D, GL::TEXTURE_MAG_FILTER, GL::NEAREST)
+        GL.TexParameteri(GL::TEXTURE_2D, GL::TEXTURE_WRAP_S, GL::CLAMP_TO_EDGE)
+        GL.TexParameteri(GL::TEXTURE_2D, GL::TEXTURE_WRAP_T, GL::CLAMP_TO_EDGE)
+
+        @textures["conchars"] = { id: tex_id, width: 128, height: 128 }
       end
     end
   end

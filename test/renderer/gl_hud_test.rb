@@ -36,6 +36,23 @@ class GLHudTest < Minitest::Test
     assert_includes hud.pics, [48, 24, "inv2_nailgun"]
   end
 
+  def test_draw_inventory_uses_quake_small_ammo_count_positions
+    hud = TestHud.new
+    player_state = Quake::Game::PlayerState.new
+    player_state.ammo[:shells] = 25
+    player_state.ammo[:nails] = 100
+    player_state.ammo[:rockets] = 7
+
+    hud.draw_test_sbar(player_state, time: 20.0)
+
+    assert_includes hud.chars, [14, 40, 20]
+    assert_includes hud.chars, [22, 40, 23]
+    assert_includes hud.chars, [54, 40, 19]
+    assert_includes hud.chars, [62, 40, 18]
+    assert_includes hud.chars, [70, 40, 18]
+    assert_includes hud.chars, [118, 40, 25]
+  end
+
   def test_draw_inventory_uses_quake_key_and_powerup_item_positions
     hud = TestHud.new
     player_state = Quake::Game::PlayerState.new
@@ -157,10 +174,11 @@ class GLHudTest < Minitest::Test
   end
 
   class TestHud < Quake::Renderer::GLHud
-    attr_reader :pics
+    attr_reader :pics, :chars
 
     def initialize
       @pics = []
+      @chars = []
       @textures = {}
     end
 
@@ -172,6 +190,10 @@ class GLHudTest < Minitest::Test
 
     def draw_pic(x, y, name)
       @pics << [x, y, name]
+    end
+
+    def draw_character(x, y, num)
+      @chars << [x, y, num]
     end
   end
 end

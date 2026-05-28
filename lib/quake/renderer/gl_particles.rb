@@ -201,19 +201,9 @@ module Quake
         end
       end
 
-      # Blood spurt
+      # QuakeWorld TE_BLOOD uses R_RunParticleEffect with blood palette color 73.
       def blood(pos, count: 20)
-        count.times do
-          color_idx = 67 + (rand * 4).to_i # dark red palette range
-          color = @palette.rgb(color_idx)
-          emit(
-            x: pos.x, y: pos.y, z: pos.z,
-            vx: (rand * 128) - 64, vy: (rand * 128) - 64, vz: (rand * 128) - 64,
-            r: color[0] / 255.0, g: color[1] / 255.0, b: color[2] / 255.0,
-            life: 0.5 + rand * 0.3,
-            gravity_scale: 1.0
-          )
-        end
+        run_particle_effect(pos, color: 73, count: count)
       end
 
       # Quake R_RunParticleEffect: used by gunshots and spike impact puffs.

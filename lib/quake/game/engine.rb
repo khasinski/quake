@@ -918,6 +918,7 @@ module Quake
             setup_trap_spikeshooter(ent)
             ent.wait = 1.0 unless ent.wait.positive?
             ent.think_time = @game_time + ent["nextthink"].to_f + ent.wait
+            ent.instance_variable_set(:@think, :shooter_think)
           when "misc_fireball"
             setup_fireball_emitter(ent)
           when "misc_noisemaker"
@@ -1289,6 +1290,7 @@ module Quake
 
         fire_spikeshooter(ent)
         ent.think_time = @game_time + ent.wait
+        ent.instance_variable_set(:@think, :shooter_think)
       end
 
       def setup_trap_spikeshooter(ent)

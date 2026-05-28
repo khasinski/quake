@@ -668,6 +668,7 @@ class WeaponDamageTest < Minitest::Test
     engine.send(:setup_misc_entities)
 
     assert_equal :spikeshooter_use, shooter.instance_variable_get(:@use)
+    assert_equal :shooter_think, shooter.instance_variable_get(:@think)
 
     engine.game_time = 0.74
     engine.send(:update_triggered_misc_entities)
@@ -680,6 +681,7 @@ class WeaponDamageTest < Minitest::Test
     assert_equal :spike, projectile.kind
     assert_in_delta 500.0, projectile.velocity.y
     assert_in_delta 1.25, shooter.think_time
+    assert_equal :shooter_think, shooter.instance_variable_get(:@think)
 
     engine.game_time = 1.25
     engine.send(:update_triggered_misc_entities)

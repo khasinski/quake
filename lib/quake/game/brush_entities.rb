@@ -1333,7 +1333,10 @@ module Quake
 
       def fire_use_targets(killtarget, target, activator:, message: nil, source_noise: nil)
         centerprint_use_message(activator, message, source_noise: source_noise)
-        remove_killtargets(killtarget) if killtarget
+        if killtarget && !killtarget.empty?
+          remove_killtargets(killtarget)
+          return
+        end
         fire_targets(target, activator: activator) if target
       end
 

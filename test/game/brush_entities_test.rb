@@ -2259,6 +2259,34 @@ class BrushEntitiesTest < Minitest::Test
     assert victim.instance_variable_get(:@touch_disabled)
   end
 
+  def test_use_targets_with_killtarget_returns_before_firing_target_like_quake
+    trigger = entity(
+      "classname" => "trigger_relay",
+      "killtarget" => "remove_me",
+      "target" => "door1"
+    )
+    victim = entity(
+      "classname" => "trigger_once",
+      "model" => "*1",
+      "targetname" => "remove_me"
+    )
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*2",
+      "targetname" => "door1"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [trigger, victim, door], level_with_models(2, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger, victim, door])
+    )
+
+    brush.use_targets(trigger, activator: trigger)
+
+    assert victim.instance_variable_get(:@removed)
+    refute door.instance_variable_get(:@triggered)
+    assert_equal :idle, door.state
+  end
+
   def test_trigger_relay_records_quake_sub_use_targets_callback
     relay = entity(
       "classname" => "trigger_relay",

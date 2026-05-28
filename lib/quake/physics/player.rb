@@ -15,6 +15,10 @@ module Quake
       EDGE_FRICTION = 2.0
       STOP_SPEED    = 100.0
       MAX_SPEED     = 320.0
+      FORWARD_SPEED = 200.0
+      BACK_SPEED    = 200.0
+      SIDE_SPEED    = 350.0
+      UP_SPEED      = 200.0
       ACCELERATE    = 10.0
       AIR_ACCELERATE = 10.0
       JUMP_SPEED    = 270.0
@@ -203,23 +207,23 @@ module Quake
         # applies water friction and accelerates toward that wish velocity.
         swim_wish = Math::Vec3::ORIGIN
         if keys[SDL::SCANCODE_W]
-          swim_wish = swim_wish + forward * MAX_SPEED
+          swim_wish = swim_wish + forward * FORWARD_SPEED
         end
         if keys[SDL::SCANCODE_S]
-          swim_wish = swim_wish - forward * MAX_SPEED
+          swim_wish = swim_wish - forward * BACK_SPEED
         end
         if keys[SDL::SCANCODE_D]
-          swim_wish = swim_wish + right * MAX_SPEED
+          swim_wish = swim_wish + right * SIDE_SPEED
         end
         if keys[SDL::SCANCODE_A]
-          swim_wish = swim_wish - right * MAX_SPEED
+          swim_wish = swim_wish - right * SIDE_SPEED
         end
 
         if swim_wish == Math::Vec3::ORIGIN && !keys[SDL::SCANCODE_SPACE] && !keys[SDL::SCANCODE_C]
           swim_wish = Math::Vec3.new(0.0, 0.0, -60.0)
         else
-          swim_wish = Math::Vec3.new(swim_wish.x, swim_wish.y, swim_wish.z + MAX_SPEED) if keys[SDL::SCANCODE_SPACE]
-          swim_wish = Math::Vec3.new(swim_wish.x, swim_wish.y, swim_wish.z - MAX_SPEED) if keys[SDL::SCANCODE_C]
+          swim_wish = Math::Vec3.new(swim_wish.x, swim_wish.y, swim_wish.z + UP_SPEED) if keys[SDL::SCANCODE_SPACE]
+          swim_wish = Math::Vec3.new(swim_wish.x, swim_wish.y, swim_wish.z - UP_SPEED) if keys[SDL::SCANCODE_C]
         end
 
         wish_len = swim_wish.length

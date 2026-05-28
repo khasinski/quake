@@ -23,6 +23,22 @@ class PlayerTest < Minitest::Test
     assert_equal Vec3.new(0.0, 0.0, -42.0), player.velocity
   end
 
+  def test_water_move_forward_uses_quake_client_forward_speed
+    player = Quake::Physics::Player.new(position: Vec3::ORIGIN)
+
+    player.send(:water_move, 0.1, Vec3::ORIGIN, 0.0, { SDL::SCANCODE_W => true }, nil)
+
+    assert_equal Vec3.new(140.0, 0.0, 0.0), player.velocity
+  end
+
+  def test_water_move_up_uses_quake_client_up_speed
+    player = Quake::Physics::Player.new(position: Vec3::ORIGIN)
+
+    player.send(:water_move, 0.1, Vec3::ORIGIN, 0.0, { SDL::SCANCODE_SPACE => true }, nil)
+
+    assert_equal Vec3.new(0.0, 0.0, 140.0), player.velocity
+  end
+
   def test_air_accelerate_uses_quake_acceleration_with_thirty_unit_cap
     player = Quake::Physics::Player.new(position: Vec3::ORIGIN)
 

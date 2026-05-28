@@ -772,6 +772,21 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 20, particles.bloods.first.fetch(:count)
   end
 
+  def test_axe_damage_uses_quake_deathmatch_four_base_damage
+    engine = build_engine
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "48 0 0",
+      "health" => "100"
+    )
+    engine.deathmatch = 4
+    engine.instance_variable_set(:@entities, [target])
+
+    engine.send(:fire_axe, axe_event)
+
+    assert_equal 25.0, target.health
+  end
+
   def test_axe_viewmodel_uses_quake_primary_attack_frame_variants
     engine = build_engine
     viewmodel = FakeViewmodel.new
@@ -807,6 +822,22 @@ class WeaponDamageTest < Minitest::Test
     engine.send(:fire_axe, axe_event)
 
     assert_equal 20.0, target.health
+  end
+
+  def test_quad_powerup_multiplies_player_damage_by_eight_in_deathmatch_four
+    engine = build_engine
+    engine.deathmatch = 4
+    engine.instance_variable_get(:@player_state).add_powerup(:quad, game_time: 0.0)
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "48 0 0",
+      "health" => "700"
+    )
+    engine.instance_variable_set(:@entities, [target])
+
+    engine.send(:fire_axe, axe_event)
+
+    assert_equal 100.0, target.health
   end
 
   def test_expired_quad_powerup_does_not_multiply_damage

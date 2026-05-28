@@ -1946,7 +1946,8 @@ module Quake
           impact = hit_pos - dir * 4.0
           if ent.damageable?
             ent.instance_variable_set(:@axhitme, 1)
-            damage_entity(ent, player_damage(event.damage), attacker: @player_state, inflictor: @player)
+            damage = deathmatch.to_i > 3 ? 75 : event.damage
+            damage_entity(ent, player_damage(damage), attacker: @player_state, inflictor: @player)
             @particles&.blood(impact, count: 20)
           else
             @sound_events&.on_player(:axe_wall_hit)
@@ -3573,7 +3574,11 @@ module Quake
       end
 
       def player_damage(amount)
-        multiplier = @player_state&.powerup_active?(:quad, game_time: @game_time) ? 4.0 : 1.0
+        multiplier = if @player_state&.powerup_active?(:quad, game_time: @game_time)
+                       deathmatch.to_i == 4 ? 8.0 : 4.0
+                     else
+                       1.0
+                     end
         amount * multiplier
       end
 

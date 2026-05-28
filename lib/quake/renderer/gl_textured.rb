@@ -129,7 +129,7 @@ module Quake
 
         # Pass 2: multiply lightmap on top
         GL.Enable(GL::BLEND)
-        GL.BlendFunc(GL::ZERO, GL::SRC_COLOR) # dst = dst * src (multiply)
+        GL.BlendFunc(GL::SRC_ALPHA, GL::ONE_MINUS_SRC_ALPHA)
         GL.DepthMask(GL::FALSE)
         GL.DepthFunc(GL::LEQUAL)
         GL.TexEnvi(GL::TEXTURE_ENV, GL::TEXTURE_ENV_MODE, GL::REPLACE)

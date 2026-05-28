@@ -135,7 +135,7 @@ module Quake
 
         # Pass 2: lightmap multiply
         GL.Enable(GL::BLEND)
-        GL.BlendFunc(GL::ZERO, GL::SRC_COLOR)
+        GL.BlendFunc(GL::SRC_ALPHA, GL::ONE_MINUS_SRC_ALPHA)
         GL.DepthMask(GL::FALSE)
         GL.DepthFunc(GL::LEQUAL)
 

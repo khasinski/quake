@@ -292,10 +292,7 @@ module Quake
             dst_x = info.s_offset + col
             dst_y = info.t_offset + row
             dst_idx = (dst_y * LIGHTMAP_BLOCK_WIDTH + dst_x) * 4
-            pixels.setbyte(dst_idx, val)
-            pixels.setbyte(dst_idx + 1, val)
-            pixels.setbyte(dst_idx + 2, val)
-            pixels.setbyte(dst_idx + 3, 255)
+            pixels.setbyte(dst_idx + 3, val)
           end
         end
       end

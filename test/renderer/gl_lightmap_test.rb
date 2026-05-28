@@ -25,10 +25,10 @@ class GLLightmapTest < Minitest::Test
     lightmap.send(:build_face_lightmap, level.faces.first, 0)
 
     pixels = lightmap.instance_variable_get(:@block_pixels).first
-    assert_equal 194, pixels.getbyte(0)
-    assert_equal 194, pixels.getbyte(1)
-    assert_equal 194, pixels.getbyte(2)
-    assert_equal 255, pixels.getbyte(3)
+    assert_equal 0, pixels.getbyte(0)
+    assert_equal 0, pixels.getbyte(1)
+    assert_equal 0, pixels.getbyte(2)
+    assert_equal 194, pixels.getbyte(3)
   end
 
   def test_build_face_lightmap_uses_supplied_quake_lightstyle_maps
@@ -39,7 +39,7 @@ class GLLightmapTest < Minitest::Test
     lightmap.send(:build_face_lightmap, level.faces.first, 0)
 
     pixels = lightmap.instance_variable_get(:@block_pixels).first
-    assert_equal 255, pixels.getbyte(0)
+    assert_equal 255, pixels.getbyte(3)
   end
 
   def test_update_rebuilds_lightmap_when_quake_style_animation_changes
@@ -48,11 +48,11 @@ class GLLightmapTest < Minitest::Test
     lightmap.send(:allocate_block)
     lightmap.send(:build_face_lightmap, level.faces.first, 0)
     pixels = lightmap.instance_variable_get(:@block_pixels).first
-    assert_equal 235, pixels.getbyte(0)
+    assert_equal 235, pixels.getbyte(3)
 
     assert lightmap.update(0.2)
 
-    assert_equal 233, pixels.getbyte(0)
+    assert_equal 233, pixels.getbyte(3)
   end
 
   def test_update_applies_changed_toggle_lightstyle_maps
@@ -61,11 +61,11 @@ class GLLightmapTest < Minitest::Test
     lightmap.send(:allocate_block)
     lightmap.send(:build_face_lightmap, level.faces.first, 0)
     pixels = lightmap.instance_variable_get(:@block_pixels).first
-    assert_equal 255, pixels.getbyte(0)
+    assert_equal 255, pixels.getbyte(3)
 
     assert lightmap.update(0.0, lightstyles: supplied_lightstyle(32, "m"))
 
-    assert_equal 235, pixels.getbyte(0)
+    assert_equal 235, pixels.getbyte(3)
   end
 
   def test_build_face_lightmap_inverts_rgba_values_like_glquake_blend_path
@@ -77,10 +77,10 @@ class GLLightmapTest < Minitest::Test
 
     pixels = lightmap.instance_variable_get(:@block_pixels).first
     assert_equal [0, 127, 191, 255], [
-      pixels.getbyte(0),
-      pixels.getbyte(4),
-      pixels.getbyte(512),
-      pixels.getbyte(516)
+      pixels.getbyte(3),
+      pixels.getbyte(7),
+      pixels.getbyte(515),
+      pixels.getbyte(519)
     ]
   end
 

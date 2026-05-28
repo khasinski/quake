@@ -65,7 +65,7 @@ class GLTexturedTest < Minitest::Test
       renderer.send(:render_with_lightmaps, surfaces)
     end
 
-    assert_includes calls, [:blend_func, GL::ZERO, GL::SRC_COLOR]
+    assert_includes calls, [:blend_func, GL::SRC_ALPHA, GL::ONE_MINUS_SRC_ALPHA]
     assert_includes calls, [:depth_mask, GL::FALSE]
     assert_includes calls, [:depth_func, GL::LEQUAL]
     assert_includes calls, [:bind_texture, 99]

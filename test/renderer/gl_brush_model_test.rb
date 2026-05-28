@@ -112,10 +112,44 @@ class GLBrushModelTest < Minitest::Test
     assert_equal [{ miptex_index: 11, time: 1.25, alternate: true }], texture_manager.bound
   end
 
+  def test_lightmap_pass_matches_quake_rgba_blend_state
+    renderer = Quake::Renderer::GLBrushModel.allocate
+    renderer.instance_variable_set(:@level, brush_level)
+    renderer.instance_variable_set(:@texture_manager, FakeTextureManager.new)
+    renderer.instance_variable_set(:@lightmap, FakeLightmap.new)
+    calls = []
+
+    stub_gl_methods(
+      TexEnvi: ->(_target, _name, _param) {},
+      Begin: ->(_mode) {},
+      TexCoord2f: ->(_s, _t) {},
+      Vertex3f: ->(_x, _y, _z) {},
+      End: -> {},
+      Enable: ->(cap) { calls << [:enable, cap] },
+      BlendFunc: ->(src, dst) { calls << [:blend_func, src, dst] },
+      DepthMask: ->(flag) { calls << [:depth_mask, flag] },
+      DepthFunc: ->(func) { calls << [:depth_func, func] },
+      BindTexture: ->(_target, texture) { calls << [:bind_texture, texture] },
+      Disable: ->(cap) { calls << [:disable, cap] }
+    ) do
+      renderer.send(:render_surfaces_with_lightmaps, [surface(flags: 0)], time: 0.0, alternate: false)
+    end
+
+    assert_includes calls, [:blend_func, GL::SRC_ALPHA, GL::ONE_MINUS_SRC_ALPHA]
+    assert_includes calls, [:depth_mask, GL::FALSE]
+    assert_includes calls, [:depth_func, GL::LEQUAL]
+    assert_includes calls, [:bind_texture, 99]
+    assert_includes calls, [:depth_mask, GL::TRUE]
+    assert_includes calls, [:depth_func, GL::LESS]
+  end
+
   private
 
   def brush_level
-    FakeLevel.new([Quake::Bsp::Plane.new(normal: Vec3.new(1.0, 0.0, 0.0), dist: 0.0, type: 0)])
+    FakeLevel.new(
+      [Quake::Bsp::Plane.new(normal: Vec3.new(1.0, 0.0, 0.0), dist: 0.0, type: 0)],
+      [FakeTexinfo.new]
+    )
   end
 
   def surface(miptex_index: 1, flags:)
@@ -134,7 +168,19 @@ class GLBrushModelTest < Minitest::Test
     }
   end
 
-  FakeLevel = Data.define(:planes)
+  FakeLevel = Data.define(:planes, :texinfo)
+  FakeLightmapInfo = Data.define(:gl_texture)
+  FakeTexinfo = Data.define
+
+  class FakeLightmap
+    def face_lightmaps
+      { 0 => FakeLightmapInfo.new(gl_texture: 99) }
+    end
+
+    def lightmap_texcoords(_face_idx, vertex, _texinfo)
+      [vertex.x, vertex.y]
+    end
+  end
 
   class FakeTextureManager
     attr_reader :bound

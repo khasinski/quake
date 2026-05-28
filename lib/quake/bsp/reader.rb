@@ -256,6 +256,9 @@ module Quake
             next nil if raw.nil? || raw.bytesize < 40
             name = raw[0, 16].unpack1("Z16")
             width, height = raw[16, 8].unpack("V2")
+            if (width & 15) != 0 || (height & 15) != 0
+              raise "Texture #{name} is not 16 aligned"
+            end
             mip_offsets = raw[24, 16].unpack("V4")
             # Extract mip level 0 pixel data (8-bit indexed)
             pixel_offset = ofs + mip_offsets[0]

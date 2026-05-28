@@ -94,6 +94,7 @@ class BspReaderTest < Minitest::Test
 end
 
 class BspReaderValidationTest < Minitest::Test
+  LUMP_TEXTURES = Quake::Bsp::Reader::LUMP_TEXTURES
   LUMP_VERTICES = Quake::Bsp::Reader::LUMP_VERTICES
   LUMP_MODELS = Quake::Bsp::Reader::LUMP_MODELS
   LUMP_MARKSURFACES = Quake::Bsp::Reader::LUMP_MARKSURFACES
@@ -126,6 +127,16 @@ class BspReaderValidationTest < Minitest::Test
     assert_equal Quake::Math::Vec3.new(41.0, 51.0, 61.0), level.models.first.maxs
   end
 
+  def test_rejects_non_16_aligned_texture_dimensions_like_quake
+    error = assert_raises(RuntimeError) do
+      Quake::Bsp::Reader.new(
+        bsp_with_lump(LUMP_TEXTURES, texture_lump(width: 15, height: 16))
+      ).parse
+    end
+
+    assert_match(/not 16 aligned/, error.message)
+  end
+
   private
 
   def bsp_with_lump(index, bytes)
@@ -146,5 +157,18 @@ class BspReaderValidationTest < Minitest::Test
       0, 0, 0, 0,
       0, 0, 0
     ].pack("e9l<7")
+  end
+
+  def texture_lump(width:, height:, name: "badtex")
+    texture_offset = 8
+    mip_offsets = [40, 40 + width * height, 40, 40]
+    texture = [
+      name,
+      width,
+      height,
+      *mip_offsets
+    ].pack("a16V6") + ("\0" * (width * height))
+
+    [1, texture_offset].pack("l<2") + texture
   end
 end

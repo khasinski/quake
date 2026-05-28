@@ -74,7 +74,8 @@ module Quake
           position: pos,
           yaw: camera.yaw,
           pitch: -camera.pitch,
-          roll: camera.roll
+          roll: camera.roll,
+          view_model: true
         )
 
         GL.DepthRange(0.0, 1.0)

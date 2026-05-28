@@ -514,6 +514,7 @@ module Quake
         setup_bsp_push(ent)
         ent.sounds = 2 if ent.sounds.zero?
         apply_platform_noise(ent)
+        ent.wait = 3.0
         ent.instance_variable_set(:@mangle, ent.angles)
         ent.angles = Math::Vec3::ORIGIN
         ent.instance_variable_set(:@blocked, :plat_crush)

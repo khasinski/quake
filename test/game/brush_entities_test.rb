@@ -876,6 +876,24 @@ class BrushEntitiesTest < Minitest::Test
     assert_vec3 Vec3.new(0.0, 0.0, 72.0), plat.instance_variable_get(:@closed_pos)
   end
 
+  def test_platform_ignores_authored_wait_and_uses_quake_top_delay
+    plat = entity(
+      "classname" => "func_plat",
+      "model" => "*1",
+      "origin" => "0 0 128",
+      "wait" => "9"
+    )
+    brush = Quake::Game::BrushEntities.new([plat], level_with_model(size: Vec3.new(64.0, 64.0, 64.0)), {})
+
+    assert_equal 3.0, plat.wait
+
+    brush.update(0.1, Vec3.new(32.0, 32.0, 136.0))
+    brush.update(1.0, Vec3.new(32.0, 32.0, 136.0))
+
+    assert_equal :open, plat.state
+    assert_equal 3.0, plat.think_time
+  end
+
   def test_platform_uses_quake_sounds_key_for_noises
     default_plat = entity("classname" => "func_plat", "model" => "*1")
     base_plat = entity("classname" => "func_plat", "model" => "*2", "sounds" => "1")

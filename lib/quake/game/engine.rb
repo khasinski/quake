@@ -100,6 +100,7 @@ module Quake
         @pending_changelevel_time = nil
         @current_map = nil
         @projectiles = []
+        @temporary_dynamic_lights = []
         @environment_damage_time = 0.0
         @air_finished = 12.0
         @drown_damage = 2.0
@@ -124,6 +125,7 @@ module Quake
         @entities = EntityParser.parse(@level.entities)
         @target_map = EntityParser.build_target_map(@entities)
         @projectiles = []
+        @temporary_dynamic_lights = []
         @environment_damage_time = 0.0
         @air_finished = @game_time + 12.0
         @drown_damage = 2.0
@@ -439,6 +441,7 @@ module Quake
         end
       end
       DynamicLight = Data.define(:key, :origin, :radius, :minlight, :die)
+      TemporaryDynamicLight = Data.define(:origin, :radius, :minlight, :start_time, :die, :decay)
       WeaponSound = Data.define(:sound)
 
       def build_renderers
@@ -2557,7 +2560,34 @@ module Quake
                           key: 10_000 + index
                         ))
         end
+        @temporary_dynamic_lights = Array(@temporary_dynamic_lights).filter_map do |light|
+          next if light.die < @game_time.to_f
+
+          radius = light.radius.to_f - (@game_time.to_f - light.start_time.to_f) * light.decay.to_f
+          next if radius <= 0.0
+
+          lights << DynamicLight.new(
+            key: 0,
+            origin: light.origin,
+            radius: radius,
+            minlight: light.minlight,
+            die: light.die
+          )
+          light
+        end
         @dynamic_lights = lights
+      end
+
+      def add_temp_explosion_dynamic_light(origin)
+        @temporary_dynamic_lights ||= []
+        @temporary_dynamic_lights << TemporaryDynamicLight.new(
+          origin: origin,
+          radius: 350.0,
+          minlight: 0.0,
+          start_time: @game_time.to_f,
+          die: @game_time.to_f + 0.5,
+          decay: 300.0
+        )
       end
 
       def quake_effect_dynamic_lights(effects, origin:, angles:, key:)
@@ -2780,7 +2810,9 @@ module Quake
           deathtype: projectile_radius_deathtype(projectile)
         )
         play_temp_explosion_sound
-        @particles&.explosion(explosion_effect_position(projectile, position))
+        effect_position = explosion_effect_position(projectile, position)
+        add_temp_explosion_dynamic_light(effect_position)
+        @particles&.explosion(effect_position)
       end
 
       def explosion_effect_position(projectile, position)
@@ -3164,7 +3196,9 @@ module Quake
         ent.classname = "explo_box"
         apply_radius_damage(ent.position, 160.0, ignore: ent, attacker_player: false, attacker: ent, inflictor: ent)
         play_temp_explosion_sound
-        @particles&.explosion(ent.position + Math::Vec3.new(0.0, 0.0, 32.0))
+        effect_position = ent.position + Math::Vec3.new(0.0, 0.0, 32.0)
+        add_temp_explosion_dynamic_light(effect_position)
+        @particles&.explosion(effect_position)
       end
 
       def play_temp_explosion_sound

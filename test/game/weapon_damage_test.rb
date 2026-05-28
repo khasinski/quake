@@ -2140,6 +2140,50 @@ class WeaponDamageTest < Minitest::Test
     assert_equal ["weapons/r_exp3.wav"], sound_events.weapon_sounds
   end
 
+  def test_rocket_explosion_spawns_quake_temp_dynamic_light
+    engine = Quake::Game::Engine.allocate
+    engine.instance_variable_set(:@entities, [])
+    engine.instance_variable_set(:@player, nil)
+    engine.instance_variable_set(:@particles, nil)
+    engine.instance_variable_set(:@sound_events, nil)
+    engine.game_time = 2.0
+    projectile = Quake::Game::Engine::Projectile.new(
+      kind: :rocket,
+      position: Vec3.new(8.0, 0.0, 16.0),
+      velocity: Vec3.new(1000.0, 0.0, 0.0),
+      damage: 100,
+      damage_variance: 20,
+      radius_damage: 120,
+      explode_at: 5.0,
+      model: "progs/missile.mdl",
+      movetype: 9,
+      solid: 2,
+      effects: 0,
+      angles: Vec3::ORIGIN,
+      avelocity: Vec3::ORIGIN,
+      voided: false,
+      owner: nil
+    )
+
+    engine.send(:explode_projectile, projectile, Vec3.new(50.0, 0.0, 16.0))
+    engine.send(:build_dynamic_lights)
+
+    light = engine.dynamic_lights.first
+    assert_equal 0, light.key
+    assert_vec3_in_delta Vec3.new(42.0, 0.0, 16.0), light.origin
+    assert_equal 350.0, light.radius
+    assert_equal 0.0, light.minlight
+    assert_in_delta 2.5, light.die
+
+    engine.game_time = 2.25
+    engine.send(:build_dynamic_lights)
+    assert_equal 275.0, engine.dynamic_lights.first.radius
+
+    engine.game_time = 2.501
+    engine.send(:build_dynamic_lights)
+    assert_empty engine.dynamic_lights
+  end
+
   def test_rocket_splash_applies_quake_half_damage_to_attacker
     engine = build_engine(level: blocked_level)
     sound_events = FakeSoundEvents.new

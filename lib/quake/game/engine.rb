@@ -2574,6 +2574,7 @@ module Quake
       def killed_entity(ent, attacker)
         return unless attacker
 
+        call_entity_die(ent)
         movetype = ent.instance_variable_get(:@movetype)
         return if movetype == MOVETYPE_PUSH || movetype == MOVETYPE_NONE
 
@@ -2600,6 +2601,11 @@ module Quake
         ent.instance_variable_set(:@pain_function, pain)
         ent.instance_variable_set(:@pain_attacker, attacker)
         ent.instance_variable_set(:@pain_damage, damage.to_f)
+      end
+
+      def call_entity_die(ent)
+        die = ent.instance_variable_get(:@th_die)
+        ent.instance_variable_set(:@die_function, die) if die
       end
 
       def same_monster_class?(ent, attacker)

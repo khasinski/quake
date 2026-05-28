@@ -899,16 +899,37 @@ class EngineTest < Minitest::Test
         key: 9
       )
 
-      assert_equal 2, lights.size
-      bright, dim = lights
-      assert_equal Quake::Math::Vec3.new(1.0, 2.0, 19.0), bright.origin
-      assert_equal 400.0, bright.radius
-      assert_equal 0.0, bright.minlight
-      assert_in_delta 5.001, bright.die, 0.000001
+      assert_equal 1, lights.size
+      dim = lights.first
       assert_equal origin, dim.origin
       assert_equal 200.0, dim.radius
       assert_equal 0.0, dim.minlight
       assert_in_delta 5.001, dim.die, 0.000001
+    end
+  end
+
+  def test_quake_effect_dynamic_lights_reuse_entity_key_like_quake
+    engine = Quake::Game::Engine.allocate
+    engine.game_time = 5.0
+    origin = Quake::Math::Vec3.new(1.0, 2.0, 3.0)
+    effects = Quake::Game::Engine::ENTITY_EFFECT_MUZZLEFLASH |
+              Quake::Game::Engine::ENTITY_EFFECT_BRIGHTLIGHT
+
+    engine.stub(:rand, 0.0) do
+      lights = engine.send(
+        :quake_effect_dynamic_lights,
+        effects,
+        origin: origin,
+        angles: Quake::Math::Vec3::ORIGIN,
+        key: 9
+      )
+
+      assert_equal 1, lights.size
+      bright = lights.first
+      assert_equal Quake::Math::Vec3.new(1.0, 2.0, 19.0), bright.origin
+      assert_equal 400.0, bright.radius
+      assert_equal 0.0, bright.minlight
+      assert_in_delta 5.001, bright.die, 0.000001
     end
   end
 

@@ -3141,11 +3141,11 @@ module Quake
       end
 
       def quake_effect_dynamic_lights(effects, origin:, angles:, key:)
-        lights = []
+        light = nil
         effects = effects.to_i
 
         if (effects & ENTITY_EFFECT_MUZZLEFLASH) != 0
-          lights << DynamicLight.new(
+          light = DynamicLight.new(
             key: key,
             origin: origin + Math::Vec3.new(0.0, 0.0, 16.0) + angle_forward(angles) * 18.0,
             radius: 200.0 + quake_effect_light_jitter,
@@ -3155,7 +3155,7 @@ module Quake
         end
 
         if (effects & ENTITY_EFFECT_BRIGHTLIGHT) != 0
-          lights << DynamicLight.new(
+          light = DynamicLight.new(
             key: key,
             origin: origin + Math::Vec3.new(0.0, 0.0, 16.0),
             radius: 400.0 + quake_effect_light_jitter,
@@ -3165,7 +3165,7 @@ module Quake
         end
 
         if (effects & ENTITY_EFFECT_DIMLIGHT) != 0
-          lights << DynamicLight.new(
+          light = DynamicLight.new(
             key: key,
             origin: origin,
             radius: 200.0 + quake_effect_light_jitter,
@@ -3174,7 +3174,7 @@ module Quake
           )
         end
 
-        lights
+        light ? [light] : []
       end
 
       def quake_effect_light_jitter

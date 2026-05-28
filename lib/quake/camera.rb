@@ -25,25 +25,15 @@ module Quake
     end
 
     def forward
-      # Quake: X = forward, Y = left, Z = up
-      # yaw rotates around Z, pitch rotates around Y
-      ry = deg2rad(@yaw)
-      rp = deg2rad(@pitch)
-      cp = ::Math.cos(rp)
-      Math::Vec3.new(
-        ::Math.cos(ry) * cp,
-        ::Math.sin(ry) * cp,
-        -::Math.sin(rp)
-      )
+      quake_angle_vectors.fetch(:forward)
     end
 
     def right
-      ry = deg2rad(@yaw - 90.0)
-      Math::Vec3.new(::Math.cos(ry), ::Math.sin(ry), 0.0)
+      quake_angle_vectors.fetch(:right)
     end
 
     def up
-      Math::Vec3.new(0.0, 0.0, 1.0)
+      quake_angle_vectors.fetch(:up)
     end
 
     def move_forward(dt)
@@ -96,6 +86,25 @@ module Quake
 
     def deg2rad(deg)
       deg * ::Math::PI / 180.0
+    end
+
+    def quake_angle_vectors
+      sy = ::Math.sin(deg2rad(@yaw))
+      cy = ::Math.cos(deg2rad(@yaw))
+      sp = ::Math.sin(deg2rad(@pitch))
+      cp = ::Math.cos(deg2rad(@pitch))
+      sr = ::Math.sin(deg2rad(@roll))
+      cr = ::Math.cos(deg2rad(@roll))
+
+      {
+        forward: Math::Vec3.new(cp * cy, cp * sy, -sp),
+        right: Math::Vec3.new((-sr * sp * cy) + (cr * sy),
+                              (-sr * sp * sy) - (cr * cy),
+                              -sr * cp),
+        up: Math::Vec3.new((cr * sp * cy) + (sr * sy),
+                           (cr * sp * sy) - (sr * cy),
+                           cr * cp)
+      }
     end
   end
 end

@@ -1559,7 +1559,7 @@ module Quake
         ]
         trace_entities = []
 
-        offsets.each do |offset|
+        offsets.each_with_index do |offset, index|
           hit = trace_lightning_damage(src + offset, dst + offset)
           next unless hit
 
@@ -1570,8 +1570,15 @@ module Quake
           next unless ent.damageable?
 
           damage_entity(ent, player_damage(damage), attacker: @player_state, inflictor: @player)
+          apply_direct_lightning_player_kick(ent) if index.zero?
           @particles&.blood(hit_pos, count: 1)
         end
+      end
+
+      def apply_direct_lightning_player_kick(ent)
+        return unless ent.classname == "player"
+
+        ent.velocity = Math::Vec3.new(ent.velocity.x, ent.velocity.y, ent.velocity.z + 400.0)
       end
 
       def quake_lightning_side_offset(dir)

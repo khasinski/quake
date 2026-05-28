@@ -2038,6 +2038,23 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 20.0, target.health
   end
 
+  def test_lightning_direct_player_hit_adds_quake_vertical_kick
+    engine = build_engine
+    target = Quake::Entity.new(
+      "classname" => "player",
+      "origin" => "100 0 0",
+      "health" => "50"
+    )
+    target.instance_variable_set(:@movetype, Quake::Game::Engine::MOVETYPE_WALK)
+    target.instance_variable_set(:@takedamage, 2)
+    engine.instance_variable_set(:@entities, [target])
+
+    engine.send(:fire_lightning, lightning_event)
+
+    assert_equal 20.0, target.health
+    assert_in_delta 390.408, target.velocity.z, 0.001
+  end
+
   def test_lightning_blood_effect_matches_quake_temp_entity_count
     engine = build_engine
     particles = FakeParticles.new

@@ -1245,6 +1245,22 @@ class EngineTest < Minitest::Test
     assert_equal [Quake::Math::Vec3.new(50.0, -20.0, 110.0)], engine.viewmodel.camera_positions
   end
 
+  def test_render_applies_quake_stair_smoothing_to_viewmodel_origin
+    engine = render_engine_with_viewmodel
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3.new(10.0, 20.0, 10.0))
+    player.on_ground = true
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, Quake::Game::PlayerState.new)
+    engine.instance_variable_set(:@view_oldz, 0.0)
+    engine.instance_variable_set(:@view_frame_dt, 0.1)
+
+    engine.send(:sync_camera)
+    engine.render
+
+    assert_equal Quake::Math::Vec3.new(10.03125, 20.03125, 30.03125), engine.camera.position
+    assert_equal [Quake::Math::Vec3.new(10.0, 20.0, 30.0)], engine.viewmodel.camera_positions
+  end
+
   def test_trigger_teleport_moves_player_to_destination_with_quakec_offset_and_velocity
     engine = build_engine
     skip "pak0.pak not found" unless engine
@@ -1996,6 +2012,42 @@ class EngineTest < Minitest::Test
     engine.send(:sync_camera)
 
     assert_equal Quake::Math::Vec3.new(24.0, 6.0, 60.0), camera.position
+  end
+
+  def test_sync_camera_smooths_quake_stair_step_up
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3.new(10.0, 20.0, 10.0))
+    player.on_ground = true
+    camera = Quake::Camera.new
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, Quake::Game::PlayerState.new)
+    engine.instance_variable_set(:@camera, camera)
+    engine.instance_variable_set(:@view_oldz, 0.0)
+    engine.instance_variable_set(:@view_frame_dt, 0.1)
+
+    engine.send(:sync_camera)
+
+    assert_equal Quake::Math::Vec3.new(10.03125, 20.03125, 30.03125), camera.position
+
+    engine.send(:sync_camera)
+
+    assert_equal Quake::Math::Vec3.new(10.03125, 20.03125, 32.03125), camera.position
+  end
+
+  def test_sync_camera_clamps_quake_stair_step_smoothing_to_twelve_units
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3.new(10.0, 20.0, 100.0))
+    player.on_ground = true
+    camera = Quake::Camera.new
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, Quake::Game::PlayerState.new)
+    engine.instance_variable_set(:@camera, camera)
+    engine.instance_variable_set(:@view_oldz, 0.0)
+    engine.instance_variable_set(:@view_frame_dt, 0.0)
+
+    engine.send(:sync_camera)
+
+    assert_equal Quake::Math::Vec3.new(10.03125, 20.03125, 110.03125), camera.position
   end
 
   def test_sync_camera_applies_quake_movement_view_roll

@@ -120,6 +120,8 @@ module Quake
         @damage_kick_roll = 0.0
         @damage_kick_pitch = 0.0
         @weapon_punch_angle = Math::Vec3::ORIGIN
+        @view_oldz = 0.0
+        @view_frame_dt = 0.0
         @jump_flag = 0.0
         @game_time = 0.0
       end
@@ -147,6 +149,8 @@ module Quake
         @damage_kick_roll = 0.0
         @damage_kick_pitch = 0.0
         @weapon_punch_angle = Math::Vec3::ORIGIN
+        @view_oldz = 0.0
+        @view_frame_dt = 0.0
         @attack_finished = @game_time
         @jump_flag = 0.0
         setup_misc_entities
@@ -245,6 +249,7 @@ module Quake
           @viewmodel.update(dt, speed)
         end
 
+        @view_frame_dt = dt
         sync_camera
 
         return unless @enable_render
@@ -458,6 +463,8 @@ module Quake
       VIEW_BOUND_XY = 14.0
       VIEW_BOUND_Z_MIN = -22.0
       VIEW_BOUND_Z_MAX = 30.0
+      STAIR_SMOOTH_SPEED = 80.0
+      STAIR_SMOOTH_MAX = 12.0
       WEAPON_PUNCH_DECAY = 10.0
       WEAPON_PUNCH_ANGLES = {
         small: Math::Vec3.new(-2.0, 0.0, 0.0),
@@ -1031,11 +1038,22 @@ module Quake
         bob = @viewmodel ? @viewmodel.bob : 0.0
         punch = current_weapon_punch_angle
         @viewmodel_base_position = Math::Vec3.new(eye.x, eye.y, eye.z + bob)
-        @camera.position = bound_view_origin(Math::Vec3.new(
+        camera_position = bound_view_origin(Math::Vec3.new(
           eye.x + VIEW_ORIGIN_NUDGE,
           eye.y + VIEW_ORIGIN_NUDGE,
           eye.z + bob + VIEW_ORIGIN_NUDGE
         ))
+        stair_offset = stair_smooth_offset
+        @camera.position = Math::Vec3.new(
+          camera_position.x,
+          camera_position.y,
+          camera_position.z + stair_offset
+        )
+        @viewmodel_base_position = Math::Vec3.new(
+          @viewmodel_base_position.x,
+          @viewmodel_base_position.y,
+          @viewmodel_base_position.z + stair_offset
+        )
         @camera.yaw = @player.yaw + punch.y
         damage_roll, pitch = current_damage_kick_angles
         @camera.pitch = @player.pitch + pitch + punch.x
@@ -1049,6 +1067,21 @@ module Quake
           origin.y.clamp(player_origin.y - VIEW_BOUND_XY, player_origin.y + VIEW_BOUND_XY),
           origin.z.clamp(player_origin.z + VIEW_BOUND_Z_MIN, player_origin.z + VIEW_BOUND_Z_MAX)
         )
+      end
+
+      def stair_smooth_offset
+        oldz = @view_oldz.to_f
+        origin_z = @player.position.z
+        if @player.on_ground && origin_z - oldz > 0.0
+          oldz += [@view_frame_dt.to_f, 0.0].max * STAIR_SMOOTH_SPEED
+          oldz = origin_z if oldz > origin_z
+          oldz = origin_z - STAIR_SMOOTH_MAX if origin_z - oldz > STAIR_SMOOTH_MAX
+          @view_oldz = oldz
+          oldz - origin_z
+        else
+          @view_oldz = origin_z
+          0.0
+        end
       end
 
       def viewmodel_camera

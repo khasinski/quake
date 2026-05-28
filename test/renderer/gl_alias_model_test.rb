@@ -262,6 +262,33 @@ class GLAliasModelTest < Minitest::Test
     ], calls
   end
 
+  def test_alias_skin_upload_uses_glquake_default_mipmap_filter
+    model = alias_position_model(
+      scale: Quake::Math::Vec3.new(1.0, 1.0, 1.0),
+      scale_origin: Quake::Math::Vec3::ORIGIN
+    ).with(
+      skins: [["\x01\x02\x03\x04".b]],
+      skin_width: 2,
+      skin_height: 2
+    )
+    params = []
+
+    stub_gl_methods(
+      GenTextures: ->(_count, buf) { buf.replace([77].pack("V")) },
+      BindTexture: ->(_target, _texture) {},
+      TexImage2D: ->(*_args) {},
+      TexParameteri: ->(_target, param, value) { params << [param, value] },
+      GenerateMipmap: ->(_target) {}
+    ) do
+      renderer = Quake::Renderer::GLAliasModel.new(model, FakePalette.new)
+
+      assert_equal [[77]], renderer.instance_variable_get(:@skin_textures)
+    end
+
+    assert_includes params, [GL::TEXTURE_MIN_FILTER, GL::LINEAR_MIPMAP_NEAREST]
+    assert_includes params, [GL::TEXTURE_MAG_FILTER, GL::LINEAR]
+  end
+
   def stub_gl_methods(methods = nil, translatef: nil, rotatef: nil, **extra_methods)
     methods ||= {}
     methods[:Translatef] = translatef if translatef
@@ -304,5 +331,11 @@ class GLAliasModelTest < Minitest::Test
       mins: Quake::Math::Vec3::ORIGIN,
       maxs: Quake::Math::Vec3::ORIGIN
     )
+  end
+
+  class FakePalette
+    def indexed_to_rgba(pixels)
+      pixels.each_byte.flat_map { |idx| [idx, idx, idx, 255] }.pack("C*")
+    end
   end
 end

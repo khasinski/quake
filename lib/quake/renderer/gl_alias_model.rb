@@ -384,7 +384,7 @@ module Quake
             GL.TexImage2D(GL::TEXTURE_2D, 0, GL::RGBA,
                           @model.skin_width, @model.skin_height, 0,
                           GL::RGBA, GL::UNSIGNED_BYTE, rgba)
-            GL.TexParameteri(GL::TEXTURE_2D, GL::TEXTURE_MIN_FILTER, GL::LINEAR_MIPMAP_LINEAR)
+            GL.TexParameteri(GL::TEXTURE_2D, GL::TEXTURE_MIN_FILTER, GL::LINEAR_MIPMAP_NEAREST)
             GL.TexParameteri(GL::TEXTURE_2D, GL::TEXTURE_MAG_FILTER, GL::LINEAR)
             GL.GenerateMipmap(GL::TEXTURE_2D)
 

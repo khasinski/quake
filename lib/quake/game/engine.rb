@@ -985,7 +985,7 @@ module Quake
           drop_player_backpack
           apply_player_death_state(inflictor: inflictor)
           @player_state.clear_powerups_on_death
-          play_death_sound
+          play_death_sound(attacker: attacker || inflictor)
           select_player_death_animation
           return result
         end
@@ -1046,9 +1046,10 @@ module Quake
         @sound_events&.on_player(:"pain#{index}")
       end
 
-      def play_death_sound
+      def play_death_sound(attacker: nil)
         if @player_state.health < -40
-          if %w[teledeath teledeath2].include?(@player_state.deathtype)
+          if %w[teledeath teledeath2].include?(attacker_classname(attacker)) ||
+             %w[teledeath teledeath2].include?(@player_state.deathtype)
             @sound_events&.on_player(:teledeath)
             return
           end

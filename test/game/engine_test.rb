@@ -4809,6 +4809,25 @@ class EngineTest < Minitest::Test
     assert_equal [:udeath], sound_events.player_events
   end
 
+  def test_player_gib_sound_uses_quake_teledeath_attacker_classname
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3.new(10.0, 20.0, 30.0))
+    player_state = Quake::Game::PlayerState.new
+    sound_events = FakeSoundEvents.new
+    teledeath = Quake::Entity.new("classname" => "teledeath")
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@entities, [])
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.game_time = 1.0
+
+    engine.stub(:rand, 0.0) { engine.send(:damage_player, 141, inflictor: teledeath) }
+
+    assert_equal(-41, player_state.health)
+    assert_equal "", player_state.deathtype
+    assert_equal [:teledeath], sound_events.player_events
+  end
+
   def test_gib_velocity_uses_quake_moving_damage_inflictor_branch
     engine = Quake::Game::Engine.allocate
     player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)

@@ -279,6 +279,9 @@ module Quake
         ammo_type = fire[:ammo_type]
         @ammo[ammo_type] -= fire[:ammo_cost] if ammo_type && deathmatch.to_i != 4
 
+        damage = fire[:damage]
+        damage = 75 if weapon == :axe && deathmatch.to_i > 3
+
         FireResult.new(
           weapon: weapon,
           sound: fire[:sound],
@@ -286,7 +289,7 @@ module Quake
           range: fire[:range],
           spread_x: fire[:spread_x],
           spread_y: fire[:spread_y],
-          damage: fire[:damage],
+          damage: damage,
           damage_variance: fire[:damage_variance],
           radius_damage: fire[:radius_damage],
           kick: fire[:kick],

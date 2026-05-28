@@ -387,6 +387,16 @@ class PlayerStateTest < Minitest::Test
     assert_equal 0.5, @ps.current_weapon_cooldown
   end
 
+  def test_fire_axe_uses_quake_deathmatch_four_damage_bonus
+    @ps.current_weapon = :axe
+
+    event = @ps.fire_current_weapon(deathmatch: 4)
+
+    assert_equal :axe, event.weapon
+    assert_equal 75, event.damage
+    assert_equal 25, @ps.ammo[:shells]
+  end
+
   def test_fire_shotgun_requires_shells
     @ps.ammo[:shells] = 0
 

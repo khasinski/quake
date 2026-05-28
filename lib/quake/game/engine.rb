@@ -44,6 +44,7 @@ module Quake
         d: (85..93).to_a,
         e: (94..102).to_a
       }.freeze
+      PLAYER_DEATHA11_FRAME = 60
 
       PLAYER_PAIN_FRAMES = {
         axe: (29..34).to_a,
@@ -907,6 +908,17 @@ module Quake
       def player_dead
         @player_state.deadflag = PlayerState::DEAD_DEAD
         @player&.instance_variable_set(:@nextthink, -1)
+      end
+
+      def set_suicide_frame
+        return unless @player && @player_state
+        return unless @player.instance_variable_get(:@model) == "progs/player.mdl"
+
+        @player.instance_variable_set(:@frame, PLAYER_DEATHA11_FRAME)
+        @player.instance_variable_set(:@solid, SOLID_NOT)
+        @player.instance_variable_set(:@movetype, MOVETYPE_TOSS)
+        @player_state.deadflag = PlayerState::DEAD_DEAD
+        @player.instance_variable_set(:@nextthink, -1)
       end
 
       def select_player_pain_animation

@@ -1596,6 +1596,41 @@ class EngineTest < Minitest::Test
     assert_equal [:death1], sound_events.player_events
   end
 
+  def test_set_suicide_frame_matches_quake_clientkill_state
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player.instance_variable_set(:@model, "progs/player.mdl")
+    player.instance_variable_set(:@solid, 3)
+    player.instance_variable_set(:@movetype, 3)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@player, player)
+
+    engine.send(:set_suicide_frame)
+
+    assert_equal 60, player.instance_variable_get(:@frame)
+    assert_equal 0, player.instance_variable_get(:@solid)
+    assert_equal 6, player.instance_variable_get(:@movetype)
+    assert_equal Quake::Game::PlayerState::DEAD_DEAD, player_state.deadflag
+    assert_equal(-1, player.instance_variable_get(:@nextthink))
+  end
+
+  def test_set_suicide_frame_ignores_already_gibbed_player_like_quake
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player.instance_variable_set(:@model, "progs/h_player.mdl")
+    player.instance_variable_set(:@frame, 0)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@player, player)
+
+    engine.send(:set_suicide_frame)
+
+    assert_equal 0, player.instance_variable_get(:@frame)
+    assert_equal Quake::Game::PlayerState::DEAD_NO, player_state.deadflag
+    assert_nil player.instance_variable_get(:@nextthink)
+  end
+
   def test_killing_trigger_hurt_plays_death_sound_without_pain_sound
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new

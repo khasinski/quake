@@ -1598,7 +1598,7 @@ module Quake
 
       def place_item(ent)
         ent.instance_variable_set(:@mdl, ent["model"])
-        ent.flags |= 256
+        ent.flags = 256
         ent.instance_variable_set(:@solid, 1)
         ent.instance_variable_set(:@movetype, 6)
         ent.velocity = Math::Vec3::ORIGIN

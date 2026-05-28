@@ -626,6 +626,23 @@ class EngineTest < Minitest::Test
     assert_nil item.instance_variable_get(:@think)
   end
 
+  def test_update_start_items_replaces_stale_flags_with_quake_item_flag
+    engine = Quake::Game::Engine.allocate
+    item = Quake::Entity.new(
+      "classname" => "item_health",
+      "model" => "maps/b_bh25.bsp"
+    )
+    item.flags = 64
+    item.think_time = 2.0
+    item.instance_variable_set(:@think, :place_item)
+    engine.instance_variable_set(:@game_time, 2.0)
+    engine.instance_variable_set(:@entities, [item])
+
+    engine.send(:update_start_items)
+
+    assert_equal 256, item.flags
+  end
+
   def test_update_start_items_drops_quake_place_item_to_floor
     engine = Quake::Game::Engine.allocate
     item = Quake::Entity.new(

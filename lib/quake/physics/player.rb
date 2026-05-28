@@ -150,15 +150,16 @@ module Quake
 
       def compute_wish_velocity(keys)
         wish = Math::Vec3::ORIGIN
-        wish = wish + forward_flat if keys[SDL::SCANCODE_W]
-        wish = wish - forward_flat if keys[SDL::SCANCODE_S]
-        wish = wish + right_flat if keys[SDL::SCANCODE_D]
-        wish = wish - right_flat if keys[SDL::SCANCODE_A]
+        wish = wish + forward_flat * FORWARD_SPEED if keys[SDL::SCANCODE_W]
+        wish = wish - forward_flat * BACK_SPEED if keys[SDL::SCANCODE_S]
+        wish = wish + right_flat * SIDE_SPEED if keys[SDL::SCANCODE_D]
+        wish = wish - right_flat * SIDE_SPEED if keys[SDL::SCANCODE_A]
 
         len = wish.length
         return [Math::Vec3::ORIGIN, 0.0] if len < 0.001
 
-        [wish.normalize, MAX_SPEED]
+        wish_speed = [len, MAX_SPEED].min
+        [wish.normalize, wish_speed]
       end
 
       def check_velocity

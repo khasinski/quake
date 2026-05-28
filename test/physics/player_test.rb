@@ -39,6 +39,29 @@ class PlayerTest < Minitest::Test
     assert_equal Vec3.new(0.0, 0.0, 140.0), player.velocity
   end
 
+  def test_ground_wish_velocity_uses_quake_forward_command_speed
+    player = Quake::Physics::Player.new(position: Vec3::ORIGIN)
+
+    wish_dir, wish_speed = player.send(:compute_wish_velocity, { SDL::SCANCODE_W => true })
+
+    assert_equal Vec3.new(1.0, 0.0, 0.0), wish_dir
+    assert_equal 200.0, wish_speed
+  end
+
+  def test_ground_wish_velocity_caps_diagonal_client_command_speed
+    player = Quake::Physics::Player.new(position: Vec3::ORIGIN)
+
+    wish_dir, wish_speed = player.send(
+      :compute_wish_velocity,
+      { SDL::SCANCODE_W => true, SDL::SCANCODE_D => true }
+    )
+
+    assert_in_delta 0.496138938, wish_dir.x
+    assert_in_delta(-0.868243142, wish_dir.y)
+    assert_in_delta 0.0, wish_dir.z
+    assert_equal 320.0, wish_speed
+  end
+
   def test_air_accelerate_uses_quake_acceleration_with_thirty_unit_cap
     player = Quake::Physics::Player.new(position: Vec3::ORIGIN)
 

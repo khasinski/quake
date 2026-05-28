@@ -165,6 +165,25 @@ class BspReaderValidationTest < Minitest::Test
     assert_match(/miptex >= loadmodel->numtextures/, error.message)
   end
 
+  def test_clears_texinfo_flags_without_texture_lump_like_quake
+    level = Quake::Bsp::Reader.new(
+      bsp_with_lump(LUMP_TEXINFO, texinfo(miptex_index: 0, flags: 1))
+    ).parse
+
+    assert_equal 0, level.texinfo.first.flags
+  end
+
+  def test_clears_texinfo_flags_for_missing_texture_slot_like_quake
+    level = Quake::Bsp::Reader.new(
+      bsp_with_lumps(
+        LUMP_TEXTURES => missing_texture_lump,
+        LUMP_TEXINFO => texinfo(miptex_index: 0, flags: 1)
+      )
+    ).parse
+
+    assert_equal 0, level.texinfo.first.flags
+  end
+
   private
 
   def bsp_with_lump(index, bytes)
@@ -209,11 +228,15 @@ class BspReaderValidationTest < Minitest::Test
     [1, texture_offset].pack("l<2") + texture
   end
 
-  def texinfo(miptex_index:)
+  def missing_texture_lump
+    [1, -1].pack("l<2")
+  end
+
+  def texinfo(miptex_index:, flags: 0)
     [
       1.0, 0.0, 0.0, 0.0,
       0.0, 1.0, 0.0, 0.0,
-      miptex_index, 0
+      miptex_index, flags
     ].pack("e8l<2")
   end
 end

@@ -30,7 +30,7 @@ module Quake
 
       def parse
         parse_header
-        textures = parse_textures
+        @textures = parse_textures
 
         Level.new(
           vertices:     parse_vertices,
@@ -47,7 +47,7 @@ module Quake
           entities:     parse_entities,
           visibility:   parse_visibility,
           lighting:     parse_lighting,
-          textures:     textures
+          textures:     @textures
         )
       end
 
@@ -193,6 +193,9 @@ module Quake
           miptex, flags = raw[32, 8].unpack("l<2")
           if @texture_count && miptex >= @texture_count
             raise "miptex >= loadmodel->numtextures"
+          end
+          if @texture_count.nil? || @textures[miptex].nil?
+            flags = 0
           end
           result[i] = TexInfo.new(
             s_vec: Math::Vec3.new(floats[0], floats[1], floats[2]),

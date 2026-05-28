@@ -37,15 +37,13 @@ module Quake
         end
       end
 
-      def self.resolve_skin_variant_index(intervals, time: 0.0)
-        return 0 if intervals.nil? || intervals.empty?
+      def self.resolve_skin_variant_index(variant_count, time: 0.0)
+        return 0 if variant_count <= 1
 
-        full_interval = intervals[-1].to_f
-        target_time = time.to_f - (time.to_f / full_interval).to_i * full_interval
-        intervals[0...-1].each_with_index do |interval, index|
-          return index if interval > target_time
-        end
-        intervals.size - 1
+        slot = (time.to_f * 10.0).to_i & 3
+        return slot % variant_count if variant_count <= 4
+
+        slot + 4 * ((variant_count - 1 - slot) / 4)
       end
 
       def self.resolve_skin_index(num_skins, skin_index)
@@ -73,7 +71,7 @@ module Quake
         GL.Enable(GL::TEXTURE_2D)
         resolved_skin_index = self.class.resolve_skin_index(@skin_textures.size, skin_index)
         skin_textures = @skin_textures[resolved_skin_index]
-        variant = self.class.resolve_skin_variant_index(@model.skin_intervals[resolved_skin_index], time: time)
+        variant = self.class.resolve_skin_variant_index(skin_textures.size, time: time)
         skin_texture = skin_textures&.fetch(variant, skin_textures&.first)
         GL.BindTexture(GL::TEXTURE_2D, skin_texture) if skin_texture
 

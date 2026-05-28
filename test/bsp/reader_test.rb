@@ -95,6 +95,7 @@ end
 
 class BspReaderValidationTest < Minitest::Test
   LUMP_FACES = Quake::Bsp::Reader::LUMP_FACES
+  LUMP_TEXINFO = Quake::Bsp::Reader::LUMP_TEXINFO
   LUMP_TEXTURES = Quake::Bsp::Reader::LUMP_TEXTURES
   LUMP_VERTICES = Quake::Bsp::Reader::LUMP_VERTICES
   LUMP_MODELS = Quake::Bsp::Reader::LUMP_MODELS
@@ -151,6 +152,19 @@ class BspReaderValidationTest < Minitest::Test
     assert_match(/bad surface number/, error.message)
   end
 
+  def test_rejects_texinfo_miptex_index_past_loaded_textures_like_quake
+    error = assert_raises(RuntimeError) do
+      Quake::Bsp::Reader.new(
+        bsp_with_lumps(
+          LUMP_TEXTURES => texture_lump(width: 16, height: 16),
+          LUMP_TEXINFO => texinfo(miptex_index: 1)
+        )
+      ).parse
+    end
+
+    assert_match(/miptex >= loadmodel->numtextures/, error.message)
+  end
+
   private
 
   def bsp_with_lump(index, bytes)
@@ -193,5 +207,13 @@ class BspReaderValidationTest < Minitest::Test
     ].pack("a16V6") + ("\0" * (width * height))
 
     [1, texture_offset].pack("l<2") + texture
+  end
+
+  def texinfo(miptex_index:)
+    [
+      1.0, 0.0, 0.0, 0.0,
+      0.0, 1.0, 0.0, 0.0,
+      miptex_index, 0
+    ].pack("e8l<2")
   end
 end

@@ -47,6 +47,7 @@ module Quake
       POWERUP_EFFECT_BITS = EF_DIMLIGHT | EF_BLUE | EF_RED
       FL_CLIENT = 8
       FL_GODMODE = 64
+      FL_JUMPRELEASED = 4096
 
       # QuakeC weapons.qc/player.qc weapon fire parameters.
       WEAPON_FIRE = {

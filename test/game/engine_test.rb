@@ -689,6 +689,44 @@ class EngineTest < Minitest::Test
     assert_equal Quake::Math::Vec3.new(1.0, 2.0, 3.0), player.velocity
   end
 
+  def test_quake_jump_release_flag_is_set_when_jump_button_is_up
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@keys, {})
+
+    movement_keys = engine.send(:quake_player_movement_keys)
+
+    assert_same engine.keys, movement_keys
+    assert_equal Quake::Game::PlayerState::FL_JUMPRELEASED,
+                 player_state.flags & Quake::Game::PlayerState::FL_JUMPRELEASED
+  end
+
+  def test_quake_jump_release_flag_blocks_pogo_jump_until_released
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player.on_ground = true
+    keys = { SDL::SCANCODE_SPACE => true }
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@keys, keys)
+
+    movement_keys = engine.send(:quake_player_movement_keys)
+
+    refute movement_keys[SDL::SCANCODE_SPACE]
+    assert keys[SDL::SCANCODE_SPACE]
+    assert_equal 0, player_state.flags & Quake::Game::PlayerState::FL_JUMPRELEASED
+
+    player_state.flags |= Quake::Game::PlayerState::FL_JUMPRELEASED
+    movement_keys = engine.send(:quake_player_movement_keys)
+
+    assert_same keys, movement_keys
+    assert_equal 0, player_state.flags & Quake::Game::PlayerState::FL_JUMPRELEASED
+  end
+
   def test_trigger_teleport_uses_destination_mangle_not_angle_key_like_quake
     engine = build_engine
     skip "pak0.pak not found" unless engine
@@ -1485,8 +1523,11 @@ class EngineTest < Minitest::Test
 
   def test_jump_sound_matches_quake_ground_jump_release_gate
     engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.flags |= Quake::Game::PlayerState::FL_JUMPRELEASED
     player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
     sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@player_state, player_state)
     engine.instance_variable_set(:@player, player)
     engine.instance_variable_set(:@keys, { SDL::SCANCODE_SPACE => true })
     engine.instance_variable_set(:@sound_events, sound_events)

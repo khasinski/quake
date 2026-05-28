@@ -659,6 +659,7 @@ module Quake
         end
 
         return unless @player.on_ground
+        return if (@player_state.flags & PlayerState::FL_JUMPRELEASED).zero?
         return if @player.jump_held
 
         @sound_events&.on_player(:jump)
@@ -965,11 +966,32 @@ module Quake
 
       def quake_player_movement_keys
         keys = @keys || {}
+        keys = quake_jump_movement_keys(keys)
         teleport_time = @player.instance_variable_get(:@teleport_time).to_f
         return keys unless @game_time.to_f < teleport_time
         return keys if keys[SDL::SCANCODE_W] || !keys[SDL::SCANCODE_S]
 
         keys.merge(SDL::SCANCODE_S => false)
+      end
+
+      def quake_jump_movement_keys(keys)
+        return keys unless @player_state
+        return keys if @player.water_level >= 2
+
+        jump_pressed = keys[SDL::SCANCODE_SPACE]
+        unless jump_pressed
+          @player_state.flags |= PlayerState::FL_JUMPRELEASED
+          return keys
+        end
+
+        return keys unless @player.on_ground
+
+        if (@player_state.flags & PlayerState::FL_JUMPRELEASED).zero?
+          return keys.merge(SDL::SCANCODE_SPACE => false)
+        end
+
+        @player_state.flags &= ~PlayerState::FL_JUMPRELEASED
+        keys
       end
 
       def player_death_think

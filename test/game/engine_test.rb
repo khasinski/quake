@@ -383,6 +383,8 @@ class EngineTest < Minitest::Test
       assert_equal sound, ent.instance_variable_get(:@noise)
       assert_equal netname, ent.instance_variable_get(:@netname)
       assert_equal items, ent.instance_variable_get(:@items)
+      assert_equal Quake::Math::Vec3.new(-16.0, -16.0, -24.0), ent.instance_variable_get(:@mins)
+      assert_equal Quake::Math::Vec3.new(16.0, 16.0, 32.0), ent.instance_variable_get(:@maxs)
       if effects
         assert_equal effects, ent.instance_variable_get(:@effects)
       else

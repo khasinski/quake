@@ -1633,6 +1633,8 @@ module Quake
         ent.instance_variable_set(:@netname, powerup[:netname])
         ent.instance_variable_set(:@items, powerup[:items])
         ent.instance_variable_set(:@effects, powerup_effects(ent, powerup[:effects])) if powerup[:effects]
+        ent.instance_variable_set(:@mins, ENTITY_HULL_MINS)
+        ent.instance_variable_set(:@maxs, ENTITY_HULL_MAXS)
       end
 
       def powerup_effects(ent, effects)

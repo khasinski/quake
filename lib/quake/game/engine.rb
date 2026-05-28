@@ -50,6 +50,10 @@ module Quake
         axe: (29..34).to_a,
         normal: (35..40).to_a
       }.freeze
+      PLAYER_STAND_FRAMES = {
+        axe: (17..28).to_a,
+        normal: (12..16).to_a
+      }.freeze
 
       attr_reader :pak, :palette, :wad, :window, :level, :entities,
                   :player, :player_state, :camera,
@@ -975,7 +979,10 @@ module Quake
 
       def set_player_spawn_entity_state
         @player.instance_variable_set(:@model, "progs/player.mdl")
-        @player.instance_variable_set(:@frame, 0)
+        frames = @player_state.current_weapon == :axe ? PLAYER_STAND_FRAMES.fetch(:axe) : PLAYER_STAND_FRAMES.fetch(:normal)
+        @player.instance_variable_set(:@frame, frames.fetch(0))
+        @player.instance_variable_set(:@walkframe, 1)
+        @player.instance_variable_set(:@weaponframe, 0)
         @player.instance_variable_set(:@solid, SOLID_SLIDEBOX)
         @player.instance_variable_set(:@movetype, MOVETYPE_WALK)
         @player.instance_variable_set(:@takedamage, DAMAGE_AIM)

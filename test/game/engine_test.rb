@@ -78,6 +78,9 @@ class EngineTest < Minitest::Test
     assert_empty engine.player_state.powerup_finished
     assert_equal 0, engine.player_state.effects
     assert_equal "progs/player.mdl", engine.player.instance_variable_get(:@model)
+    assert_equal 12, engine.player.instance_variable_get(:@frame)
+    assert_equal 1, engine.player.instance_variable_get(:@walkframe)
+    assert_equal 0, engine.player.instance_variable_get(:@weaponframe)
     assert_equal 3, engine.player.instance_variable_get(:@solid)
     assert_equal 3, engine.player.instance_variable_get(:@movetype)
     assert_equal 2, engine.player.instance_variable_get(:@takedamage)
@@ -1633,6 +1636,8 @@ class EngineTest < Minitest::Test
     engine.send(:set_suicide_frame)
 
     assert_equal 0, player.instance_variable_get(:@frame)
+    assert_nil player.instance_variable_get(:@walkframe)
+    assert_nil player.instance_variable_get(:@weaponframe)
     assert_equal Quake::Game::PlayerState::DEAD_NO, player_state.deadflag
     assert_nil player.instance_variable_get(:@nextthink)
   end
@@ -1722,7 +1727,9 @@ class EngineTest < Minitest::Test
     assert_equal Quake::Physics::CONTENTS_EMPTY, player.water_type
     assert_equal 45.0, player.yaw
     assert_equal "progs/player.mdl", player.instance_variable_get(:@model)
-    assert_equal 0, player.instance_variable_get(:@frame)
+    assert_equal 12, player.instance_variable_get(:@frame)
+    assert_equal 1, player.instance_variable_get(:@walkframe)
+    assert_equal 0, player.instance_variable_get(:@weaponframe)
     assert_equal 3, player.instance_variable_get(:@solid)
     assert_equal 3, player.instance_variable_get(:@movetype)
     assert_equal 2, player.instance_variable_get(:@takedamage)

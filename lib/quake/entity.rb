@@ -79,7 +79,11 @@ module Quake
       taken = amount.to_f.ceil
       @health -= taken
       @health = -99.0 if @health < -99.0
-      @removed = true if @health <= 0
+      if @health <= 0
+        @takedamage = 0
+        @effects = 0
+        @removed = true
+      end
       taken.to_f
     end
 

@@ -1105,6 +1105,7 @@ module Quake
         ammo = ammo_spawn_fields(ent)
         return unless ammo
 
+        ent.properties["model"] = ammo[:model]
         ent.instance_variable_set(:@touch, :ammo_touch)
         ent.instance_variable_set(:@aflag, ammo[:amount])
         ent.instance_variable_set(:@weapon, ammo[:weapon])
@@ -1115,13 +1116,13 @@ module Quake
         big = (ent.spawnflags & 1) != 0
         case ent.classname
         when "item_shells"
-          { weapon: 1, netname: "shells", amount: big ? 40 : 20 }
+          { model: big ? "maps/b_shell1.bsp" : "maps/b_shell0.bsp", weapon: 1, netname: "shells", amount: big ? 40 : 20 }
         when "item_spikes"
-          { weapon: 2, netname: "nails", amount: big ? 50 : 25 }
+          { model: big ? "maps/b_nail1.bsp" : "maps/b_nail0.bsp", weapon: 2, netname: "nails", amount: big ? 50 : 25 }
         when "item_rockets"
-          { weapon: 3, netname: "rockets", amount: big ? 10 : 5 }
+          { model: big ? "maps/b_rock1.bsp" : "maps/b_rock0.bsp", weapon: 3, netname: "rockets", amount: big ? 10 : 5 }
         when "item_cells"
-          { weapon: 4, netname: "cells", amount: big ? 12 : 6 }
+          { model: big ? "maps/b_batt1.bsp" : "maps/b_batt0.bsp", weapon: 4, netname: "cells", amount: big ? 12 : 6 }
         when "item_weapon"
           legacy_weapon_spawn_fields(ent)
         end
@@ -1131,11 +1132,11 @@ module Quake
         flags = ent.spawnflags
         big = (flags & 8) != 0
         if (flags & 2) != 0
-          { weapon: 3, netname: "rockets", amount: big ? 10 : 5 }
+          { model: big ? "maps/b_rock1.bsp" : "maps/b_rock0.bsp", weapon: 3, netname: "rockets", amount: big ? 10 : 5 }
         elsif (flags & 4) != 0
-          { weapon: 2, netname: "spikes", amount: big ? 40 : 20 }
+          { model: big ? "maps/b_nail1.bsp" : "maps/b_nail0.bsp", weapon: 2, netname: "spikes", amount: big ? 40 : 20 }
         elsif (flags & 1) != 0
-          { weapon: 1, netname: "shells", amount: big ? 40 : 20 }
+          { model: big ? "maps/b_shell1.bsp" : "maps/b_shell0.bsp", weapon: 1, netname: "shells", amount: big ? 40 : 20 }
         end
       end
 

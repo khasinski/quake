@@ -21,7 +21,7 @@ module Quake
     Model = Data.define(
       :scale, :scale_origin, :bounding_radius, :eye_position,
       :skin_width, :skin_height, :skins,
-      :stverts, :triangles, :frames, :flags, :sync_type, :size
+      :stverts, :triangles, :frames, :flags, :sync_type, :size, :mins, :maxs
     )
 
     ALIAS_ONSEAM = 0x0020

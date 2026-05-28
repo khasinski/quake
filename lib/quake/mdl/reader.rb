@@ -38,7 +38,9 @@ module Quake
           frames: frames,
           flags: header[:flags],
           sync_type: header[:synctype],
-          size: header[:size] * ALIAS_BASE_SIZE_RATIO
+          size: header[:size] * ALIAS_BASE_SIZE_RATIO,
+          mins: Math::Vec3.new(-16.0, -16.0, -16.0),
+          maxs: Math::Vec3.new(16.0, 16.0, 16.0)
         )
       end
 

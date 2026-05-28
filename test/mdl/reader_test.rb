@@ -178,6 +178,13 @@ class MdlReaderTest < Minitest::Test
     assert_in_delta 2.0, model.size
   end
 
+  def test_sets_alias_model_bounds_like_quake
+    model = Quake::Mdl::Reader.new(mdl_model(size: 1.0)).parse
+
+    assert_equal Quake::Math::Vec3.new(-16.0, -16.0, -16.0), model.mins
+    assert_equal Quake::Math::Vec3.new(16.0, 16.0, 16.0), model.maxs
+  end
+
   private
 
   def mdl_header(

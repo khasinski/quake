@@ -913,6 +913,10 @@ module Quake
             setup_explobox(ent)
           when "viewthing"
             setup_viewthing(ent)
+          when "light_globe", "light_torch_small_walltorch",
+               "light_flame_large_yellow", "light_flame_small_yellow",
+               "light_flame_small_white"
+            setup_static_light_model(ent)
           when "item_key1", "item_key2"
             setup_key_item(ent)
           when "item_sigil"
@@ -1126,6 +1130,10 @@ module Quake
       def setup_viewthing(ent)
         ent.instance_variable_set(:@movetype, 0)
         ent.instance_variable_set(:@solid, 0)
+      end
+
+      def setup_static_light_model(ent)
+        ent.instance_variable_set(:@static, true)
       end
 
       def current_worldtype

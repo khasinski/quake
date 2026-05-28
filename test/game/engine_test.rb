@@ -381,6 +381,22 @@ class EngineTest < Minitest::Test
     assert_equal 0, viewthing.instance_variable_get(:@solid)
   end
 
+  def test_setup_misc_entities_marks_quake_light_models_static
+    engine = Quake::Game::Engine.allocate
+    lights = %w[
+      light_globe
+      light_torch_small_walltorch
+      light_flame_large_yellow
+      light_flame_small_yellow
+      light_flame_small_white
+    ].map { |classname| Quake::Entity.new("classname" => classname) }
+    engine.instance_variable_set(:@entities, lights)
+
+    engine.send(:setup_misc_entities)
+
+    assert lights.all? { |light| light.instance_variable_get(:@static) }
+  end
+
   def test_trigger_teleport_moves_player_to_destination_with_quakec_offset_and_velocity
     engine = build_engine
     skip "pak0.pak not found" unless engine

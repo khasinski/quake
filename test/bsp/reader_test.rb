@@ -217,6 +217,13 @@ class BspReaderValidationTest < Minitest::Test
     assert_nil level.lighting
   end
 
+  def test_empty_entity_lump_is_nil_like_quake
+    level = Quake::Bsp::Reader.new(bsp_with_lump(LUMP_ENTITIES, "")).parse
+
+    assert_nil level.entities
+    assert_empty Quake::EntityParser.parse(level.entities)
+  end
+
   private
 
   def bsp_with_lump(index, bytes)

@@ -373,6 +373,8 @@ module Quake
     ].each_with_object({}) { |name, fields| fields[name] = true }.freeze
 
     def self.parse(entity_string)
+      return [] if entity_string.nil?
+
       entities = []
       current = nil
       tokens = tokenize(entity_string)

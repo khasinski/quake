@@ -244,7 +244,8 @@ module Quake
       end
 
       def parse_entities
-        lump_data(LUMP_ENTITIES)&.force_encoding("ASCII") || ""
+        data = lump_data(LUMP_ENTITIES)
+        data&.empty? ? nil : data&.force_encoding("ASCII")
       end
 
       def parse_visibility

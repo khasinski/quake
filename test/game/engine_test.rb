@@ -1652,6 +1652,7 @@ class EngineTest < Minitest::Test
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new
     player_state.deadflag = Quake::Game::PlayerState::DEAD_DYING
+    player_state.deathtype = "rocket"
     player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
     player.velocity = Quake::Math::Vec3.new(100.0, 0.0, 0.0)
     engine.instance_variable_set(:@player_state, player_state)
@@ -1662,6 +1663,7 @@ class EngineTest < Minitest::Test
 
     assert_equal Quake::Math::Vec3::ORIGIN, player.position
     assert_equal Quake::Math::Vec3.new(100.0, 0.0, 0.0), player.velocity
+    assert_equal "", player_state.deathtype
   end
 
   def test_dead_player_think_applies_quake_friction_and_release_gate

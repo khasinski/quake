@@ -2436,6 +2436,20 @@ class EngineTest < Minitest::Test
     assert_equal 95, engine.player_state.health
   end
 
+  def test_trigger_hurt_retouch_delay_uses_quake_absolute_time
+    engine = Quake::Game::Engine.allocate
+    engine.game_time = 3.25
+    engine.instance_variable_set(:@player_state, Quake::Game::PlayerState.new)
+    trigger = Quake::Entity.new(
+      "classname" => "trigger_hurt",
+      "dmg" => "0"
+    )
+
+    engine.send(:hurt_trigger, trigger)
+
+    assert_in_delta 4.25, trigger.think_time
+  end
+
   def test_trigger_hurt_ignores_player_without_quake_takedamage
     engine = Quake::Game::Engine.allocate
     player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)

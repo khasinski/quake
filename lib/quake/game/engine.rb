@@ -808,7 +808,7 @@ module Quake
         trigger.instance_variable_set(:@touch_disabled, true)
         trigger.instance_variable_set(:@solid, 0)
         trigger.instance_variable_set(:@think, :hurt_on)
-        trigger.think_time = 1.0
+        trigger.think_time = @game_time.to_f + 1.0
       end
 
       def player_takedamage?

@@ -118,6 +118,25 @@ class WeaponDamageTest < Minitest::Test
     assert_equal(-58, engine.player_state.health)
   end
 
+  def test_explobox_radius_damage_does_not_inherit_player_quad_damage
+    engine = build_engine
+    engine.player_state.add_powerup(:quad, game_time: 0.0)
+    box = Quake::Entity.new(
+      "classname" => "misc_explobox",
+      "origin" => "0 0 0"
+    )
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "80 0 0",
+      "health" => "200"
+    )
+    engine.instance_variable_set(:@entities, [box, target])
+
+    engine.send(:damage_entity, box, 80.0)
+
+    assert_equal 80.0, target.health
+  end
+
   def test_quake_takedamage_zero_entity_is_ignored_by_bullets
     engine = build_engine
     target = Quake::Entity.new(

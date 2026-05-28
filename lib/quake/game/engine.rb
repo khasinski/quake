@@ -1666,7 +1666,9 @@ module Quake
 
           damage_pos = damageable_position(ent)
           points = radius_damage_points(origin, radius_damage_center(ent), damage, radius)
-          damage_entity(ent, player_damage(points)) if points.positive? && can_radius_damage_entity?(ent, damage_pos, origin)
+          if points.positive? && can_radius_damage_entity?(ent, damage_pos, origin)
+            damage_entity(ent, radius_attacker_damage(points, attacker_player))
+          end
         end
       end
 
@@ -1710,6 +1712,10 @@ module Quake
       def player_damage(amount)
         multiplier = @player_state&.powerup_active?(:quad, game_time: @game_time) ? 4.0 : 1.0
         amount * multiplier
+      end
+
+      def radius_attacker_damage(amount, attacker_player)
+        attacker_player ? player_damage(amount) : amount
       end
 
       def spike_lateral_offset(weapon)

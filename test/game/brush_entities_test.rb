@@ -1512,6 +1512,44 @@ class BrushEntitiesTest < Minitest::Test
     assert trigger.instance_variable_get(:@removed)
   end
 
+  def test_trigger_brushes_apply_quake_inittrigger_state
+    triggers = [
+      entity("classname" => "trigger_once", "model" => "*1"),
+      entity("classname" => "trigger_multiple", "model" => "*2"),
+      entity("classname" => "trigger_secret", "model" => "*3"),
+      entity("classname" => "trigger_teleport", "model" => "*4", "target" => "dest"),
+      entity("classname" => "trigger_changelevel", "model" => "*5", "map" => "e1m2"),
+      entity("classname" => "trigger_hurt", "model" => "*6"),
+      entity("classname" => "trigger_push", "model" => "*7"),
+      entity("classname" => "trigger_monsterjump", "model" => "*8"),
+      entity("classname" => "trigger_onlyregistered", "model" => "*9")
+    ]
+
+    Quake::Game::BrushEntities.new(
+      triggers, level_with_models(9, size: Vec3.new(16.0, 16.0, 16.0)), {}
+    )
+
+    triggers.each do |trigger|
+      assert_equal 1, trigger.instance_variable_get(:@solid)
+      assert_equal 0, trigger.instance_variable_get(:@movetype)
+    end
+  end
+
+  def test_inittrigger_sets_quake_movedir_and_clears_angles
+    trigger = entity(
+      "classname" => "trigger_once",
+      "model" => "*1",
+      "angles" => "0 90 0"
+    )
+
+    Quake::Game::BrushEntities.new(
+      [trigger], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)), {}
+    )
+
+    assert_vec3 Vec3.new(0.0, 1.0, 0.0), trigger.move_dir
+    assert_equal Vec3::ORIGIN, trigger.angles
+  end
+
   def test_trigger_setskill_removes_itself_on_spawn_like_quake
     trigger = entity(
       "classname" => "trigger_setskill",
@@ -1983,14 +2021,20 @@ class BrushEntitiesTest < Minitest::Test
       target_map([trigger, door])
     )
 
+    assert_equal 2, trigger.instance_variable_get(:@solid)
+    assert_equal 1, trigger.instance_variable_get(:@takedamage)
+
     assert brush.damage_trigger(trigger, 10.0, activator: trigger)
 
     assert_equal 0.0, trigger.health
+    assert_equal 0, trigger.instance_variable_get(:@takedamage)
     assert door.instance_variable_get(:@triggered)
 
     brush.update(0.5, Vec3::ORIGIN)
 
     assert_equal 10.0, trigger.health
+    assert_equal 2, trigger.instance_variable_get(:@solid)
+    assert_equal 1, trigger.instance_variable_get(:@takedamage)
   end
 
   def test_use_targets_honors_killtarget

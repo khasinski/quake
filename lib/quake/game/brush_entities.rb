@@ -167,6 +167,7 @@ module Quake
 
         case ent.classname
         when "trigger_once"
+          ent.instance_variable_set(:@takedamage, 0)
           play_trigger_sound(ent)
           use_targets(ent, activator: activator)
           ent.instance_variable_set(:@touch_disabled, true)
@@ -175,6 +176,7 @@ module Quake
         when "trigger_secret"
           touch_secret_trigger(ent, activator: activator)
         when "trigger_multiple"
+          ent.instance_variable_set(:@takedamage, 0)
           play_trigger_sound(ent)
           use_targets(ent, activator: activator)
           if ent.wait.negative?
@@ -239,12 +241,18 @@ module Quake
           setup_changelevel_trigger(ent)
         when "trigger_hurt"
           setup_hurt_trigger(ent)
+        when "trigger_onlyregistered"
+          setup_init_trigger(ent)
         when "trigger_setskill"
           remove_entity(ent)
         when "trigger_once", "trigger_multiple"
           setup_multi_trigger(ent)
         when "trigger_secret"
           setup_secret_trigger(ent)
+        when "trigger_push"
+          setup_push_trigger(ent)
+        when "trigger_monsterjump"
+          setup_monsterjump_trigger(ent)
         when "func_door"
           setup_door(ent, model)
         when "func_door_secret"
@@ -265,14 +273,17 @@ module Quake
       end
 
       def setup_teleport_trigger(ent)
+        setup_init_trigger(ent)
         raise "no target" if ent.target.nil? || ent.target.empty?
       end
 
       def setup_changelevel_trigger(ent)
+        setup_init_trigger(ent)
         raise "trigger_changelevel doesn't have map" if ent["map"].nil? || ent["map"].empty?
       end
 
       def setup_hurt_trigger(ent)
+        setup_init_trigger(ent)
         ent.properties["dmg"] = "5" if ent["dmg"].nil? || ent["dmg"].to_f.zero?
       end
 
@@ -301,9 +312,11 @@ module Quake
         when 2
           ent.instance_variable_set(:@noise, "misc/talk.wav")
         end
+        setup_multi_trigger(ent)
       end
 
       def setup_multi_trigger(ent)
+        setup_init_trigger(ent)
         if ent.health.positive? && (ent.spawnflags & 1) != 0
           raise "health and notouch don't make sense"
         end
@@ -316,6 +329,34 @@ module Quake
         when 3
           ent.instance_variable_set(:@noise, "misc/trigger1.wav")
         end
+
+        return unless ent.health.positive?
+
+        ent.instance_variable_set(:@takedamage, 1)
+        ent.instance_variable_set(:@solid, 2)
+      end
+
+      def setup_push_trigger(ent)
+        setup_init_trigger(ent)
+        ent.speed = 1000.0 unless ent["speed"]
+      end
+
+      def setup_monsterjump_trigger(ent)
+        ent.speed = 200.0 unless ent["speed"]
+        ent.height = 200.0 unless ent["height"]
+        if ent.angles == Math::Vec3::ORIGIN && ent["angle"].nil?
+          ent.angles = Math::Vec3.new(0.0, 360.0, 0.0)
+        end
+        setup_init_trigger(ent)
+      end
+
+      def setup_init_trigger(ent)
+        if ent.angles != Math::Vec3::ORIGIN
+          ent.move_dir = ent.forward_vector
+          ent.angles = Math::Vec3::ORIGIN
+        end
+        ent.instance_variable_set(:@solid, 1)
+        ent.instance_variable_set(:@movetype, 0)
       end
 
       def setup_door(ent, model)
@@ -912,7 +953,7 @@ module Quake
         return false unless activator
         return false unless (activator.flags & (FL_MONSTER | FL_FLY | FL_SWIM)) == FL_MONSTER
 
-        movedir = ent.forward_vector
+        movedir = trigger_movedir(ent)
         activator.velocity = Math::Vec3.new(
           movedir.x * ent.speed,
           movedir.y * ent.speed,
@@ -933,7 +974,7 @@ module Quake
       def touch_push(ent, activator)
         pushed = false
         if activator&.classname == "grenade" || activator&.health&.positive?
-          activator.velocity = ent.forward_vector * ent.speed * 10.0
+          activator.velocity = trigger_movedir(ent) * ent.speed * 10.0
           pushed = true
         end
         remove_entity(ent) if (ent.spawnflags & 1) != 0
@@ -943,6 +984,7 @@ module Quake
       def touch_secret_trigger(ent, activator:)
         return false unless activator&.classname == "player"
 
+        ent.instance_variable_set(:@takedamage, 0)
         @found_secrets += 1
         play_trigger_sound(ent)
         use_targets(ent, activator: activator)
@@ -979,10 +1021,11 @@ module Quake
         return true unless player_forward
         return true unless trigger_has_angle_restriction?(ent)
 
-        player_forward.dot(ent.forward_vector) >= 0.0
+        player_forward.dot(trigger_movedir(ent)) >= 0.0
       end
 
       def trigger_has_angle_restriction?(ent)
+        return true if ent.move_dir != Math::Vec3::ORIGIN
         return true if ent["angles"] && ent["angles"].split.map(&:to_f) != [0.0, 0.0, 0.0]
         return false unless ent["angle"]
 
@@ -1000,6 +1043,8 @@ module Quake
         return unless ent.health <= 0.0
 
         ent.health = max_health
+        ent.instance_variable_set(:@takedamage, 1)
+        ent.instance_variable_set(:@solid, 2)
       end
 
       def shootable_button?(ent)
@@ -1295,6 +1340,10 @@ module Quake
         return if (ent.spawnflags & 1) != 0
 
         activator.instance_variable_set(:@centerprint, message)
+      end
+
+      def trigger_movedir(ent)
+        ent.move_dir == Math::Vec3::ORIGIN ? ent.forward_vector : ent.move_dir
       end
 
       def counter_remaining_message(count)

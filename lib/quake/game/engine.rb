@@ -2601,6 +2601,30 @@ module Quake
         play_temp_explosion_sound
       end
 
+      def spawn_temp_spike_impact(origin)
+        @particles&.gunshot(origin, count: 10)
+        play_spike_impact_sound
+      end
+
+      def spawn_temp_super_spike_impact(origin)
+        @particles&.gunshot(origin, count: 20)
+        play_spike_impact_sound
+      end
+
+      def spawn_temp_wizard_spike_impact(origin)
+        @particles&.run_particle_effect(origin, color: 20, count: 30)
+        @sound_events&.on_weapon_fire(WeaponSound.new(sound: "wizard/hit.wav"))
+      end
+
+      def spawn_temp_knight_spike_impact(origin)
+        @particles&.run_particle_effect(origin, color: 226, count: 20)
+        @sound_events&.on_weapon_fire(WeaponSound.new(sound: "hknight/hit.wav"))
+      end
+
+      def spawn_temp_gunshot_impact(origin)
+        @particles&.gunshot(origin, count: 20)
+      end
+
       def quake_effect_dynamic_lights(effects, origin:, angles:, key:)
         lights = []
         effects = effects.to_i

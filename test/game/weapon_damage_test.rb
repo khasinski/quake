@@ -2226,6 +2226,58 @@ class WeaponDamageTest < Minitest::Test
     assert_empty engine.dynamic_lights
   end
 
+  def test_spike_temp_entities_match_quake_particle_counts_and_impact_sounds
+    engine = build_engine
+    particles = FakeParticles.new
+    sound_events = FakeSoundEvents.new
+    origin = Vec3.new(8.0, 16.0, 24.0)
+    engine.instance_variable_set(:@particles, particles)
+    engine.instance_variable_set(:@sound_events, sound_events)
+
+    with_rand_sequence(engine, 0.2, 0.0, 0.5) do
+      engine.send(:spawn_temp_spike_impact, origin)
+      engine.send(:spawn_temp_super_spike_impact, origin)
+    end
+
+    assert_equal [
+      { position: origin, count: 10 },
+      { position: origin, count: 20 }
+    ], particles.gunshots
+    assert_equal ["weapons/tink1.wav", "weapons/ric2.wav"], sound_events.weapon_sounds
+  end
+
+  def test_wizard_and_knight_spike_temp_entities_match_quake_colors_counts_and_sounds
+    engine = build_engine
+    particles = FakeParticles.new
+    sound_events = FakeSoundEvents.new
+    origin = Vec3.new(3.0, 6.0, 9.0)
+    engine.instance_variable_set(:@particles, particles)
+    engine.instance_variable_set(:@sound_events, sound_events)
+
+    engine.send(:spawn_temp_wizard_spike_impact, origin)
+    engine.send(:spawn_temp_knight_spike_impact, origin)
+
+    assert_equal [
+      { position: origin, color: 20, count: 30 },
+      { position: origin, color: 226, count: 20 }
+    ], particles.run_particle_effects
+    assert_equal ["wizard/hit.wav", "hknight/hit.wav"], sound_events.weapon_sounds
+  end
+
+  def test_gunshot_temp_entity_matches_quake_particle_count_without_sound
+    engine = build_engine
+    particles = FakeParticles.new
+    sound_events = FakeSoundEvents.new
+    origin = Vec3.new(4.0, 5.0, 6.0)
+    engine.instance_variable_set(:@particles, particles)
+    engine.instance_variable_set(:@sound_events, sound_events)
+
+    engine.send(:spawn_temp_gunshot_impact, origin)
+
+    assert_equal [{ position: origin, count: 20 }], particles.gunshots
+    assert_empty sound_events.weapon_sounds
+  end
+
   def test_rocket_splash_applies_quake_half_damage_to_attacker
     engine = build_engine(level: blocked_level)
     sound_events = FakeSoundEvents.new
@@ -2828,7 +2880,8 @@ class WeaponDamageTest < Minitest::Test
 
   class FakeParticles
     attr_reader :explosions, :color_mapped_explosions, :blob_explosions,
-                :bloods, :gunshots, :lightning_bloods, :rocket_trails
+                :bloods, :gunshots, :lightning_bloods, :rocket_trails,
+                :run_particle_effects
 
     def initialize
       @explosions = []
@@ -2838,6 +2891,7 @@ class WeaponDamageTest < Minitest::Test
       @gunshots = []
       @lightning_bloods = []
       @rocket_trails = []
+      @run_particle_effects = []
     end
 
     def explosion(position)
@@ -2862,6 +2916,10 @@ class WeaponDamageTest < Minitest::Test
 
     def gunshot(position, count:)
       @gunshots << { position: position, count: count }
+    end
+
+    def run_particle_effect(position, color:, count:, dir: nil)
+      @run_particle_effects << { position: position, color: color, count: count, dir: dir }.compact
     end
 
     def rocket_trail(start_pos, end_pos, type:)

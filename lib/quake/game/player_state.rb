@@ -239,6 +239,19 @@ module Quake
         @current_weapon = weapon if selectable_weapon?(weapon)
       end
 
+      def handle_impulse_command(impulse)
+        command = impulse.to_i
+        if (1..WEAPONS.size).cover?(command)
+          select_weapon(command)
+        elsif command == 10
+          next_weapon
+        elsif command == 11
+          advance_serverflags_command
+        elsif command == 12
+          prev_weapon
+        end
+      end
+
       def alive?
         @health > 0
       end

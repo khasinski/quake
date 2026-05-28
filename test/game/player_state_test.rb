@@ -323,6 +323,37 @@ class PlayerStateTest < Minitest::Test
     assert_equal :axe, @ps.current_weapon
   end
 
+  def test_impulse_command_maps_quake_weapon_selection_and_cycles
+    @ps.give_weapon(:nailgun, ammo_type: :nails, ammo_amount: 1)
+    @ps.current_weapon = :shotgun
+
+    @ps.handle_impulse_command(4)
+    assert_equal :nailgun, @ps.current_weapon
+
+    @ps.handle_impulse_command(10)
+    assert_equal :axe, @ps.current_weapon
+
+    @ps.handle_impulse_command(12)
+    assert_equal :nailgun, @ps.current_weapon
+  end
+
+  def test_impulse_command_maps_quake_serverflags_command
+    @ps.handle_impulse_command(11)
+
+    assert_equal 1, @ps.serverflags
+  end
+
+  def test_impulse_command_leaves_quake_cheat_and_unknown_impulses_without_state_change
+    @ps.give_weapon(:rocket_launcher, ammo_type: :rockets, ammo_amount: 5)
+    @ps.current_weapon = :shotgun
+
+    @ps.handle_impulse_command(9)
+    @ps.handle_impulse_command(13)
+
+    assert_equal :shotgun, @ps.current_weapon
+    assert_equal 0, @ps.serverflags
+  end
+
   def test_fire_shotgun_matches_quakec_parameters
     event = @ps.fire_current_weapon
 

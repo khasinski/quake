@@ -3325,6 +3325,29 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal Quake::Game::BrushEntities::FL_MONSTER, monster.flags
   end
 
+  def test_trigger_monsterjump_defaults_speed_and_height_like_quake
+    trigger = entity(
+      "classname" => "trigger_monsterjump",
+      "model" => "*1",
+      "angle" => "90"
+    )
+    monster = entity(
+      "classname" => "monster_army",
+      "flags" => Quake::Game::BrushEntities::FL_ONGROUND.to_s
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [trigger, monster], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger, monster])
+    )
+
+    assert_equal 200.0, trigger.speed
+    assert_equal 200.0, trigger.height
+    assert brush.touch_trigger(trigger, activator: monster)
+    assert_in_delta 0.0, monster.velocity.x
+    assert_in_delta 200.0, monster.velocity.y
+    assert_in_delta 200.0, monster.velocity.z
+  end
+
   def test_trigger_monsterjump_airborne_monster_keeps_z_velocity_like_quake
     trigger = entity(
       "classname" => "trigger_monsterjump",
@@ -3422,6 +3445,25 @@ class BrushEntitiesTest < Minitest::Test
 
     assert_in_delta 0.0, grenade.velocity.x
     assert_in_delta 5000.0, grenade.velocity.y
+    assert_in_delta 0.0, grenade.velocity.z
+  end
+
+  def test_trigger_push_defaults_speed_like_quake
+    trigger = entity(
+      "classname" => "trigger_push",
+      "model" => "*1",
+      "angle" => "90"
+    )
+    grenade = entity("classname" => "grenade")
+    brush = Quake::Game::BrushEntities.new(
+      [trigger, grenade], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger, grenade])
+    )
+
+    assert_equal 1000.0, trigger.speed
+    assert brush.touch_trigger(trigger, activator: grenade)
+    assert_in_delta 0.0, grenade.velocity.x
+    assert_in_delta 10_000.0, grenade.velocity.y
     assert_in_delta 0.0, grenade.velocity.z
   end
 

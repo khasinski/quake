@@ -83,6 +83,7 @@ class EntityParserTest < Minitest::Test
   def test_parser_trims_trailing_key_spaces_like_quake
     entities = Quake::EntityParser.parse(<<~ENT)
       {
+      "classname" "info_null"
       "targetname " "door1"
       }
     ENT
@@ -93,6 +94,7 @@ class EntityParserTest < Minitest::Test
   def test_parser_decodes_backslash_n_in_strings_like_quake
     entities = Quake::EntityParser.parse(<<~ENT)
       {
+      "classname" "info_null"
       "message" "line one\\nline two"
       }
     ENT
@@ -199,6 +201,20 @@ class EntityParserTest < Minitest::Test
       }
       {
       "_comment" "editor only"
+      }
+      {
+      "classname" "worldspawn"
+      }
+    ENT
+
+    assert_equal 1, entities.size
+    assert_equal "worldspawn", entities.first.classname
+  end
+
+  def test_parser_discards_edicts_without_classname_like_quake
+    entities = Quake::EntityParser.parse(<<~ENT)
+      {
+      "targetname" "orphan"
       }
       {
       "classname" "worldspawn"

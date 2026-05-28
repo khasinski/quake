@@ -403,6 +403,25 @@ class EngineTest < Minitest::Test
     assert_equal 262_144, gold.instance_variable_get(:@items)
   end
 
+  def test_setup_misc_entities_applies_quake_medieval_key_models_and_sound
+    engine = Quake::Game::Engine.allocate
+    world = Quake::Entity.new("classname" => "worldspawn", "worldtype" => "0")
+    silver = Quake::Entity.new("classname" => "item_key1")
+    gold = Quake::Entity.new("classname" => "item_key2")
+    engine.instance_variable_set(:@entities, [world, silver, gold])
+
+    engine.send(:setup_misc_entities)
+
+    assert_equal "progs/w_s_key.mdl", silver["model"]
+    assert_equal "progs/w_g_key.mdl", gold["model"]
+    assert_equal "misc/medkey.wav", silver.instance_variable_get(:@noise)
+    assert_equal "misc/medkey.wav", gold.instance_variable_get(:@noise)
+    assert_equal "silver key", silver.instance_variable_get(:@netname)
+    assert_equal "gold key", gold.instance_variable_get(:@netname)
+    assert_equal 131_072, silver.instance_variable_get(:@items)
+    assert_equal 262_144, gold.instance_variable_get(:@items)
+  end
+
   def test_setup_misc_entities_requires_quake_sigil_spawnflags
     engine = Quake::Game::Engine.allocate
     sigil = Quake::Entity.new("classname" => "item_sigil")

@@ -307,7 +307,7 @@ module Quake
 
       def setup_changelevel_trigger(ent)
         setup_init_trigger(ent)
-        raise "trigger_changelevel doesn't have map" if ent["map"].nil? || ent["map"].empty?
+        raise "chagnelevel trigger doesn't have map" if ent["map"].nil? || ent["map"].empty?
       end
 
       def setup_hurt_trigger(ent)

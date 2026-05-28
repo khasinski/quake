@@ -3229,11 +3229,13 @@ class BrushEntitiesTest < Minitest::Test
       "model" => "*1"
     )
 
-    assert_raises(RuntimeError) do
+    error = assert_raises(RuntimeError) do
       Quake::Game::BrushEntities.new(
         [trigger], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)), {}
       )
     end
+
+    assert_equal "chagnelevel trigger doesn't have map", error.message
   end
 
   def test_targeted_light_toggles_start_off_spawnflag_like_quake

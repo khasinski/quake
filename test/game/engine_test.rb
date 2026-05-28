@@ -165,7 +165,8 @@ class EngineTest < Minitest::Test
     engine.load_map("maps/e1m1.bsp")
     trigger = Quake::Entity.new("classname" => "trigger_changelevel")
 
-    assert_raises(RuntimeError) { engine.send(:handle_trigger, trigger) }
+    error = assert_raises(RuntimeError) { engine.send(:handle_trigger, trigger) }
+    assert_equal "chagnelevel trigger doesn't have map", error.message
   ensure
     engine&.shutdown
   end

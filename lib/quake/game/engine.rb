@@ -476,7 +476,7 @@ module Quake
 
       def queue_changelevel(trigger)
         map = trigger["map"]
-        raise "trigger_changelevel doesn't have map" if map.nil? || map.empty?
+        raise "chagnelevel trigger doesn't have map" if map.nil? || map.empty?
 
         trigger.instance_variable_set(:@touch_disabled, true)
         unless @pending_changelevel

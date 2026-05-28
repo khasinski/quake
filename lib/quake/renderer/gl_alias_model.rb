@@ -86,6 +86,7 @@ module Quake
         variant = self.class.resolve_skin_variant_index(skin_textures.size, time: time)
         skin_texture = skin_textures&.fetch(variant, skin_textures&.first)
         GL.BindTexture(GL::TEXTURE_2D, skin_texture) if skin_texture
+        GL.TexEnvi(GL::TEXTURE_ENV, GL::TEXTURE_ENV_MODE, GL::MODULATE)
 
         GL.Begin(GL::TRIANGLES)
         @model.triangles.each do |tri|
@@ -122,6 +123,7 @@ module Quake
           end
         end
         GL.End
+        GL.TexEnvi(GL::TEXTURE_ENV, GL::TEXTURE_ENV_MODE, GL::REPLACE)
 
         GL.PopMatrix
       end

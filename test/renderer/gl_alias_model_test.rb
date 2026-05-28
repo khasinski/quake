@@ -98,23 +98,90 @@ class GLAliasModelTest < Minitest::Test
     ], calls
   end
 
-  def stub_gl_methods(translatef:, rotatef:)
+  def test_alias_render_modulates_texture_env_like_glquake
+    renderer = Quake::Renderer::GLAliasModel.allocate
+    frame = Quake::Mdl::Frame.new(
+      name: "stand",
+      vertices: [
+        Quake::Mdl::Vertex.new(x: 0, y: 0, z: 0, normal_index: 0),
+        Quake::Mdl::Vertex.new(x: 1, y: 0, z: 0, normal_index: 0),
+        Quake::Mdl::Vertex.new(x: 0, y: 1, z: 0, normal_index: 0)
+      ],
+      bbox_min: nil,
+      bbox_max: nil
+    )
+    model = Quake::Mdl::Model.new(
+      scale: Quake::Math::Vec3.new(1.0, 1.0, 1.0),
+      scale_origin: Quake::Math::Vec3::ORIGIN,
+      bounding_radius: 0.0,
+      eye_position: Quake::Math::Vec3::ORIGIN,
+      skin_width: 64,
+      skin_height: 64,
+      skins: [],
+      skin_intervals: [],
+      stverts: [
+        Quake::Mdl::STVert.new(on_seam: 0, s: 0, t: 0),
+        Quake::Mdl::STVert.new(on_seam: 0, s: 1, t: 0),
+        Quake::Mdl::STVert.new(on_seam: 0, s: 0, t: 1)
+      ],
+      triangles: [Quake::Mdl::Triangle.new(faces_front: 1, vertex_indices: [0, 1, 2])],
+      frames: [frame],
+      flags: 0,
+      sync_type: 0,
+      size: 0.0,
+      mins: Quake::Math::Vec3::ORIGIN,
+      maxs: Quake::Math::Vec3::ORIGIN
+    )
+    renderer.instance_variable_set(:@model, model)
+    renderer.instance_variable_set(:@skin_textures, [[7]])
+    calls = []
+
+    stub_gl_methods(
+      PushMatrix: -> { calls << :push },
+      Translatef: ->(_x, _y, _z) {},
+      Rotatef: ->(_angle, _x, _y, _z) {},
+      Enable: ->(_cap) {},
+      BindTexture: ->(_target, _texture) {},
+      TexEnvi: ->(_target, _name, param) { calls << [:texenv, param] },
+      Begin: ->(_mode) { calls << :begin },
+      TexCoord2f: ->(_s, _t) {},
+      Vertex3f: ->(_x, _y, _z) {},
+      End: -> { calls << :end },
+      PopMatrix: -> { calls << :pop }
+    ) do
+      renderer.render(frame_index: 0)
+    end
+
+    assert_equal [
+      :push,
+      [:texenv, GL::MODULATE],
+      :begin,
+      :end,
+      [:texenv, GL::REPLACE],
+      :pop
+    ], calls
+  end
+
+  def stub_gl_methods(methods = nil, translatef: nil, rotatef: nil, **extra_methods)
+    methods ||= {}
+    methods[:Translatef] = translatef if translatef
+    methods[:Rotatef] = rotatef if rotatef
+    methods.merge!(extra_methods)
     gl_singleton = GL.singleton_class
-    original_translate = GL.method(:Translatef) if GL.respond_to?(:Translatef)
-    original_rotate = GL.method(:Rotatef) if GL.respond_to?(:Rotatef)
-    gl_singleton.define_method(:Translatef, &translatef)
-    gl_singleton.define_method(:Rotatef, &rotatef)
+    originals = {}
+    methods.each do |name, replacement|
+      originals[name] = GL.method(name) if GL.respond_to?(name)
+      gl_singleton.define_method(name, &replacement)
+    end
     yield
   ensure
-    if original_translate
-      gl_singleton.define_method(:Translatef) { |*args| original_translate.call(*args) }
-    else
-      gl_singleton.remove_method(:Translatef)
-    end
-    if original_rotate
-      gl_singleton.define_method(:Rotatef) { |*args| original_rotate.call(*args) }
-    else
-      gl_singleton.remove_method(:Rotatef)
+    methods&.each_key do |name|
+      if originals[name]
+        original = originals[name]
+        gl_singleton.define_method(name) { |*args| original.call(*args) }
+      else
+        gl_singleton.remove_method(name)
+      end
     end
   end
 end

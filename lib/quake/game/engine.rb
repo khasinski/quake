@@ -361,6 +361,7 @@ module Quake
       MOVETYPE_NONE = 0
       MOVETYPE_WALK = 3
       MOVETYPE_TOSS = 6
+      MOVETYPE_BOUNCE = 10
       MOVETYPE_PUSH = 7
       SOLID_NOT = 0
       FL_ONGROUND = 512
@@ -798,6 +799,7 @@ module Quake
         @player&.instance_variable_set(:@solid, SOLID_NOT)
         @player&.instance_variable_set(:@movetype, MOVETYPE_TOSS)
         @player.on_ground = false if @player
+        apply_player_gib_state if @player_state.health < -40
         return unless @player && @player.velocity.z < 10.0
 
         @player.velocity = Math::Vec3.new(
@@ -805,6 +807,12 @@ module Quake
           @player.velocity.y,
           @player.velocity.z + rand * 300.0
         )
+      end
+
+      def apply_player_gib_state
+        @player_state.view_offset = PlayerState::GIB_VIEW_OFFSET
+        @player_state.deadflag = PlayerState::DEAD_DEAD
+        @player&.instance_variable_set(:@movetype, MOVETYPE_BOUNCE)
       end
 
       def check_powerup_warnings

@@ -1548,6 +1548,10 @@ class EngineTest < Minitest::Test
     engine.stub(:rand, 0.6) { engine.send(:damage_player, 141) }
 
     assert_equal(-41, player_state.health)
+    assert_equal Quake::Game::PlayerState::DEAD_DEAD, player_state.deadflag
+    assert_equal Quake::Game::PlayerState::GIB_VIEW_OFFSET, player_state.view_offset
+    assert_equal 0, player.instance_variable_get(:@solid)
+    assert_equal 10, player.instance_variable_get(:@movetype)
     assert_equal [:udeath], sound_events.player_events
   end
 

@@ -307,6 +307,35 @@ class EngineTest < Minitest::Test
     assert_nil backpack.instance_variable_get(:@think)
   end
 
+  def test_update_start_items_applies_quake_place_item_state
+    engine = Quake::Game::Engine.allocate
+    item = Quake::Entity.new(
+      "classname" => "item_health",
+      "model" => "maps/b_bh25.bsp",
+      "velocity" => "1 2 3"
+    )
+    item.think_time = 2.0
+    item.instance_variable_set(:@think, :place_item)
+    engine.instance_variable_set(:@game_time, 1.99)
+    engine.instance_variable_set(:@entities, [item])
+
+    engine.send(:update_start_items)
+
+    assert_nil item.instance_variable_get(:@mdl)
+    assert_equal 0, item.flags
+
+    engine.instance_variable_set(:@game_time, 2.0)
+    engine.send(:update_start_items)
+
+    assert_equal "maps/b_bh25.bsp", item.instance_variable_get(:@mdl)
+    assert_equal 256, item.flags
+    assert_equal 1, item.instance_variable_get(:@solid)
+    assert_equal 6, item.instance_variable_get(:@movetype)
+    assert_equal Quake::Math::Vec3::ORIGIN, item.velocity
+    assert_equal 0.0, item.think_time
+    assert_nil item.instance_variable_get(:@think)
+  end
+
   def test_trigger_teleport_moves_player_to_destination_with_quakec_offset_and_velocity
     engine = build_engine
     skip "pak0.pak not found" unless engine

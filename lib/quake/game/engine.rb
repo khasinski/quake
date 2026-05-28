@@ -167,6 +167,7 @@ module Quake
         @player_state.update_megahealth(@game_time)
         check_powerup_warnings
         @player_state.update_powerups(@game_time)
+        update_start_items
 
         # Item pickups
         events = @item_pickups.check_pickups(
@@ -923,6 +924,27 @@ module Quake
       def setup_start_item(ent)
         ent.think_time = (@game_time || 0.0) + 0.2
         ent.instance_variable_set(:@think, :place_item)
+      end
+
+      def update_start_items
+        return unless @entities
+
+        @entities.each do |ent|
+          next unless ent.instance_variable_get(:@think) == :place_item
+          next if ent.think_time > @game_time
+
+          place_item(ent)
+        end
+      end
+
+      def place_item(ent)
+        ent.instance_variable_set(:@mdl, ent["model"])
+        ent.flags |= 256
+        ent.instance_variable_set(:@solid, 1)
+        ent.instance_variable_set(:@movetype, 6)
+        ent.velocity = Math::Vec3::ORIGIN
+        ent.think_time = 0.0
+        ent.instance_variable_set(:@think, nil)
       end
 
       def setup_key_item(ent)

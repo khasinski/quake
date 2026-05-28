@@ -54,6 +54,31 @@ class GLWaterTest < Minitest::Test
     assert_includes calls, [:texcoord, 1.0, 1.0]
   end
 
+  def test_subdivide_polygon_uses_glquake_default_size
+    water = Quake::Renderer::GLWater.allocate
+    polys = water.send(:subdivide_polygon, [
+                         Vec3.new(0.0, 0.0, 0.0),
+                         Vec3.new(256.0, 0.0, 0.0),
+                         Vec3.new(256.0, 64.0, 0.0),
+                         Vec3.new(0.0, 64.0, 0.0)
+                       ])
+
+    assert_equal 2, polys.size
+    assert polys.all? { |poly| poly.map(&:x).max - poly.map(&:x).min == 128.0 }
+  end
+
+  def test_subdivide_polygon_skips_thin_quake_margin
+    water = Quake::Renderer::GLWater.allocate
+    polys = water.send(:subdivide_polygon, [
+                         Vec3.new(0.0, 0.0, 0.0),
+                         Vec3.new(134.0, 0.0, 0.0),
+                         Vec3.new(134.0, 64.0, 0.0),
+                         Vec3.new(0.0, 64.0, 0.0)
+                       ])
+
+    assert_equal 1, polys.size
+  end
+
   class FakeTextureManager
     attr_reader :bound
 

@@ -24,6 +24,14 @@ class WadReaderTest < Minitest::Test
     assert_match(/doesn't have WAD2 id/, error.message)
   end
 
+  def test_rejects_short_wad_data_like_quake
+    error = assert_raises(RuntimeError) do
+      Quake::Wad::Reader.new("WA")
+    end
+
+    assert_match(/doesn't have WAD2 id/, error.message)
+  end
+
   def test_read_missing_lump_raises_like_quake
     wad = Quake::Wad::Reader.new(wad_data(lump("present", qpic_data(1, 1, "\x11"))))
 

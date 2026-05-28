@@ -42,10 +42,10 @@ module Quake
       private
 
       def parse_directory
-        return if @data.bytesize < 12
-
         magic = @data[0, 4]
         raise "Wad file doesn't have WAD2 id" unless magic == MAGIC
+
+        return if @data.bytesize < 12
 
         numlumps, infotableofs = @data[4, 8].unpack("VV")
 

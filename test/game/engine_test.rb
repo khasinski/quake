@@ -854,6 +854,55 @@ class EngineTest < Minitest::Test
     end
   end
 
+  def test_setup_misc_entities_initializes_quake_toggle_lights
+    engine = Quake::Game::Engine.allocate
+    started_off_light = Quake::Entity.new(
+      "classname" => "light",
+      "targetname" => "switchable",
+      "style" => "32",
+      "spawnflags" => "1"
+    )
+    started_on_fluoro = Quake::Entity.new(
+      "classname" => "light_fluoro",
+      "style" => "33"
+    )
+    low_style_light = Quake::Entity.new(
+      "classname" => "light",
+      "targetname" => "low_style",
+      "style" => "31"
+    )
+    low_style_fluoro = Quake::Entity.new(
+      "classname" => "light_fluoro",
+      "targetname" => "low_fluoro",
+      "style" => "31"
+    )
+    inert_light = Quake::Entity.new("classname" => "light")
+    engine.instance_variable_set(
+      :@entities,
+      [started_off_light, started_on_fluoro, low_style_light, low_style_fluoro, inert_light]
+    )
+
+    engine.send(:setup_misc_entities)
+
+    assert_equal :light_use, started_off_light.instance_variable_get(:@use)
+    assert_equal "a", started_off_light.lightstyle
+    refute started_off_light.removed?
+
+    assert_equal :light_use, started_on_fluoro.instance_variable_get(:@use)
+    assert_equal "m", started_on_fluoro.lightstyle
+    refute started_on_fluoro.removed?
+
+    assert_nil low_style_light.instance_variable_get(:@use)
+    assert_nil low_style_light.lightstyle
+    refute low_style_light.removed?
+
+    assert_nil low_style_fluoro.instance_variable_get(:@use)
+    assert_nil low_style_fluoro.lightstyle
+    refute low_style_fluoro.removed?
+
+    assert inert_light.removed?
+  end
+
   def test_render_alias_entities_uses_quake_angles_field
     engine = Quake::Game::Engine.allocate
     renderer = FakeAliasRenderer.new

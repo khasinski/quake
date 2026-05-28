@@ -2277,6 +2277,7 @@ module Quake
               @particles&.gunshot(laser_impact_position(projectile, trace.end_pos), count: 5)
               next
             elsif spike_projectile?(projectile)
+              play_spike_impact_sound
               @particles&.gunshot(trace.end_pos, count: 1)
               next
             elsif projectile.kind == :fireball
@@ -2324,6 +2325,7 @@ module Quake
             )
             @particles&.blood(position, count: projectile.damage)
           else
+            play_spike_impact_sound
             @particles&.gunshot(position, count: 1)
           end
         elsif laser_projectile?(projectile)
@@ -2374,6 +2376,19 @@ module Quake
 
       def play_laser_impact_sound
         @sound_events&.on_weapon_fire(WeaponSound.new(sound: "enforcer/enfstop.wav"))
+      end
+
+      def play_spike_impact_sound
+        sound = if (rand * 5).to_i != 0
+                  "weapons/tink1.wav"
+                else
+                  case (rand * 4).to_i
+                  when 1 then "weapons/ric1.wav"
+                  when 2 then "weapons/ric2.wav"
+                  else "weapons/ric3.wav"
+                  end
+                end
+        @sound_events&.on_weapon_fire(WeaponSound.new(sound: sound))
       end
 
       def laser_impact_position(projectile, position)

@@ -2117,6 +2117,10 @@ module Quake
           voided: false,
           owner: @player_state
         )
+        return unless deathmatch.to_i == 4
+
+        @attack_finished = @game_time.to_f + 1.1
+        damage_player(10.0, inflictor: @player)
       end
 
       def update_triggered_misc_entities

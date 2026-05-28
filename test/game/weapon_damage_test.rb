@@ -2823,6 +2823,22 @@ class WeaponDamageTest < Minitest::Test
     assert_vec3_in_delta expected, projectile.velocity
   end
 
+  def test_deathmatch_four_grenade_damages_shooter_and_extends_quake_attack_finished
+    engine = build_engine
+    player_state = engine.player_state
+    engine.deathmatch = 4
+    engine.game_time = 3.0
+    engine.instance_variable_set(:@attack_finished, 3.6)
+
+    engine.send(:fire_grenade, grenade_event)
+
+    assert_equal 90, player_state.health
+    assert_in_delta 4.1, engine.instance_variable_get(:@attack_finished)
+    projectile = engine.instance_variable_get(:@projectiles).first
+    assert_equal :grenade, projectile.kind
+    assert_in_delta 5.5, projectile.explode_at
+  end
+
   def test_grenade_projectile_emits_quake_smoke_trail_while_in_flight
     engine = build_engine
     particles = FakeParticles.new

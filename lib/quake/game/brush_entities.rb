@@ -862,6 +862,7 @@ module Quake
 
           if should_move
             ent.instance_variable_set(:@platform_used, true) if ent.instance_variable_get(:@targeted_platform)
+            play_brush_noise(ent, :@noise)
             ent.state = STATE_OPENING
             ent.instance_variable_set(:@triggered, false)
           end
@@ -882,6 +883,7 @@ module Quake
               ent.state = STATE_OPEN
               ent.think_time = ent.wait
             end
+            play_brush_noise(ent, :@noise1)
           end
         when STATE_OPEN
           model = @level.models[ent.model_index]
@@ -891,6 +893,7 @@ module Quake
             ent.think_time -= dt
           end
           if ent.think_time <= 0
+            play_brush_noise(ent, :@noise)
             ent.state = STATE_CLOSING
           end
         when STATE_CLOSING
@@ -903,6 +906,7 @@ module Quake
           platform_blocked(ent, player_pos, player_state)
           if ent.instance_variable_get(:@move_fraction) >= 1.0
             ent.state = STATE_CLOSED
+            play_brush_noise(ent, :@noise1)
           end
         end
       end
@@ -1171,6 +1175,7 @@ module Quake
         player_state.deathtype = "squish" if player_state.respond_to?(:deathtype=)
         player_state.take_damage(1)
         ent.state = ent.state == STATE_CLOSING ? STATE_OPENING : STATE_CLOSING
+        play_brush_noise(ent, :@noise)
         ent.instance_variable_set(:@move_fraction, 0.0)
       end
 
@@ -1835,6 +1840,7 @@ module Quake
           ent.instance_variable_set(:@triggered, false)
           ent.instance_variable_set(:@move_fraction, 0.0)
           ent.instance_variable_set(:@activated_at_time, @time)
+          play_brush_noise(ent, :@noise)
           ent.state = STATE_OPENING
           return
         end
@@ -1844,6 +1850,7 @@ module Quake
         ent.instance_variable_set(:@triggered, false)
         ent.instance_variable_set(:@move_fraction, 0.0)
         ent.instance_variable_set(:@activated_at_time, @time)
+        play_brush_noise(ent, :@noise)
         ent.state = STATE_CLOSING
       end
 

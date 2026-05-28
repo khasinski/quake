@@ -1742,6 +1742,33 @@ class BrushEntitiesTest < Minitest::Test
                  [medieval_plat.instance_variable_get(:@noise), medieval_plat.instance_variable_get(:@noise1)]
   end
 
+  def test_platform_plays_quake_move_and_stop_noises
+    plat = entity(
+      "classname" => "func_plat",
+      "model" => "*1",
+      "origin" => "0 0 128",
+      "sounds" => "1",
+      "speed" => "56"
+    )
+    sound_events = TriggerSoundEvents.new
+    brush = Quake::Game::BrushEntities.new(
+      [plat], level_with_model(size: Vec3.new(64.0, 64.0, 64.0)), {},
+      sound_events: sound_events
+    )
+
+    brush.update(0.1, Vec3.new(32.0, 32.0, 136.0))
+    brush.update(1.0, Vec3.new(256.0, 256.0, 256.0))
+    brush.update(3.0, Vec3.new(256.0, 256.0, 256.0))
+    brush.update(1.0, Vec3.new(256.0, 256.0, 256.0))
+
+    assert_equal [
+      "plats/plat1.wav",
+      "plats/plat2.wav",
+      "plats/plat1.wav",
+      "plats/plat2.wav"
+    ], sound_events.trigger_sounds
+  end
+
   def test_platform_height_key_overrides_implicit_model_height
     plat = entity(
       "classname" => "func_plat",

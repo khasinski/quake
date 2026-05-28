@@ -749,6 +749,7 @@ class WeaponDamageTest < Minitest::Test
     assert_in_delta 0.0, projectile.velocity.x
     assert_in_delta 500.0, projectile.velocity.y
     assert_equal 9, projectile.damage
+    assert_same shooter, projectile.owner
     refute shooter.instance_variable_get(:@triggered)
   end
 
@@ -801,6 +802,7 @@ class WeaponDamageTest < Minitest::Test
 
     assert_equal :super_spike, projectile.kind
     assert_equal 18, projectile.damage
+    assert_same shooter, projectile.owner
   end
 
   def test_triggered_trap_spikeshooter_laser_uses_quake_velocity_and_damage
@@ -826,6 +828,47 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 5, projectile.movetype
     assert_equal 2, projectile.solid
     assert_equal 8, projectile.effects
+    assert_same shooter, projectile.owner
+  end
+
+  def test_trap_projectile_ignores_owner_touch_like_quake
+    engine = build_engine
+    shooter = Quake::Entity.new(
+      "classname" => "trap_spikeshooter",
+      "origin" => "40 0 0",
+      "health" => "100"
+    )
+    shooter.instance_variable_set(:@solid, 2)
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "100 0 0",
+      "health" => "50"
+    )
+    engine.instance_variable_set(:@entities, [shooter, target])
+    projectile = Quake::Game::Engine::Projectile.new(
+      kind: :spike,
+      position: Vec3::ORIGIN,
+      velocity: Vec3.new(500.0, 0.0, 0.0),
+      damage: 9,
+      damage_variance: nil,
+      radius_damage: nil,
+      explode_at: 6.0,
+      model: "progs/spike.mdl",
+      movetype: 9,
+      solid: 2,
+      effects: 0,
+      avelocity: Vec3::ORIGIN,
+      voided: false,
+      owner: shooter
+    )
+    engine.instance_variable_set(:@projectiles, [projectile])
+
+    engine.send(:update_projectiles, 0.25)
+
+    assert_equal 100.0, shooter.health
+    assert_equal 41.0, target.health
+    assert_same shooter, target.instance_variable_get(:@enemy)
+    assert_empty engine.instance_variable_get(:@projectiles)
   end
 
   def test_laser_projectile_damages_entity_with_quake_damage

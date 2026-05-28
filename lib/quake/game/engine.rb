@@ -1536,13 +1536,13 @@ module Quake
           distance = segment.length
           dir = distance.zero? ? Math::Vec3::ORIGIN : segment.normalize
           entity_hit = if spike_projectile?(projectile)
-                         trace_spike_touch_entity(projectile.position, dir, distance * trace.fraction)
+                         trace_spike_touch_entity(projectile.position, dir, distance * trace.fraction, ignore: projectile.owner)
                        elsif laser_projectile?(projectile)
-                         trace_laser_touch_entity(projectile.position, dir, distance * trace.fraction)
+                         trace_laser_touch_entity(projectile.position, dir, distance * trace.fraction, ignore: projectile.owner)
                        elsif projectile.kind == :fireball
-                         trace_fireball_touch_entity(projectile.position, dir, distance * trace.fraction)
+                         trace_fireball_touch_entity(projectile.position, dir, distance * trace.fraction, ignore: projectile.owner)
                        elsif projectile.kind == :rocket || projectile.kind == :grenade
-                         trace_missile_touch_entity(projectile.position, dir, distance * trace.fraction)
+                         trace_missile_touch_entity(projectile.position, dir, distance * trace.fraction, ignore: projectile.owner)
                        else
                          trace_damageable_entity(projectile.position, dir, distance * trace.fraction)
                        end
@@ -1833,155 +1833,40 @@ module Quake
       end
 
       def trace_axe_touch_entity(src, dir, max_dist)
-        best_ent = nil
-        best_t = max_dist
-
-        @entities.each do |ent|
-          next if ent.removed?
-          next unless ent.damageable? || ent.instance_variable_get(:@solid).to_i.positive?
-
-          mins, maxs = damageable_bounds(ent)
-          next unless mins && maxs
-
-          hit_t = ray_aabb(src, dir, mins, maxs)
-          next unless hit_t
-          next if hit_t.negative? || hit_t > best_t
-
-          best_ent = ent
-          best_t = hit_t
-        end
-
-        return nil unless best_ent
-
-        [best_ent, src + dir * best_t]
+        trace_touch_entity(src, dir, max_dist)
       end
 
       def trace_bullet_touch_entity(src, dir, max_dist)
-        best_ent = nil
-        best_t = max_dist
-
-        @entities.each do |ent|
-          next if ent.removed?
-          next unless ent.damageable? || ent.instance_variable_get(:@solid).to_i.positive?
-
-          mins, maxs = damageable_bounds(ent)
-          next unless mins && maxs
-
-          hit_t = ray_aabb(src, dir, mins, maxs)
-          next unless hit_t
-          next if hit_t.negative? || hit_t > best_t
-
-          best_ent = ent
-          best_t = hit_t
-        end
-
-        return nil unless best_ent
-
-        [best_ent, src + dir * best_t]
+        trace_touch_entity(src, dir, max_dist)
       end
 
       def trace_lightning_touch_entity(src, dir, max_dist)
-        best_ent = nil
-        best_t = max_dist
-
-        @entities.each do |ent|
-          next if ent.removed?
-          next unless ent.damageable? || ent.instance_variable_get(:@solid).to_i.positive?
-
-          mins, maxs = damageable_bounds(ent)
-          next unless mins && maxs
-
-          hit_t = ray_aabb(src, dir, mins, maxs)
-          next unless hit_t
-          next if hit_t.negative? || hit_t > best_t
-
-          best_ent = ent
-          best_t = hit_t
-        end
-
-        return nil unless best_ent
-
-        [best_ent, src + dir * best_t]
+        trace_touch_entity(src, dir, max_dist)
       end
 
-      def trace_spike_touch_entity(src, dir, max_dist)
-        best_ent = nil
-        best_t = max_dist
-
-        @entities.each do |ent|
-          next if ent.removed?
-          next unless ent.damageable? || ent.instance_variable_get(:@solid).to_i.positive?
-
-          mins, maxs = damageable_bounds(ent)
-          next unless mins && maxs
-
-          hit_t = ray_aabb(src, dir, mins, maxs)
-          next unless hit_t
-          next if hit_t.negative? || hit_t > best_t
-
-          best_ent = ent
-          best_t = hit_t
-        end
-
-        return nil unless best_ent
-
-        [best_ent, src + dir * best_t]
+      def trace_spike_touch_entity(src, dir, max_dist, ignore: nil)
+        trace_touch_entity(src, dir, max_dist, ignore: ignore)
       end
 
-      def trace_fireball_touch_entity(src, dir, max_dist)
-        best_ent = nil
-        best_t = max_dist
-
-        @entities.each do |ent|
-          next if ent.removed?
-          next unless ent.damageable? || ent.instance_variable_get(:@solid).to_i.positive?
-
-          mins, maxs = damageable_bounds(ent)
-          next unless mins && maxs
-
-          hit_t = ray_aabb(src, dir, mins, maxs)
-          next unless hit_t
-          next if hit_t.negative? || hit_t > best_t
-
-          best_ent = ent
-          best_t = hit_t
-        end
-
-        return nil unless best_ent
-
-        [best_ent, src + dir * best_t]
+      def trace_fireball_touch_entity(src, dir, max_dist, ignore: nil)
+        trace_touch_entity(src, dir, max_dist, ignore: ignore)
       end
 
-      def trace_missile_touch_entity(src, dir, max_dist)
-        best_ent = nil
-        best_t = max_dist
-
-        @entities.each do |ent|
-          next if ent.removed?
-          next unless ent.damageable? || ent.instance_variable_get(:@solid).to_i.positive?
-
-          mins, maxs = damageable_bounds(ent)
-          next unless mins && maxs
-
-          hit_t = ray_aabb(src, dir, mins, maxs)
-          next unless hit_t
-          next if hit_t.negative? || hit_t > best_t
-
-          best_ent = ent
-          best_t = hit_t
-        end
-
-        return nil unless best_ent
-
-        [best_ent, src + dir * best_t]
+      def trace_missile_touch_entity(src, dir, max_dist, ignore: nil)
+        trace_touch_entity(src, dir, max_dist, ignore: ignore)
       end
 
-      def trace_laser_touch_entity(src, dir, max_dist)
+      def trace_laser_touch_entity(src, dir, max_dist, ignore: nil)
+        trace_touch_entity(src, dir, max_dist, ignore: ignore)
+      end
+
+      def trace_touch_entity(src, dir, max_dist, ignore: nil)
         best_ent = nil
         best_t = max_dist
 
         @entities.each do |ent|
           next if ent.removed?
+          next if ent.equal?(ignore)
           next unless ent.damageable? || ent.instance_variable_get(:@solid).to_i.positive?
 
           mins, maxs = damageable_bounds(ent)

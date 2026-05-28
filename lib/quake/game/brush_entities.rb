@@ -639,6 +639,16 @@ module Quake
             member.instance_variable_set(:@owner, group.first)
             member.instance_variable_set(:@enemy, group[(index + 1) % group.length])
           end
+          apply_linked_door_owner_fields(group)
+        end
+      end
+
+      def apply_linked_door_owner_fields(group)
+        owner = group.first
+        group.each do |member|
+          owner.health = member.health if member.health.positive?
+          owner.targetname = member.targetname if member.targetname
+          owner.message = member.message if member.message && !member.message.empty?
         end
       end
 
@@ -745,7 +755,7 @@ module Quake
           ent.instance_variable_set(:@trigger_activator, nil)
           ent.state = STATE_OPENING
           use_door_targets(ent, activator: activator)
-          ent.message = nil
+          clear_linked_door_messages(ent)
           ent.instance_variable_set(:@move_fraction, 0.0)
         end
 
@@ -761,7 +771,7 @@ module Quake
             trigger_linked_doors(ent, activator: activator)
             ent.state = STATE_OPENING
             use_door_targets(ent, activator: activator)
-            ent.message = nil
+            clear_linked_door_messages(ent)
             ent.instance_variable_set(:@triggered, false)
             ent.instance_variable_set(:@trigger_activator, nil)
           end
@@ -1031,9 +1041,10 @@ module Quake
 
       def door_touch_allowed?(ent, player_state)
         return true unless player_state&.classname == "player"
-        return false if ent.instance_variable_get(:@attack_finished).to_f > @time
+        owner = linked_door_owner(ent)
+        return false if owner.instance_variable_get(:@attack_finished).to_f > @time
 
-        ent.instance_variable_set(:@attack_finished, @time + 2.0)
+        owner.instance_variable_set(:@attack_finished, @time + 2.0)
         true
       end
 
@@ -1045,8 +1056,9 @@ module Quake
 
       def touch_door_message(ent, player_state)
         return unless player_state&.classname == "player"
-        return if ent.message.nil? || ent.message.empty?
-        player_state.instance_variable_set(:@centerprint, ent.message)
+        message = linked_door_owner(ent).message
+        return if message.nil? || message.empty?
+        player_state.instance_variable_set(:@centerprint, message)
       end
 
       def key_required_message(required_key)
@@ -1286,6 +1298,10 @@ module Quake
 
       def linked_door_group(ent)
         ent.instance_variable_get(:@door_group) || [ent]
+      end
+
+      def linked_door_owner(ent)
+        ent.instance_variable_get(:@owner) || ent
       end
 
       def damage_button(ent, amount, activator: nil)
@@ -1552,6 +1568,10 @@ module Quake
           # Reset movement fraction for re-triggering
           member.instance_variable_set(:@move_fraction, 0.0)
         end
+      end
+
+      def clear_linked_door_messages(ent)
+        linked_door_group(ent).each { |member| member.message = nil }
       end
 
       def toggle_frame_bmodel?(ent)

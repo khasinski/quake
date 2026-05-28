@@ -330,6 +330,61 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal :idle, linked.state
   end
 
+  def test_linked_door_touch_uses_quake_owner_message
+    named = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "targetname" => "pair",
+      "angle" => "90"
+    )
+    linked = entity(
+      "classname" => "func_door",
+      "model" => "*2",
+      "origin" => "16 0 0",
+      "angle" => "90",
+      "message" => "Find the switch"
+    )
+    player_state = Quake::Game::PlayerState.new
+    brush = Quake::Game::BrushEntities.new(
+      [named, linked], level_with_models(2, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([named, linked])
+    )
+
+    brush.update(0.1, Vec3.new(8.0, 8.0, 8.0), player_state: player_state)
+
+    assert_equal "Find the switch", named.message
+    assert_equal "Find the switch", player_state.instance_variable_get(:@centerprint)
+    assert_equal :idle, named.state
+    assert_equal :idle, linked.state
+  end
+
+  def test_used_linked_door_clears_quake_owner_message
+    relay = entity("classname" => "trigger_relay", "target" => "pair")
+    named = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "targetname" => "pair",
+      "angle" => "90"
+    )
+    linked = entity(
+      "classname" => "func_door",
+      "model" => "*2",
+      "origin" => "16 0 0",
+      "angle" => "90",
+      "message" => "Find the switch"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [relay, named, linked], level_with_models(2, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([relay, named, linked])
+    )
+
+    brush.use_targets(relay, activator: relay)
+    brush.update(0.1, Vec3::ORIGIN)
+
+    assert_nil named.message
+    assert_nil linked.message
+  end
+
   def test_shootable_door_sets_quake_damageable_state
     door = entity(
       "classname" => "func_door",

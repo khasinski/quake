@@ -635,6 +635,48 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 4.0, target.instance_variable_get(:@pain_damage)
   end
 
+  def test_armor_only_damage_calls_quake_th_pain_with_zero_take
+    engine = build_engine
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "health" => "30",
+      "armortype" => "1",
+      "armorvalue" => "20"
+    )
+    target.instance_variable_set(:@th_pain, :monster_pain)
+    attacker = Quake::Entity.new("classname" => "monster_ogre", "health" => "200")
+
+    engine.send(:damage_entity, target, 10.0, attacker: attacker)
+
+    assert_equal 30.0, target.health
+    assert_equal 10.0, target.armorvalue
+    assert_same attacker, target.instance_variable_get(:@enemy)
+    assert_equal :monster_pain, target.instance_variable_get(:@pain_function)
+    assert_same attacker, target.instance_variable_get(:@pain_attacker)
+    assert_equal 0.0, target.instance_variable_get(:@pain_damage)
+  end
+
+  def test_invincible_damage_saves_quake_armor_without_pain
+    engine = build_engine
+    engine.game_time = 5.0
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "health" => "30",
+      "armortype" => "1",
+      "armorvalue" => "20",
+      "invincible_finished" => "10"
+    )
+    target.instance_variable_set(:@th_pain, :monster_pain)
+    attacker = Quake::Entity.new("classname" => "monster_ogre", "health" => "200")
+
+    engine.send(:damage_entity, target, 10.0, attacker: attacker)
+
+    assert_equal 30.0, target.health
+    assert_equal 10.0, target.armorvalue
+    assert_nil target.instance_variable_get(:@enemy)
+    assert_nil target.instance_variable_get(:@pain_function)
+  end
+
   def test_quake_killed_entity_sets_enemy_to_attacker
     engine = build_engine
     target = Quake::Entity.new("classname" => "monster_army", "health" => "20")

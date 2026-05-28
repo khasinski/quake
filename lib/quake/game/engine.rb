@@ -3693,9 +3693,12 @@ module Quake
         end
 
         was_alive = ent.damageable?
+        protected = entity_damage_protected?(ent)
+        old_armor = ent.armorvalue
         apply_damage_momentum(ent, amount, inflictor) if was_alive
         taken = ent.take_damage(amount, game_time: @game_time)
-        if was_alive && taken.positive?
+        armor_saved = ent.armorvalue != old_armor
+        if was_alive && (taken.positive? || (armor_saved && !protected))
           if ent.removed?
             killed_entity(ent, attacker)
           else
@@ -3705,6 +3708,12 @@ module Quake
         end
         explode_box(ent) if was_alive && taken.positive? && ent.removed? && explobox?(ent)
         taken
+      end
+
+      def entity_damage_protected?(ent)
+        return true if (ent.flags & Entity::FL_GODMODE) != 0
+
+        @game_time && ent.invincible_finished.positive? && ent.invincible_finished >= @game_time.to_f
       end
 
       def damage_activator(attacker)

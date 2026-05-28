@@ -74,6 +74,21 @@ class BspReaderTest < Minitest::Test
     assert_equal 2, cn.children.size
   end
 
+  def test_exposes_quake_clip_hull_bounds
+    hull1 = @level.hulls[1]
+    hull2 = @level.hulls[2]
+
+    assert_equal 0, hull1.first_clipnode
+    assert_equal @level.clipnodes.size - 1, hull1.last_clipnode
+    assert_equal Quake::Math::Vec3.new(-16.0, -16.0, -24.0), hull1.clip_mins
+    assert_equal Quake::Math::Vec3.new(16.0, 16.0, 32.0), hull1.clip_maxs
+
+    assert_equal 0, hull2.first_clipnode
+    assert_equal @level.clipnodes.size - 1, hull2.last_clipnode
+    assert_equal Quake::Math::Vec3.new(-32.0, -32.0, -24.0), hull2.clip_mins
+    assert_equal Quake::Math::Vec3.new(32.0, 32.0, 64.0), hull2.clip_maxs
+  end
+
   def test_parses_models
     refute_empty @level.models
     model = @level.models.first

@@ -24,6 +24,8 @@ module Quake
     Leaf      = Data.define(:contents, :vis_offset, :mins, :maxs,
                             :first_marksurface, :num_marksurfaces, :ambient_levels)
     ClipNode  = Data.define(:plane_index, :children)
+    Hull      = Data.define(:first_clipnode, :last_clipnode,
+                            :clip_mins, :clip_maxs)
     TexInfo   = Data.define(:s_vec, :s_offset, :t_vec, :t_offset,
                             :miptex_index, :flags) do
       def mipadjust
@@ -49,6 +51,24 @@ module Quake
       :planes, :nodes, :leafs, :clipnodes,
       :texinfo, :models, :marksurfaces,
       :entities, :visibility, :lighting, :textures
-    )
+    ) do
+      def hulls
+        [
+          nil,
+          Hull.new(
+            first_clipnode: 0,
+            last_clipnode: clipnodes.size - 1,
+            clip_mins: Math::Vec3.new(-16.0, -16.0, -24.0),
+            clip_maxs: Math::Vec3.new(16.0, 16.0, 32.0)
+          ),
+          Hull.new(
+            first_clipnode: 0,
+            last_clipnode: clipnodes.size - 1,
+            clip_mins: Math::Vec3.new(-32.0, -32.0, -24.0),
+            clip_maxs: Math::Vec3.new(32.0, 32.0, 64.0)
+          )
+        ]
+      end
+    end
   end
 end

@@ -2526,6 +2526,7 @@ module Quake
             killed_entity(ent, attacker)
           else
             react_to_entity_damage(ent, attacker)
+            call_entity_pain(ent, attacker, taken)
           end
         end
         explode_box(ent) if was_alive && taken.positive? && ent.removed? && explobox?(ent)
@@ -2590,6 +2591,15 @@ module Quake
         ent.instance_variable_set(:@oldenemy, current_enemy) if player_attacker?(current_enemy)
         ent.instance_variable_set(:@enemy, attacker)
         ent.instance_variable_set(:@found_target, true)
+      end
+
+      def call_entity_pain(ent, attacker, damage)
+        pain = ent.instance_variable_get(:@th_pain)
+        return unless pain
+
+        ent.instance_variable_set(:@pain_function, pain)
+        ent.instance_variable_set(:@pain_attacker, attacker)
+        ent.instance_variable_set(:@pain_damage, damage.to_f)
       end
 
       def same_monster_class?(ent, attacker)

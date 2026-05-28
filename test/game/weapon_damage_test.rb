@@ -572,6 +572,24 @@ class WeaponDamageTest < Minitest::Test
     assert_same attacker, soldier.instance_variable_get(:@enemy)
   end
 
+  def test_nonlethal_damage_calls_quake_th_pain_with_take_amount
+    engine = build_engine
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "health" => "30",
+      "armortype" => "0.6",
+      "armorvalue" => "10"
+    )
+    target.instance_variable_set(:@th_pain, :monster_pain)
+    attacker = Quake::Entity.new("classname" => "monster_ogre", "health" => "200")
+
+    engine.send(:damage_entity, target, 10.0, attacker: attacker)
+
+    assert_equal :monster_pain, target.instance_variable_get(:@pain_function)
+    assert_same attacker, target.instance_variable_get(:@pain_attacker)
+    assert_equal 4.0, target.instance_variable_get(:@pain_damage)
+  end
+
   def test_quake_killed_entity_sets_enemy_to_attacker
     engine = build_engine
     target = Quake::Entity.new("classname" => "monster_army", "health" => "20")

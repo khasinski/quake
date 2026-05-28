@@ -158,7 +158,7 @@ module Quake
                          water_level: water_level)
 
         when :powerup
-          ps.add_powerup(defn[:powerup], game_time: game_time)
+          ps.add_powerup(powerup_type(defn, ent), game_time: game_time)
 
         when :key
           ps.add_key(key_type(defn, ent))
@@ -203,6 +203,16 @@ module Quake
         when 131_072 then :silver
         when 262_144 then :gold
         else defn[:key]
+        end
+      end
+
+      def powerup_type(defn, ent)
+        case ent.instance_variable_get(:@items)
+        when 524_288 then :ring
+        when 1_048_576 then :pentagram
+        when 2_097_152 then :biosuit
+        when 4_194_304 then :quad
+        else defn[:powerup]
         end
       end
 

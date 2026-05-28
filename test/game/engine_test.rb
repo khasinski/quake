@@ -3959,6 +3959,109 @@ class EngineTest < Minitest::Test
     assert_equal [:death5], sound_events.player_events
   end
 
+  def test_player_obituary_penalizes_quake_environment_death_frag
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.frags = 3
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, FakeSoundEvents.new)
+    engine.game_time = 1.0
+
+    engine.stub(:rand, 0.0) { engine.send(:damage_player, 100) }
+
+    assert_equal 2, player_state.frags
+  end
+
+  def test_player_obituary_awards_quake_player_attacker_frag
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    attacker = Quake::Game::PlayerState.new
+    attacker.frags = 4
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, FakeSoundEvents.new)
+    engine.game_time = 1.0
+
+    engine.stub(:rand, 0.0) { engine.send(:damage_player, 100, attacker: attacker) }
+
+    assert_equal 5, attacker.frags
+    assert_equal 0, player_state.frags
+  end
+
+  def test_player_obituary_penalizes_quake_self_kill_frag
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.frags = 3
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, FakeSoundEvents.new)
+    engine.game_time = 1.0
+
+    engine.stub(:rand, 0.0) { engine.send(:damage_player, 100, attacker: player_state) }
+
+    assert_equal 2, player_state.frags
+  end
+
+  def test_player_obituary_penalizes_quake_teamplay_two_team_kill
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    attacker = Quake::Game::PlayerState.new
+    player_state.instance_variable_set(:@team, "red")
+    attacker.instance_variable_set(:@team, "red")
+    attacker.frags = 4
+    engine.teamplay = 2
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, FakeSoundEvents.new)
+    engine.game_time = 1.0
+
+    engine.stub(:rand, 0.0) { engine.send(:damage_player, 100, attacker: attacker) }
+
+    assert_equal 3, attacker.frags
+    assert_equal 0, player_state.frags
+  end
+
+  def test_player_obituary_matches_quake_telefrag_frag_cases
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    owner = Quake::Game::PlayerState.new
+    owner.frags = 4
+    teledeath = Quake::Entity.new("classname" => "teledeath")
+    teledeath.instance_variable_set(:@owner, owner)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, FakeSoundEvents.new)
+    engine.game_time = 1.0
+
+    engine.stub(:rand, 0.0) { engine.send(:damage_player, 100, attacker: teledeath) }
+
+    assert_equal 5, owner.frags
+    assert_equal 0, player_state.frags
+
+    player_state = Quake::Game::PlayerState.new
+    player_state.frags = 3
+    teledeath2 = Quake::Entity.new("classname" => "teledeath2")
+    engine.instance_variable_set(:@player_state, player_state)
+
+    engine.stub(:rand, 0.0) { engine.send(:damage_player, 100, attacker: teledeath2) }
+
+    assert_equal 2, player_state.frags
+  end
+
+  def test_player_obituary_penalizes_quake_selfwater_frag_before_attacker_credit
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    attacker = Quake::Game::PlayerState.new
+    player_state.frags = 3
+    attacker.frags = 4
+    player_state.deathtype = "selfwater"
+    engine.deathmatch = 4
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, FakeSoundEvents.new)
+    engine.game_time = 1.0
+
+    engine.stub(:rand, 0.0) { engine.send(:damage_player, 100, attacker: attacker) }
+
+    assert_equal 2, player_state.frags
+    assert_equal 4, attacker.frags
+  end
+
   def test_player_death_animation_high_roll_uses_quake_deathe_sequence
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new

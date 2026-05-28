@@ -969,7 +969,7 @@ module Quake
         @player.velocity = @player.velocity * scale
       end
 
-      def damage_player(amount, pain_sound: false, inflictor: nil)
+      def damage_player(amount, pain_sound: false, inflictor: nil, attacker: nil)
         if @player_state.invulnerable_to_damage?(game_time: @game_time) &&
            (@invincible_sound_finished || 0.0) < @game_time
           @invincible_sound_finished = @game_time + 2.0
@@ -981,6 +981,7 @@ module Quake
         trigger_damage_flash(result)
         trigger_damage_kick(result, inflictor)
         if was_alive && !@player_state.alive?
+          apply_player_obituary_frags(attacker || inflictor)
           drop_player_powerups
           drop_player_backpack
           apply_player_death_state(inflictor: inflictor)
@@ -1066,6 +1067,44 @@ module Quake
         index = ((rand * 4.0) + 1.0).round
         index = [[index, 1].max, 5].min
         @sound_events&.on_player(:"death#{index}")
+      end
+
+      def apply_player_obituary_frags(attacker)
+        if deathmatch.to_i > 3 && @player_state.deathtype == "selfwater"
+          @player_state.frags -= 1
+          return
+        end
+
+        case attacker_classname(attacker)
+        when "teledeath"
+          telefrag_owner(attacker)&.frags += 1
+        when "teledeath2", "teledeath3"
+          @player_state.frags -= 1
+        when "player"
+          apply_player_attacker_obituary_frags(attacker)
+        else
+          @player_state.frags -= 1
+        end
+      end
+
+      def apply_player_attacker_obituary_frags(attacker)
+        if attacker.equal?(@player_state)
+          @player_state.frags -= 1
+        elsif teamplay.to_i == 2 &&
+              !quake_info_key(attacker, "team").empty? &&
+              quake_info_key(attacker, "team") == quake_info_key(@player_state, "team")
+          attacker.frags -= 1 if attacker.respond_to?(:frags=)
+        elsif attacker.respond_to?(:frags=)
+          attacker.frags += 1
+        end
+      end
+
+      def attacker_classname(attacker)
+        attacker.respond_to?(:classname) ? attacker.classname : ""
+      end
+
+      def telefrag_owner(attacker)
+        attacker.instance_variable_get(:@owner) if attacker&.instance_variable_defined?(:@owner)
       end
 
       def drop_player_backpack
@@ -3604,7 +3643,7 @@ module Quake
             player_points = player_damage(points)
             apply_player_damage_momentum(player_points, inflictor || origin)
             @player_state.deathtype = deathtype if deathtype
-            damage_player(player_points, pain_sound: true, inflictor: inflictor || origin)
+            damage_player(player_points, pain_sound: true, inflictor: inflictor || origin, attacker: radius_attacker)
           end
         end
 

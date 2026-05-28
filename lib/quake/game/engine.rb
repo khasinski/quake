@@ -1663,7 +1663,7 @@ module Quake
 
           damage_pos = damageable_position(ent)
           points = radius_damage_points(origin, radius_damage_center(ent), damage, radius)
-          damage_entity(ent, player_damage(points)) if points.positive? && can_radius_damage_position?(damage_pos, origin)
+          damage_entity(ent, player_damage(points)) if points.positive? && can_radius_damage_entity?(ent, damage_pos, origin)
         end
       end
 
@@ -1691,6 +1691,17 @@ module Quake
           )
           trace.fraction >= 1.0
         end
+      end
+
+      def can_radius_damage_entity?(ent, position, origin)
+        return true unless @level
+        return can_radius_damage_position?(position, origin) unless ent.brush_entity?
+
+        solid_brush = @entities.select(&:brush_entity?)
+        trace = Physics::HullTrace.trace_world_and_entities(
+          @level, origin, position, solid_brush, hull_num: 0
+        )
+        trace.fraction >= 1.0
       end
 
       def player_damage(amount)

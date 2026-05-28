@@ -1161,6 +1161,43 @@ class WeaponDamageTest < Minitest::Test
     assert_empty engine.instance_variable_get(:@projectiles)
   end
 
+  def test_radius_damage_uses_single_quake_center_candamage_trace_for_brush_models
+    brush_model = bsp_model(mins: Vec3.new(52.0, -8.0, -8.0), maxs: Vec3.new(68.0, 8.0, 8.0))
+    engine = build_engine(level: level_with_models([bsp_model, brush_model]))
+    engine.instance_variable_set(:@player, nil)
+    button = Quake::Entity.new(
+      "classname" => "func_button",
+      "model" => "*1",
+      "health" => "100"
+    )
+    button.instance_variable_set(:@takedamage, 1)
+    engine.instance_variable_set(:@entities, [button])
+
+    endpoints = []
+    trace = lambda do |_level, _from, to, _brush_entities, hull_num:|
+      endpoints << to
+      fraction = to.x < 50.0 ? 1.0 : 0.0
+      Quake::Physics::TraceResult.new(
+        all_solid: false,
+        start_solid: false,
+        in_open: true,
+        in_water: false,
+        fraction: fraction,
+        end_pos: to,
+        plane_normal: nil,
+        plane_dist: nil
+      )
+    end
+
+    Quake::Physics::HullTrace.stub(:trace_world_and_entities, trace) do
+      engine.send(:apply_radius_damage, Vec3::ORIGIN, 120.0)
+    end
+
+    assert_equal 100.0, button.health
+    assert_equal 1, endpoints.size
+    assert_vec3_in_delta Vec3.new(60.0, 0.0, 0.0), endpoints.first
+  end
+
   def test_rocket_explosion_effect_is_backed_off_like_quake_temp_entity
     engine = build_engine(level: blocked_level)
     particles = FakeParticles.new
@@ -1745,6 +1782,38 @@ class WeaponDamageTest < Minitest::Test
       visibility: "",
       lighting: "",
       textures: []
+    )
+  end
+
+  def level_with_models(models)
+    Quake::Bsp::Level.new(
+      vertices: [],
+      edges: [],
+      faces: [],
+      surfedges: [],
+      planes: [],
+      nodes: [],
+      leafs: [],
+      clipnodes: [],
+      texinfo: [],
+      models: models,
+      marksurfaces: [],
+      entities: "",
+      visibility: "",
+      lighting: "",
+      textures: []
+    )
+  end
+
+  def bsp_model(mins: Vec3::ORIGIN, maxs: Vec3::ORIGIN)
+    Quake::Bsp::Model.new(
+      mins: mins,
+      maxs: maxs,
+      origin: Vec3::ORIGIN,
+      head_nodes: [0, 0, 0, 0],
+      vis_leafs: 0,
+      first_face: 0,
+      num_faces: 0
     )
   end
 end

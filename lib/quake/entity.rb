@@ -13,7 +13,8 @@ module Quake
                   :model_index, :think_time, :state, :move_dir,
                   :target, :targetname, :speed, :wait, :lip, :health,
                   :height, :sounds, :message, :count, :spawnflags, :killtarget,
-                  :frame, :skin, :flags, :effects, :velocity, :style, :lightstyle
+                  :frame, :skin, :flags, :effects, :velocity, :style, :lightstyle,
+                  :armortype, :armorvalue
 
     def initialize(properties = {})
       @properties = properties.dup
@@ -56,6 +57,8 @@ module Quake
       @skin = quake_int("skin", default_skin)
       @flags = quake_int("flags", "0") | default_runtime_flags
       @takedamage = quake_int("takedamage", default_takedamage)
+      @armortype = quake_float("armortype", "0")
+      @armorvalue = quake_float("armorvalue", "0")
       @effects = quake_int("effects", "0") if @properties.key?("effects")
       @style = quake_int("style", default_style, zero_defaults_for: ["light_fluorospark"])
 
@@ -80,7 +83,14 @@ module Quake
     def take_damage(amount)
       return 0.0 unless damageable?
 
-      taken = amount.to_f.ceil
+      damage = amount.to_f
+      save = (@armortype * damage).ceil
+      if save >= @armorvalue
+        save = @armorvalue
+        @armortype = 0.0
+      end
+      @armorvalue -= save
+      taken = (damage - save).ceil
       @health -= taken
       @health = -99.0 if @health < -99.0
       if @health <= 0

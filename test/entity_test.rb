@@ -292,6 +292,36 @@ class EntityParserTest < Minitest::Test
     assert_equal 6.0, ent.health
   end
 
+  def test_damageable_entity_uses_quake_armor_save_fields
+    ent = Quake::Entity.new(
+      "classname" => "info_notnull",
+      "health" => "30",
+      "takedamage" => "1",
+      "armortype" => "0.6",
+      "armorvalue" => "10"
+    )
+
+    assert_equal 4.0, ent.take_damage(10)
+    assert_equal 26.0, ent.health
+    assert_equal 4.0, ent.armorvalue
+    assert_equal 0.6, ent.armortype
+  end
+
+  def test_damageable_entity_depleted_armor_clears_quake_armortype
+    ent = Quake::Entity.new(
+      "classname" => "info_notnull",
+      "health" => "30",
+      "takedamage" => "1",
+      "armortype" => "0.8",
+      "armorvalue" => "5"
+    )
+
+    assert_equal 5.0, ent.take_damage(10)
+    assert_equal 25.0, ent.health
+    assert_equal 0.0, ent.armorvalue
+    assert_equal 0.0, ent.armortype
+  end
+
   def test_damageable_entity_clamps_overkill_health_to_quake_minimum
     ent = Quake::Entity.new(
       "classname" => "monster_army",

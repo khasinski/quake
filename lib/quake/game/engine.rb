@@ -1807,7 +1807,9 @@ module Quake
       end
 
       def damage_entity(ent, amount, attacker: nil, inflictor: nil)
-        return true if ent.brush_entity? && @brush_game&.damage_brush_entity(ent, amount, activator: @player)
+        if ent.brush_entity? && @brush_game
+          return true if @brush_game.damage_brush_entity(ent, amount, activator: damage_activator(attacker))
+        end
 
         was_alive = ent.damageable?
         apply_damage_momentum(ent, amount, inflictor) if was_alive
@@ -1821,6 +1823,12 @@ module Quake
         end
         explode_box(ent) if was_alive && taken.positive? && ent.removed? && explobox?(ent)
         taken
+      end
+
+      def damage_activator(attacker)
+        return @player if attacker.nil? || attacker.equal?(@player_state)
+
+        attacker
       end
 
       def apply_damage_momentum(ent, amount, inflictor)

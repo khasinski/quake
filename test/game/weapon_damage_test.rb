@@ -159,6 +159,25 @@ class WeaponDamageTest < Minitest::Test
     assert_same box, target.instance_variable_get(:@enemy)
   end
 
+  def test_brush_damage_uses_quake_damage_attacker_as_activator
+    engine = build_engine
+    brush_game = FakeBrushGame.new
+    button = Quake::Entity.new(
+      "classname" => "func_button",
+      "model" => "*1",
+      "health" => "4"
+    )
+    attacker = Quake::Entity.new("classname" => "monster_ogre")
+    engine.instance_variable_set(:@brush_game, brush_game)
+
+    engine.send(:damage_entity, button, 4.0, attacker: attacker)
+
+    call = brush_game.damage_calls.first
+    assert_same button, call.fetch(:entity)
+    assert_equal 4.0, call.fetch(:amount)
+    assert_same attacker, call.fetch(:activator)
+  end
+
   def test_quake_takedamage_zero_entity_is_ignored_by_bullets
     engine = build_engine
     target = Quake::Entity.new(
@@ -1956,6 +1975,19 @@ class WeaponDamageTest < Minitest::Test
 
     def gunshot(position, count:)
       @gunshots << { position: position, count: count }
+    end
+  end
+
+  class FakeBrushGame
+    attr_reader :damage_calls
+
+    def initialize
+      @damage_calls = []
+    end
+
+    def damage_brush_entity(ent, amount, activator: nil)
+      @damage_calls << { entity: ent, amount: amount, activator: activator }
+      true
     end
   end
 

@@ -73,9 +73,8 @@ module Quake
 
     def damageable?
       return false if removed?
-      return false if @takedamage == 0
 
-      @health.positive?
+      @takedamage != 0
     end
 
     def take_damage(amount)

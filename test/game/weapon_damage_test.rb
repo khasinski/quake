@@ -733,6 +733,30 @@ class WeaponDamageTest < Minitest::Test
     assert_empty engine.instance_variable_get(:@projectiles)
   end
 
+  def test_spike_projectile_uses_quake_takedamage_gate_without_positive_health
+    engine = build_engine
+    particles = FakeParticles.new
+    target = Quake::Entity.new(
+      "classname" => "info_notnull",
+      "origin" => "100 0 16",
+      "health" => "0",
+      "takedamage" => "1"
+    )
+    target.instance_variable_set(:@solid, 2)
+    engine.instance_variable_set(:@particles, particles)
+    engine.instance_variable_set(:@entities, [target])
+
+    engine.send(:fire_spike, spike_event(:nailgun))
+    engine.send(:update_projectiles, 0.1)
+
+    assert_equal(-9.0, target.health)
+    assert target.removed?
+    assert_equal "nail", target.instance_variable_get(:@deathtype)
+    assert_equal 1, particles.bloods.first.fetch(:count)
+    assert_empty particles.gunshots
+    assert_empty engine.instance_variable_get(:@projectiles)
+  end
+
   def test_projectile_damage_adds_quake_momentum_to_walk_entity
     engine = build_engine
     target = Quake::Entity.new(

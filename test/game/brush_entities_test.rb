@@ -3214,6 +3214,32 @@ class BrushEntitiesTest < Minitest::Test
     assert trigger.instance_variable_get(:@touch_disabled)
   end
 
+  def test_trigger_push_player_windfly_sound_uses_quake_fly_sound_cooldown
+    trigger = entity(
+      "classname" => "trigger_push",
+      "model" => "*1",
+      "angle" => "90",
+      "speed" => "300"
+    )
+    player = entity("classname" => "player", "health" => "100")
+    sound_events = TriggerSoundEvents.new
+    brush = Quake::Game::BrushEntities.new(
+      [trigger, player], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger, player]),
+      sound_events: sound_events
+    )
+
+    brush.instance_variable_set(:@time, 1.0)
+    assert brush.touch_trigger(trigger, activator: player)
+    brush.instance_variable_set(:@time, 2.49)
+    assert brush.touch_trigger(trigger, activator: player)
+    brush.instance_variable_set(:@time, 2.51)
+    assert brush.touch_trigger(trigger, activator: player)
+
+    assert_equal 2, sound_events.trigger_push_players
+    assert_in_delta 4.01, player.instance_variable_get(:@fly_sound)
+  end
+
   def test_trigger_push_ignores_dead_non_grenade_entity_like_quake
     trigger = entity(
       "classname" => "trigger_push",
@@ -4187,14 +4213,19 @@ class BrushEntitiesTest < Minitest::Test
   end
 
   class TriggerSoundEvents
-    attr_reader :trigger_sounds
+    attr_reader :trigger_sounds, :trigger_push_players
 
     def initialize
       @trigger_sounds = []
+      @trigger_push_players = 0
     end
 
     def on_trigger(entity)
       @trigger_sounds << entity.instance_variable_get(:@noise)
+    end
+
+    def on_trigger_push_player
+      @trigger_push_players += 1
     end
   end
 end

@@ -1350,10 +1350,18 @@ module Quake
         pushed = false
         if activator&.classname == "grenade" || activator&.health&.positive?
           activator.velocity = trigger_movedir(ent) * ent.speed * 10.0
+          play_push_player_sound(activator) if activator.classname == "player"
           pushed = true
         end
         remove_entity(ent) if (ent.spawnflags & 1) != 0
         pushed
+      end
+
+      def play_push_player_sound(activator)
+        return unless activator.instance_variable_get(:@fly_sound).to_f < @time
+
+        activator.instance_variable_set(:@fly_sound, @time + 1.5)
+        @sound_events&.on_trigger_push_player
       end
 
       def touch_hurt(ent, activator)

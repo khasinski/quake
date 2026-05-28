@@ -20,7 +20,16 @@ module Quake
                             :first_marksurface, :num_marksurfaces, :ambient_levels)
     ClipNode  = Data.define(:plane_index, :children)
     TexInfo   = Data.define(:s_vec, :s_offset, :t_vec, :t_offset,
-                            :miptex_index, :flags)
+                            :miptex_index, :flags) do
+      def mipadjust
+        scale = (s_vec.length + t_vec.length) / 2.0
+        return 4 if scale < 0.32
+        return 3 if scale < 0.49
+        return 2 if scale < 0.99
+
+        1
+      end
+    end
     Model     = Data.define(:mins, :maxs, :origin, :head_nodes,
                             :vis_leafs, :first_face, :num_faces)
     MipTex    = Data.define(:name, :width, :height, :offsets, :pixels)

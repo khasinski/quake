@@ -204,6 +204,26 @@ class BspReaderValidationTest < Minitest::Test
     assert_equal 0, level.texinfo.first.flags
   end
 
+  def test_texinfo_mipadjust_matches_quake_scale_thresholds
+    level = Quake::Bsp::Reader.new(
+      bsp_with_lump(
+        LUMP_TEXINFO,
+        [
+          texinfo(miptex_index: 0, s_vec: [0.25, 0.0, 0.0],
+                  t_vec: [0.25, 0.0, 0.0]),
+          texinfo(miptex_index: 0, s_vec: [0.4, 0.0, 0.0],
+                  t_vec: [0.4, 0.0, 0.0]),
+          texinfo(miptex_index: 0, s_vec: [0.75, 0.0, 0.0],
+                  t_vec: [0.75, 0.0, 0.0]),
+          texinfo(miptex_index: 0, s_vec: [1.0, 0.0, 0.0],
+                  t_vec: [1.0, 0.0, 0.0])
+        ].join
+      )
+    ).parse
+
+    assert_equal [4, 3, 2, 1], level.texinfo.map(&:mipadjust)
+  end
+
   def test_preserves_entity_lump_nul_terminator_like_quake
     entity_lump = "{ \"classname\" \"worldspawn\" }\0{ \"classname\" \"info_player_start\" }"
     level = Quake::Bsp::Reader.new(bsp_with_lump(LUMP_ENTITIES, entity_lump)).parse
@@ -289,10 +309,11 @@ class BspReaderValidationTest < Minitest::Test
     [1, -1].pack("l<2")
   end
 
-  def texinfo(miptex_index:, flags: 0)
+  def texinfo(miptex_index:, flags: 0, s_vec: [1.0, 0.0, 0.0],
+              t_vec: [0.0, 1.0, 0.0])
     [
-      1.0, 0.0, 0.0, 0.0,
-      0.0, 1.0, 0.0, 0.0,
+      *s_vec, 0.0,
+      *t_vec, 0.0,
       miptex_index, flags
     ].pack("e8l<2")
   end

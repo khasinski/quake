@@ -953,15 +953,28 @@ module Quake
         current = ent.position
         diff = target - current
         dist = diff.length
+        move_end = ent.instance_variable_get(:@move_end_pos)
 
         if dist < 0.1
+          unless move_end == target
+            ent.instance_variable_set(:@move_start_pos, current)
+            ent.instance_variable_set(:@move_end_pos, target)
+            ent.instance_variable_set(:@move_elapsed, 0.0)
+            ent.instance_variable_set(:@move_duration, 0.1)
+          end
+          elapsed = ent.instance_variable_get(:@move_elapsed).to_f + dt
+          duration = ent.instance_variable_get(:@move_duration).to_f
+          ent.instance_variable_set(:@move_elapsed, elapsed)
           ent.position = target
-          ent.instance_variable_set(:@move_fraction, 1.0)
-          clear_move_timing(ent)
+          if elapsed >= duration
+            ent.instance_variable_set(:@move_fraction, 1.0)
+            clear_move_timing(ent)
+          else
+            ent.instance_variable_set(:@move_fraction, 0.0)
+          end
           return
         end
 
-        move_end = ent.instance_variable_get(:@move_end_pos)
         unless move_end == target
           ent.instance_variable_set(:@move_start_pos, current)
           ent.instance_variable_set(:@move_end_pos, target)

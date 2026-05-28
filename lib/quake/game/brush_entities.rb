@@ -222,10 +222,10 @@ module Quake
         return false unless ent.health.positive?
 
         ent.instance_variable_set(:@max_health, ent.health) unless ent.instance_variable_get(:@max_health)
-        ent.health -= amount.to_f
+        ent.health -= amount.to_f.ceil
         return true if ent.health.positive?
 
-        ent.health = 0.0
+        ent.health = -99.0 if ent.health < -99.0
         touch_trigger(ent, activator: activator || ent)
         true
       end

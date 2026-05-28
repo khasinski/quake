@@ -2358,6 +2358,53 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal 1, trigger.instance_variable_get(:@takedamage)
   end
 
+  def test_health_trigger_multiple_keeps_quake_overkill_health_until_wait
+    trigger = entity(
+      "classname" => "trigger_multiple",
+      "model" => "*1",
+      "target" => "door1",
+      "health" => "10",
+      "wait" => "0.5"
+    )
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*2",
+      "targetname" => "door1"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [trigger, door], level_with_models(2, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger, door])
+    )
+
+    assert brush.damage_trigger(trigger, 15.0, activator: trigger)
+
+    assert_equal(-5.0, trigger.health)
+    assert_equal 0, trigger.instance_variable_get(:@takedamage)
+    assert door.instance_variable_get(:@triggered)
+
+    brush.update(0.5, Vec3::ORIGIN)
+
+    assert_equal 10.0, trigger.health
+    assert_equal 1, trigger.instance_variable_get(:@takedamage)
+  end
+
+  def test_health_trigger_multiple_clamps_quake_overkill_health
+    trigger = entity(
+      "classname" => "trigger_multiple",
+      "model" => "*1",
+      "health" => "10",
+      "wait" => "0.5"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [trigger], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger])
+    )
+
+    assert brush.damage_trigger(trigger, 150.0, activator: trigger)
+
+    assert_equal(-99.0, trigger.health)
+  end
+
   def test_use_targets_honors_killtarget
     trigger = entity(
       "classname" => "trigger_relay",

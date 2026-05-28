@@ -212,6 +212,22 @@ class EntityParserTest < Minitest::Test
     assert ent.damageable?
   end
 
+  def test_monster_spawn_sets_quake_runtime_flags
+    army = Quake::Entity.new("classname" => "monster_army")
+    wizard = Quake::Entity.new("classname" => "monster_wizard")
+    fish = Quake::Entity.new("classname" => "monster_fish")
+
+    assert_equal Quake::Entity::FL_MONSTER, army.flags
+    assert_equal Quake::Entity::FL_MONSTER | Quake::Entity::FL_FLY, wizard.flags
+    assert_equal Quake::Entity::FL_MONSTER | Quake::Entity::FL_SWIM, fish.flags
+  end
+
+  def test_monster_spawn_preserves_authored_runtime_flags
+    ent = Quake::Entity.new("classname" => "monster_army", "flags" => "512")
+
+    assert_equal Quake::Entity::FL_MONSTER | 512, ent.flags
+  end
+
   def test_non_monster_health_does_not_imply_quake_takedamage
     ent = Quake::Entity.new("classname" => "info_notnull", "health" => "8")
 

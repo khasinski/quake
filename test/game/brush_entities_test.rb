@@ -1967,7 +1967,7 @@ class BrushEntitiesTest < Minitest::Test
     )
     monster = entity(
       "classname" => "monster_army",
-      "flags" => (Quake::Game::BrushEntities::FL_MONSTER | Quake::Game::BrushEntities::FL_ONGROUND).to_s,
+      "flags" => Quake::Game::BrushEntities::FL_ONGROUND.to_s,
       "velocity" => "1 2 3"
     )
     brush = Quake::Game::BrushEntities.new(
@@ -1993,7 +1993,6 @@ class BrushEntitiesTest < Minitest::Test
     )
     monster = entity(
       "classname" => "monster_army",
-      "flags" => Quake::Game::BrushEntities::FL_MONSTER.to_s,
       "velocity" => "1 2 -90"
     )
     brush = Quake::Game::BrushEntities.new(
@@ -2017,7 +2016,7 @@ class BrushEntitiesTest < Minitest::Test
     )
     monster = entity(
       "classname" => "monster_army",
-      "flags" => (Quake::Game::BrushEntities::FL_MONSTER | Quake::Game::BrushEntities::FL_ONGROUND).to_s,
+      "flags" => Quake::Game::BrushEntities::FL_ONGROUND.to_s,
       "velocity" => "1 2 3"
     )
     brush = Quake::Game::BrushEntities.new(
@@ -2041,12 +2040,10 @@ class BrushEntitiesTest < Minitest::Test
     player = entity("classname" => "player", "flags" => "0", "velocity" => "1 2 3")
     flying_monster = entity(
       "classname" => "monster_wizard",
-      "flags" => (Quake::Game::BrushEntities::FL_MONSTER | Quake::Game::BrushEntities::FL_FLY).to_s,
       "velocity" => "4 5 6"
     )
     swimming_monster = entity(
       "classname" => "monster_fish",
-      "flags" => (Quake::Game::BrushEntities::FL_MONSTER | Quake::Game::BrushEntities::FL_SWIM).to_s,
       "velocity" => "7 8 9"
     )
     brush = Quake::Game::BrushEntities.new(

@@ -5,6 +5,10 @@ module Quake
   # All Quake entities (players, monsters, items, triggers, brush models)
   # are defined as key-value property bags in the BSP entity string.
   class Entity
+    FL_FLY = 1
+    FL_SWIM = 2
+    FL_MONSTER = 32
+
     attr_accessor :properties, :position, :angle, :angles, :classname,
                   :model_index, :think_time, :state, :move_dir,
                   :target, :targetname, :speed, :wait, :lip, :health,
@@ -50,7 +54,7 @@ module Quake
       @count = quake_int("count", default_count, zero_defaults_for: ["trigger_counter"])
       @frame = quake_int("frame", default_frame)
       @skin = quake_int("skin", default_skin)
-      @flags = quake_int("flags", "0")
+      @flags = quake_int("flags", "0") | default_runtime_flags
       @takedamage = quake_int("takedamage", default_takedamage)
       @effects = quake_int("effects", "0") if @properties.key?("effects")
       @style = quake_int("style", default_style, zero_defaults_for: ["light_fluorospark"])
@@ -209,6 +213,15 @@ module Quake
       else
         "0"
       end
+    end
+
+    def default_runtime_flags
+      return 0 unless @classname.start_with?("monster_")
+
+      flags = FL_MONSTER
+      flags |= FL_FLY if @classname == "monster_wizard"
+      flags |= FL_SWIM if @classname == "monster_fish"
+      flags
     end
 
     def default_health

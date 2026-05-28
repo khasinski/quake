@@ -446,6 +446,7 @@ class PlayerStateTest < Minitest::Test
     refute @ps.can_fire_current_weapon?
     assert_nil @ps.fire_current_weapon
     assert_equal 0, @ps.ammo[:rockets]
+    assert_equal :shotgun, @ps.current_weapon
   end
 
   def test_fire_lightning_gun_matches_quakec_parameters
@@ -527,6 +528,7 @@ class PlayerStateTest < Minitest::Test
     refute @ps.can_fire_current_weapon?
     assert_nil @ps.fire_current_weapon
     assert_equal 0, @ps.ammo[:rockets]
+    assert_equal :shotgun, @ps.current_weapon
   end
 
   def test_take_damage_without_armor

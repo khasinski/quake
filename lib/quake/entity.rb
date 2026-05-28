@@ -363,7 +363,13 @@ module Quake
           current = nil
         else
           if current && line =~ /\A"([^"]+)"\s+"([^"]*)"\z/
-            current[$1] = $2
+            key = $1
+            value = $2
+            if key == "angle"
+              current["angles"] = "0 #{value} 0"
+            else
+              current[key] = value
+            end
           end
         end
       end

@@ -23,9 +23,26 @@ class EntityParserTest < Minitest::Test
     assert_in_delta(-352.0, ent.position.y)
     assert_in_delta 88.0, ent.position.z
     assert_equal Quake::Math::Vec3.new(10.0, 20.0, 30.0), ent.velocity
-    assert_in_delta 90.0, ent.angle
+    assert_in_delta 0.0, ent.angle
+    assert_equal Quake::Math::Vec3.new(0.0, 90.0, 0.0), ent.angles
     assert_equal 512, ent.flags
     assert_equal 32, ent.effects
+  end
+
+  def test_parser_rewrites_scalar_angle_to_angles_vector_like_quake
+    entities = Quake::EntityParser.parse(<<~ENT)
+      {
+      "classname" "trigger_push"
+      "angle" "90"
+      }
+    ENT
+
+    ent = entities.first
+    assert_nil ent["angle"]
+    assert_equal "0 90 0", ent["angles"]
+    assert_in_delta 0.0, ent.forward_vector.x
+    assert_in_delta 1.0, ent.forward_vector.y
+    assert_in_delta 0.0, ent.forward_vector.z
   end
 
   def test_parses_multiple_entities

@@ -1447,6 +1447,18 @@ class EngineTest < Minitest::Test
     assert inert_light.removed?
   end
 
+  def test_setup_misc_entities_applies_quake_fluorospark_style_default
+    engine = Quake::Game::Engine.allocate
+    default_style = Quake::Entity.new("classname" => "light_fluorospark")
+    authored_style = Quake::Entity.new("classname" => "light_fluorospark", "style" => "42")
+    engine.instance_variable_set(:@entities, [default_style, authored_style])
+
+    engine.send(:setup_misc_entities)
+
+    assert_equal 10, default_style.style
+    assert_equal 42, authored_style.style
+  end
+
   def test_render_alias_entities_uses_quake_angles_field
     engine = Quake::Game::Engine.allocate
     renderer = FakeAliasRenderer.new

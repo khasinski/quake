@@ -2474,6 +2474,8 @@ module Quake
             end
           when "light_fluoro"
             setup_toggle_light(ent)
+          when "light_fluorospark"
+            setup_fluorospark_light(ent)
           when "info_intermission"
             setup_intermission(ent)
           when "info_teleport_destination"
@@ -2866,6 +2868,10 @@ module Quake
 
         ent.instance_variable_set(:@use, :light_use)
         ent.lightstyle = (ent.spawnflags & 1) != 0 ? "a" : "m"
+      end
+
+      def setup_fluorospark_light(ent)
+        ent.style = 10 if ent.style.zero?
       end
 
       def current_lightstyles

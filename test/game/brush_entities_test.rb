@@ -1685,14 +1685,35 @@ class BrushEntitiesTest < Minitest::Test
       "message" => "You need the registered version"
     )
     player = entity("classname" => "player")
+    sound_events = TriggerSoundEvents.new
     brush = Quake::Game::BrushEntities.new(
       [trigger], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
-      target_map([trigger])
+      target_map([trigger]), sound_events: sound_events
     )
 
     assert brush.touch_trigger(trigger, activator: player)
 
     assert_equal "You need the registered version", player.instance_variable_get(:@centerprint)
+    assert_equal ["misc/talk.wav"], sound_events.trigger_sounds
+  end
+
+  def test_trigger_onlyregistered_empty_message_does_not_play_quake_talk_sound
+    trigger = entity(
+      "classname" => "trigger_onlyregistered",
+      "model" => "*1",
+      "message" => ""
+    )
+    player = entity("classname" => "player")
+    sound_events = TriggerSoundEvents.new
+    brush = Quake::Game::BrushEntities.new(
+      [trigger], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger]), sound_events: sound_events
+    )
+
+    assert brush.touch_trigger(trigger, activator: player)
+
+    assert_nil player.instance_variable_get(:@centerprint)
+    assert_empty sound_events.trigger_sounds
   end
 
   def test_trigger_onlyregistered_ignores_non_player_activator_like_quake

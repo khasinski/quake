@@ -242,7 +242,7 @@ module Quake
         when "trigger_hurt"
           setup_hurt_trigger(ent)
         when "trigger_onlyregistered"
-          setup_init_trigger(ent)
+          setup_onlyregistered_trigger(ent)
         when "trigger_setskill"
           remove_entity(ent)
         when "trigger_once", "trigger_multiple"
@@ -285,6 +285,11 @@ module Quake
       def setup_hurt_trigger(ent)
         setup_init_trigger(ent)
         ent.properties["dmg"] = "5" if ent["dmg"].nil? || ent["dmg"].to_f.zero?
+      end
+
+      def setup_onlyregistered_trigger(ent)
+        setup_init_trigger(ent)
+        ent.instance_variable_set(:@noise, "misc/talk.wav")
       end
 
       def init_moving_entity(ent, mins)
@@ -943,7 +948,10 @@ module Quake
 
         ent.instance_variable_set(:@attack_finished, @time + 2.0)
         unless @registered
-          centerprint_use_message(activator, ent.message)
+          unless ent.message.nil? || ent.message.empty?
+            centerprint_use_message(activator, ent.message)
+            play_trigger_sound(ent)
+          end
           return true
         end
 

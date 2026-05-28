@@ -2677,6 +2677,26 @@ class WeaponDamageTest < Minitest::Test
     assert_in_delta 0.1, engine.instance_variable_get(:@attack_finished), 0.000001
   end
 
+  def test_underwater_lightning_without_cells_switches_to_quake_best_weapon
+    engine = build_engine
+    sound_events = FakeSoundEvents.new
+    player_state = Quake::Game::PlayerState.new
+    player_state.give_weapon(:lightning_gun, ammo_type: :cells, ammo_amount: 0)
+    player_state.current_weapon = :lightning_gun
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.player.water_level = 2
+    engine.game_time = 4.0
+
+    engine.send(:fire_weapon)
+
+    assert_equal :shotgun, player_state.current_weapon
+    assert_equal 0, player_state.ammo[:cells]
+    assert_equal 100, player_state.health
+    assert_equal 0.0, engine.instance_variable_get(:@attack_finished)
+    assert_empty sound_events.weapon_sounds
+  end
+
   def test_lightning_at_feet_water_level_uses_normal_beam
     engine = build_engine
     player_state = Quake::Game::PlayerState.new

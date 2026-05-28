@@ -1767,8 +1767,9 @@ module Quake
         body = @body_queue.fetch(@body_queue_index)
         body.angles = Math::Vec3.new(@player.pitch, @player.yaw, @player.instance_variable_get(:@roll).to_f)
         body.properties["model"] = @player.instance_variable_get(:@model).to_s
-        body.model_index = nil
+        body.model_index = player_model_index
         body.frame = @player.instance_variable_get(:@frame).to_i
+        body.instance_variable_set(:@colormap, @player.instance_variable_get(:@colormap))
         body.instance_variable_set(:@movetype, @player.instance_variable_get(:@movetype))
         body.velocity = @player.velocity
         body.flags = 0
@@ -1777,6 +1778,12 @@ module Quake
         body.instance_variable_set(:@maxs, @player.instance_variable_get(:@maxs))
         @body_queue_index = (@body_queue_index + 1) % @body_queue.length
         body
+      end
+
+      def player_model_index
+        return @player.model_index if @player.respond_to?(:model_index)
+
+        @player.instance_variable_get(:@model_index)
       end
 
       def initialize_body_queue

@@ -4703,6 +4703,8 @@ class EngineTest < Minitest::Test
     player.water_level = 3
     player.water_type = Quake::Physics::CONTENTS_WATER
     player.instance_variable_set(:@model, "progs/player.mdl")
+    player.instance_variable_set(:@model_index, 17)
+    player.instance_variable_set(:@colormap, 4)
     player.instance_variable_set(:@frame, 60)
     player.instance_variable_set(:@movetype, 6)
     player.instance_variable_set(:@mins, Quake::Math::Vec3.new(-16.0, -16.0, 0.0))
@@ -4746,7 +4748,9 @@ class EngineTest < Minitest::Test
     body = bodies.fetch(0)
     assert_equal Quake::Math::Vec3.new(0.0, 90.0, 0.0), body.angles
     assert_equal "progs/player.mdl", body["model"]
+    assert_equal 17, body.model_index
     assert_equal 60, body.frame
+    assert_equal 4, body.instance_variable_get(:@colormap)
     assert_equal 6, body.instance_variable_get(:@movetype)
     assert_in_delta 4.6548, body.velocity.x, 0.001
     assert_in_delta 9.3096, body.velocity.y, 0.001

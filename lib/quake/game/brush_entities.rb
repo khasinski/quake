@@ -1330,12 +1330,7 @@ module Quake
         ent.health = ent.instance_variable_get(:@max_health)
         ent.instance_variable_set(:@shot_disabled, true)
         ent.instance_variable_set(:@takedamage, 0)
-        ent.instance_variable_set(:@trigger_activator, activator) if activator
-        unless [STATE_OPENING, STATE_OPEN].include?(ent.state)
-          ent.state = STATE_OPENING
-          use_door_targets(ent, activator: activator || ent)
-        end
-        ent.instance_variable_set(:@move_fraction, 0.0)
+        open_linked_doors_now(ent, activator: activator || ent)
         true
       end
 
@@ -1568,6 +1563,16 @@ module Quake
           # Reset movement fraction for re-triggering
           member.instance_variable_set(:@move_fraction, 0.0)
         end
+      end
+
+      def open_linked_doors_now(ent, activator:)
+        linked_door_group(ent).each do |member|
+          member.instance_variable_set(:@trigger_activator, activator)
+          member.instance_variable_set(:@move_fraction, 0.0)
+          member.state = STATE_OPENING unless [STATE_OPENING, STATE_OPEN].include?(member.state)
+        end
+        use_door_targets(linked_door_owner(ent), activator: activator)
+        clear_linked_door_messages(ent)
       end
 
       def clear_linked_door_messages(ent)

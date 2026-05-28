@@ -385,6 +385,40 @@ class BrushEntitiesTest < Minitest::Test
     assert_nil linked.message
   end
 
+  def test_shooting_linked_door_opens_quake_door_group
+    target_door = entity(
+      "classname" => "func_door",
+      "model" => "*3",
+      "targetname" => "opened",
+      "origin" => "128 0 0"
+    )
+    shootable = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "health" => "5",
+      "target" => "opened",
+      "angle" => "90"
+    )
+    linked = entity(
+      "classname" => "func_door",
+      "model" => "*2",
+      "origin" => "16 0 0",
+      "angle" => "90"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [target_door, shootable, linked], level_with_models(3, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([target_door, shootable, linked])
+    )
+
+    assert brush.damage_brush_entity(shootable, 5.0, activator: shootable)
+
+    assert_equal :opening, shootable.state
+    assert_equal :opening, linked.state
+    assert target_door.instance_variable_get(:@triggered)
+    assert_equal 0, shootable.instance_variable_get(:@takedamage)
+    assert shootable.instance_variable_get(:@shot_disabled)
+  end
+
   def test_shootable_door_sets_quake_damageable_state
     door = entity(
       "classname" => "func_door",

@@ -948,12 +948,14 @@ class WeaponDamageTest < Minitest::Test
 
     assert_empty particles.bloods
     assert_equal 1, particles.gunshots.size
+    assert_equal 10, particles.gunshots.first.fetch(:count)
     assert_empty engine.instance_variable_get(:@projectiles)
     refute blocker.removed?
   end
 
   def test_super_spike_projectile_non_damageable_impact_plays_quake_ricochet_sound
     engine = build_engine
+    particles = FakeParticles.new
     sound_events = FakeSoundEvents.new
     blocker = Quake::Entity.new(
       "classname" => "func_illusionary",
@@ -961,6 +963,7 @@ class WeaponDamageTest < Minitest::Test
     )
     blocker.instance_variable_set(:@solid, 2)
     blocker.instance_variable_set(:@takedamage, 0)
+    engine.instance_variable_set(:@particles, particles)
     engine.instance_variable_set(:@sound_events, sound_events)
     engine.instance_variable_set(:@entities, [blocker])
 
@@ -968,6 +971,8 @@ class WeaponDamageTest < Minitest::Test
     with_rand_sequence(engine, 0.0, 0.5) { engine.send(:update_projectiles, 0.1) }
 
     assert_equal ["weapons/ric2.wav"], sound_events.weapon_sounds
+    assert_equal 1, particles.gunshots.size
+    assert_equal 20, particles.gunshots.first.fetch(:count)
   end
 
   def test_spike_projectile_ignores_quake_solid_trigger_entity

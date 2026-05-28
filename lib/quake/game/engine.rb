@@ -2278,7 +2278,7 @@ module Quake
               next
             elsif spike_projectile?(projectile)
               play_spike_impact_sound
-              @particles&.gunshot(trace.end_pos, count: 1)
+              @particles&.gunshot(trace.end_pos, count: spike_impact_particle_count(projectile))
               next
             elsif projectile.kind == :fireball
               next
@@ -2326,7 +2326,7 @@ module Quake
             @particles&.blood(position, count: projectile.damage)
           else
             play_spike_impact_sound
-            @particles&.gunshot(position, count: 1)
+            @particles&.gunshot(position, count: spike_impact_particle_count(projectile))
           end
         elsif laser_projectile?(projectile)
           play_laser_impact_sound
@@ -2389,6 +2389,10 @@ module Quake
                   end
                 end
         @sound_events&.on_weapon_fire(WeaponSound.new(sound: sound))
+      end
+
+      def spike_impact_particle_count(projectile)
+        projectile.kind == :super_spike ? 20 : 10
       end
 
       def laser_impact_position(projectile, position)

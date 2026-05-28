@@ -76,10 +76,11 @@ module Quake
     def take_damage(amount)
       return 0.0 unless damageable?
 
-      @health -= amount.to_f
+      taken = amount.to_f.ceil
+      @health -= taken
       @health = -99.0 if @health < -99.0
       @removed = true if @health <= 0
-      amount.to_f
+      taken.to_f
     end
 
     # Direction vector from the "angle" field (Quake convention)

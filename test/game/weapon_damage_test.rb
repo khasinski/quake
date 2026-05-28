@@ -1093,7 +1093,7 @@ class WeaponDamageTest < Minitest::Test
     end
 
     assert_equal 50.0, direct.health
-    assert_in_delta 58.64, splash.health, 0.01
+    assert_equal 58.0, splash.health
     assert_empty engine.instance_variable_get(:@projectiles)
   end
 
@@ -1142,7 +1142,7 @@ class WeaponDamageTest < Minitest::Test
     engine.send(:fire_rocket, rocket_event)
     engine.send(:update_projectiles, 0.1)
 
-    assert_in_delta 73.13, splash.health, 0.01
+    assert_equal 73.0, splash.health
     assert_empty engine.instance_variable_get(:@projectiles)
   end
 
@@ -1330,7 +1330,7 @@ class WeaponDamageTest < Minitest::Test
     engine.send(:fire_weapon)
 
     assert_equal 0, player_state.ammo[:cells]
-    assert_in_delta 50.05, target.health, 0.01
+    assert_equal 50.0, target.health
     assert_in_delta 0.1, engine.instance_variable_get(:@attack_finished), 0.000001
   end
 
@@ -1425,7 +1425,7 @@ class WeaponDamageTest < Minitest::Test
     engine.game_time = 2.5
     engine.send(:update_projectiles, 0.0)
 
-    assert_in_delta 70.05, target.health, 0.01
+    assert_equal 70.0, target.health
     assert_empty engine.instance_variable_get(:@projectiles)
   end
 

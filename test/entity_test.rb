@@ -222,6 +222,16 @@ class EntityParserTest < Minitest::Test
     assert_equal 4.0, ent.health
   end
 
+  def test_damageable_entity_damage_is_ceiled_like_quake_t_damage
+    ent = Quake::Entity.new(
+      "classname" => "monster_army",
+      "health" => "8"
+    )
+
+    assert_equal 2.0, ent.take_damage(1.25)
+    assert_equal 6.0, ent.health
+  end
+
   def test_damageable_entity_clamps_overkill_health_to_quake_minimum
     ent = Quake::Entity.new(
       "classname" => "monster_army",

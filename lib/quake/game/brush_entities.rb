@@ -793,6 +793,11 @@ module Quake
             ent.instance_variable_set(:@trigger_activator, nil)
           end
         when STATE_OPENING
+          if ent.instance_variable_get(:@activated_at_time) == @time
+            ent.instance_variable_set(:@activated_at_time, nil)
+            return
+          end
+
           move_toward(ent, ent.instance_variable_get(:@open_pos), dt)
           door_blocked(ent, player_pos, player_state)
           if ent.instance_variable_get(:@move_fraction) >= 1.0
@@ -813,6 +818,11 @@ module Quake
             ent.state = STATE_CLOSING
           end
         when STATE_CLOSING
+          if ent.instance_variable_get(:@activated_at_time) == @time
+            ent.instance_variable_set(:@activated_at_time, nil)
+            return
+          end
+
           move_toward(ent, ent.instance_variable_get(:@closed_pos), dt)
           door_blocked(ent, player_pos, player_state)
           if ent.instance_variable_get(:@move_fraction) >= 1.0
@@ -1678,6 +1688,11 @@ module Quake
             next
           end
 
+          if regular_door?(ent)
+            use_door(ent, activator: activator)
+            next
+          end
+
           if train_entity?(ent)
             use_train(ent)
             next
@@ -1688,7 +1703,43 @@ module Quake
       end
 
       def target_activated_brush?(ent)
-        regular_door?(ent) || secret_door?(ent) || ent.classname == "plat" || ent.classname == "func_plat"
+        secret_door?(ent) || ent.classname == "plat" || ent.classname == "func_plat"
+      end
+
+      def use_door(ent, activator:)
+        owner = linked_door_owner(ent)
+        if toggle_door?(owner) && [STATE_OPENING, STATE_OPEN].include?(owner.state)
+          linked_door_group(owner).each do |member|
+            member.instance_variable_set(:@triggered, false)
+            member.instance_variable_set(:@trigger_activator, nil)
+            member.instance_variable_set(:@move_fraction, 0.0)
+            member.instance_variable_set(:@activated_at_time, @time)
+            member.state = STATE_CLOSING
+          end
+          clear_linked_door_messages(owner)
+          return
+        end
+
+        fired_targets = false
+        linked_door_group(owner).each do |member|
+          member.instance_variable_set(:@triggered, false)
+          member.instance_variable_set(:@trigger_activator, activator)
+          if member.state == STATE_OPENING
+            next
+          elsif member.state == STATE_OPEN
+            member.think_time = member.wait
+            next
+          end
+
+          member.instance_variable_set(:@move_fraction, 0.0)
+          member.instance_variable_set(:@activated_at_time, @time)
+          member.state = STATE_OPENING
+          next if fired_targets
+
+          use_door_targets(owner, activator: activator)
+          fired_targets = true
+        end
+        clear_linked_door_messages(owner)
       end
 
       def train_entity?(ent)
@@ -1715,6 +1766,7 @@ module Quake
         linked_door_group(ent).each do |member|
           member.instance_variable_set(:@trigger_activator, activator)
           member.instance_variable_set(:@move_fraction, 0.0)
+          member.instance_variable_set(:@activated_at_time, @time)
           member.state = STATE_OPENING unless [STATE_OPENING, STATE_OPEN].include?(member.state)
         end
         use_door_targets(linked_door_owner(ent), activator: activator)

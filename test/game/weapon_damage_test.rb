@@ -366,7 +366,8 @@ class WeaponDamageTest < Minitest::Test
     refute trigger.instance_variable_get(:@removed)
     assert_equal :sub_remove, trigger.instance_variable_get(:@think)
     assert_in_delta 0.1, trigger.think_time
-    assert door.instance_variable_get(:@triggered)
+    assert_equal :opening, door.state
+    refute door.instance_variable_get(:@triggered)
 
     engine.brush_game.update(0.1, Vec3::ORIGIN)
 
@@ -401,7 +402,8 @@ class WeaponDamageTest < Minitest::Test
     engine.brush_game.update(1.0, Vec3::ORIGIN)
 
     assert_equal :open, button.state
-    assert door.instance_variable_get(:@triggered)
+    assert_equal :opening, door.state
+    refute door.instance_variable_get(:@triggered)
   end
 
   def test_bullets_open_shootable_door_without_removing_it

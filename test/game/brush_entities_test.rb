@@ -398,8 +398,8 @@ class BrushEntitiesTest < Minitest::Test
     brush.use_targets(relay, activator: relay)
     brush.update(0.1, Vec3::ORIGIN)
 
-    assert_equal :opening, named.state
-    assert_equal :opening, linked.state
+    assert_equal :open, named.state
+    assert_equal :open, linked.state
   end
 
   def test_linked_targetname_door_does_not_touch_open_from_unnamed_member
@@ -510,7 +510,8 @@ class BrushEntitiesTest < Minitest::Test
 
     assert_equal :opening, shootable.state
     assert_equal :opening, linked.state
-    assert target_door.instance_variable_get(:@triggered)
+    assert_equal :opening, target_door.state
+    refute target_door.instance_variable_get(:@triggered)
     assert_equal 0, shootable.instance_variable_get(:@takedamage)
     assert shootable.instance_variable_get(:@shot_disabled)
   end
@@ -746,6 +747,24 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal "Door opened", player.instance_variable_get(:@centerprint)
   end
 
+  def test_door_use_starts_opening_immediately_like_quake
+    opener = entity("classname" => "trigger_relay", "target" => "door1")
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "targetname" => "door1"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [opener, door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)),
+      target_map([opener, door])
+    )
+
+    brush.use_targets(opener, activator: opener)
+
+    assert_equal :opening, door.state
+    refute door.instance_variable_get(:@triggered)
+  end
+
   def test_door_targets_treat_negative_delay_as_quake_delayed_use
     opener = entity("classname" => "trigger_relay", "target" => "door1")
     door = entity(
@@ -768,10 +787,6 @@ class BrushEntitiesTest < Minitest::Test
 
     brush.use_targets(opener, activator: player)
     brush.update(0.1, Vec3.new(256.0, 256.0, 256.0))
-
-    assert_nil player.instance_variable_get(:@centerprint)
-
-    brush.update(0.0, Vec3.new(256.0, 256.0, 256.0))
 
     assert_equal "Door opened", player.instance_variable_get(:@centerprint)
   end
@@ -2045,7 +2060,8 @@ class BrushEntitiesTest < Minitest::Test
     refute trigger.instance_variable_get(:@removed)
     assert_equal :sub_remove, trigger.instance_variable_get(:@think)
     assert_in_delta 0.1, trigger.think_time
-    assert door.instance_variable_get(:@triggered)
+    assert_equal :opening, door.state
+    refute door.instance_variable_get(:@triggered)
 
     brush.update(0.1, Vec3::ORIGIN)
 
@@ -2097,7 +2113,8 @@ class BrushEntitiesTest < Minitest::Test
 
     brush.use_targets(relay, activator: relay)
 
-    assert door.instance_variable_get(:@triggered)
+    assert_equal :opening, door.state
+    refute door.instance_variable_get(:@triggered)
   end
 
   def test_trigger_once_touch_ignores_non_player_like_quake_multi_touch
@@ -2331,7 +2348,8 @@ class BrushEntitiesTest < Minitest::Test
 
     brush.use_targets(relay, activator: relay)
 
-    assert door.instance_variable_get(:@triggered)
+    assert_equal :opening, door.state
+    refute door.instance_variable_get(:@triggered)
     assert_equal ["misc/trigger1.wav"], sound_events.trigger_sounds
     assert_in_delta 0.2, trigger.think_time
   end
@@ -2352,7 +2370,8 @@ class BrushEntitiesTest < Minitest::Test
 
     brush.use_targets(relay, activator: relay)
 
-    assert door.instance_variable_get(:@triggered)
+    assert_equal :opening, door.state
+    refute door.instance_variable_get(:@triggered)
     refute trigger.removed?
     assert_equal :sub_remove, trigger.instance_variable_get(:@think)
     assert_in_delta 0.1, trigger.think_time
@@ -2427,7 +2446,8 @@ class BrushEntitiesTest < Minitest::Test
 
     assert brush.touch_trigger(trigger, activator: player)
 
-    assert door.instance_variable_get(:@triggered)
+    assert_equal :opening, door.state
+    refute door.instance_variable_get(:@triggered)
     assert trigger.instance_variable_get(:@touch_disabled)
     refute trigger.instance_variable_get(:@removed)
     assert_equal :sub_remove, trigger.instance_variable_get(:@think)
@@ -2562,7 +2582,8 @@ class BrushEntitiesTest < Minitest::Test
 
     assert_equal 1, brush.found_secrets
     assert_equal [trigger], sound_events.secret_entities
-    assert door.instance_variable_get(:@triggered)
+    assert_equal :opening, door.state
+    refute door.instance_variable_get(:@triggered)
     assert trigger.instance_variable_get(:@touch_disabled)
     refute trigger.instance_variable_get(:@removed)
     assert_equal :sub_remove, trigger.instance_variable_get(:@think)
@@ -2762,7 +2783,8 @@ class BrushEntitiesTest < Minitest::Test
     assert brush.touch_trigger(trigger, activator: player)
 
     assert_equal "", trigger.message
-    assert door.instance_variable_get(:@triggered)
+    assert_equal :opening, door.state
+    refute door.instance_variable_get(:@triggered)
     assert trigger.instance_variable_get(:@removed)
     assert trigger.instance_variable_get(:@touch_disabled)
   end
@@ -3098,7 +3120,8 @@ class BrushEntitiesTest < Minitest::Test
 
     assert_equal 0.0, trigger.health
     assert_equal 0, trigger.instance_variable_get(:@takedamage)
-    assert door.instance_variable_get(:@triggered)
+    assert_equal :opening, door.state
+    refute door.instance_variable_get(:@triggered)
 
     brush.update(0.5, Vec3::ORIGIN)
 
@@ -3129,7 +3152,8 @@ class BrushEntitiesTest < Minitest::Test
 
     assert_equal(-5.0, trigger.health)
     assert_equal 0, trigger.instance_variable_get(:@takedamage)
-    assert door.instance_variable_get(:@triggered)
+    assert_equal :opening, door.state
+    refute door.instance_variable_get(:@triggered)
 
     brush.update(0.5, Vec3::ORIGIN)
 
@@ -3691,7 +3715,8 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal 1, counter.count
 
     brush.use_targets(relay, activator: relay)
-    assert door.instance_variable_get(:@triggered)
+    assert_equal :opening, door.state
+    refute door.instance_variable_get(:@triggered)
     assert counter.instance_variable_get(:@touch_disabled)
     refute counter.instance_variable_get(:@removed)
     assert_equal :sub_remove, counter.instance_variable_get(:@think)
@@ -3732,7 +3757,8 @@ class BrushEntitiesTest < Minitest::Test
 
     brush.use_targets(relay, activator: player)
     assert_equal "Sequence completed!", player.instance_variable_get(:@centerprint)
-    assert door.instance_variable_get(:@triggered)
+    assert_equal :opening, door.state
+    refute door.instance_variable_get(:@triggered)
   end
 
   def test_trigger_counter_remaining_message_for_four_or_more_matches_quake

@@ -87,6 +87,30 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal 1, button.frame
   end
 
+  def test_button_move_uses_quake_sub_calcmove_minimum_travel_time
+    button = entity(
+      "classname" => "func_button",
+      "model" => "*1",
+      "angle" => "0",
+      "speed" => "100"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [button], level_with_model(size: Vec3.new(5.0, 16.0, 16.0)), {}
+    )
+
+    button.instance_variable_set(:@triggered, true)
+    brush.update(0.0, Vec3::ORIGIN)
+    brush.update(0.01, Vec3::ORIGIN)
+
+    assert_equal :opening, button.state
+    assert_in_delta 1.0 / 3.0, button.position.x
+
+    brush.update(0.02, Vec3::ORIGIN)
+
+    assert_equal :open, button.state
+    assert_vec3 Vec3.new(1.0, 0.0, 0.0), button.position
+  end
+
   def test_button_touch_uses_quake_player_activator_for_targets
     button = entity(
       "classname" => "func_button",

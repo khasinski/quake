@@ -954,23 +954,43 @@ module Quake
         diff = target - current
         dist = diff.length
 
-        # Already at target
         if dist < 0.1
           ent.position = target
           ent.instance_variable_set(:@move_fraction, 1.0)
+          clear_move_timing(ent)
           return
         end
 
-        move_amount = ent.speed * dt
-        if move_amount >= dist
-          # Snap to target
+        move_end = ent.instance_variable_get(:@move_end_pos)
+        unless move_end == target
+          ent.instance_variable_set(:@move_start_pos, current)
+          ent.instance_variable_set(:@move_end_pos, target)
+          ent.instance_variable_set(:@move_elapsed, 0.0)
+          ent.instance_variable_set(:@move_duration, [dist / ent.speed, 0.03].max)
+        end
+
+        elapsed = ent.instance_variable_get(:@move_elapsed).to_f + dt
+        duration = ent.instance_variable_get(:@move_duration).to_f
+        fraction = duration.positive? ? elapsed / duration : 1.0
+        ent.instance_variable_set(:@move_elapsed, elapsed)
+
+        if fraction >= 1.0
           ent.position = target
           ent.instance_variable_set(:@move_fraction, 1.0)
+          clear_move_timing(ent)
         else
-          # Partial movement, not done yet
-          ent.position = current + diff * (move_amount / dist)
+          start = ent.instance_variable_get(:@move_start_pos)
+          total_diff = target - start
+          ent.position = start + total_diff * fraction
           ent.instance_variable_set(:@move_fraction, 0.0)
         end
+      end
+
+      def clear_move_timing(ent)
+        ent.instance_variable_set(:@move_start_pos, nil)
+        ent.instance_variable_set(:@move_end_pos, nil)
+        ent.instance_variable_set(:@move_elapsed, 0.0)
+        ent.instance_variable_set(:@move_duration, 0.0)
       end
 
       def near_entity?(ent, player_pos, radius)

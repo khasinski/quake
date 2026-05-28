@@ -767,6 +767,33 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal :fd_secret_use, door.instance_variable_get(:@th_die)
   end
 
+  def test_secret_door_blocked_applies_quake_damage_without_reversing
+    door = entity(
+      "classname" => "func_door_secret",
+      "model" => "*1",
+      "angle" => "0",
+      "dmg" => "7"
+    )
+    player_state = Quake::Game::PlayerState.new
+    brush = Quake::Game::BrushEntities.new(
+      [door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {}
+    )
+
+    assert brush.damage_brush_entity(door, 1.0, activator: door)
+    brush.update(0.1, Vec3.new(32.0, 8.0, 8.0), player_state: player_state)
+
+    assert_equal 93, player_state.health
+    assert_equal "squish", player_state.deathtype
+    assert_equal :opening, door.state
+    assert_equal :move1, door.instance_variable_get(:@secret_phase)
+
+    brush.update(0.1, Vec3.new(32.0, 0.0, 8.0), player_state: player_state)
+    assert_equal 93, player_state.health
+
+    brush.update(0.4, Vec3.new(32.0, 0.0, 8.0), player_state: player_state)
+    assert_equal 86, player_state.health
+  end
+
   def test_secret_door_open_once_stays_at_second_destination
     door = entity(
       "classname" => "func_door_secret",

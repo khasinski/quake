@@ -1276,6 +1276,7 @@ module Quake
           touch_door_message(ent, player_state) if near_entity?(ent, player_pos, 128.0)
         when STATE_OPENING
           move_toward(ent, ent.instance_variable_get(:@open_pos), @time_step)
+          secret_door_blocked(ent, player_pos, player_state)
           advance_secret_door(ent) if ent.instance_variable_get(:@move_fraction) >= 1.0
         when :secret_pause1
           ent.think_time -= @time_step
@@ -1300,6 +1301,16 @@ module Quake
         ent.instance_variable_set(:@shot_disabled, true) unless (ent.spawnflags & SECRET_NO_SHOOT) != 0
         calculate_secret_door_destinations(ent)
         start_secret_move(ent, :move1, ent.instance_variable_get(:@secret_dest1))
+      end
+
+      def secret_door_blocked(ent, player_pos, player_state)
+        return unless player_state&.alive?
+        return unless player_blocking_brush?(ent, player_pos)
+        return if ent.instance_variable_get(:@attack_finished).to_f > @time
+
+        ent.instance_variable_set(:@attack_finished, @time + 0.5)
+        player_state.deathtype = "squish" if player_state.respond_to?(:deathtype=)
+        player_state.take_damage((ent["dmg"] || "2").to_f)
       end
 
       def calculate_secret_door_destinations(ent)

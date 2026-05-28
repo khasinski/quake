@@ -1118,6 +1118,36 @@ class EngineTest < Minitest::Test
     assert_equal "m", lightstyles[33]
   end
 
+  def test_current_view_blend_combines_contents_and_powerup_cshifts_like_glquake
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.add_powerup(:quad, game_time: 1.0)
+    engine.game_time = 2.0
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@camera, Quake::Camera.new)
+
+    engine.stub(:point_contents, Quake::Physics::CONTENTS_WATER) do
+      blend = engine.send(:current_view_blend)
+
+      assert_in_delta 0.4028, blend[0], 0.0001
+      assert_in_delta 0.2479, blend[1], 0.0001
+      assert_in_delta 0.3648, blend[2], 0.0001
+      assert_in_delta 0.56055, blend[3], 0.0001
+    end
+  end
+
+  def test_render_draws_quake_view_blend_before_hud
+    log = []
+    engine = render_engine_with_viewmodel
+    engine.instance_variable_set(:@viewmodel, nil)
+    engine.instance_variable_set(:@view_blend, OrderedViewBlend.new(log))
+    engine.instance_variable_set(:@hud, OrderedHud.new(log))
+
+    engine.render
+
+    assert_equal [:view_blend, :hud], log
+  end
+
   def test_render_hides_viewmodel_while_quake_ring_powerup_is_active
     engine = render_engine_with_viewmodel
     engine.player_state.add_powerup(:ring, game_time: 1.0)
@@ -3238,6 +3268,30 @@ class EngineTest < Minitest::Test
 
     def render(_camera, _aspect, visible:)
       @visible_calls << visible
+    end
+  end
+
+  class OrderedViewBlend
+    attr_reader :blends
+
+    def initialize(log)
+      @log = log
+      @blends = []
+    end
+
+    def render(blend)
+      @log << :view_blend
+      @blends << blend
+    end
+  end
+
+  class OrderedHud
+    def initialize(log)
+      @log = log
+    end
+
+    def render(_player_state)
+      @log << :hud
     end
   end
 

@@ -4,6 +4,7 @@ require_relative "../debug/screenshot"
 require_relative "../mdl/types"
 require_relative "../mdl/reader"
 require_relative "../renderer/gl_lightmap"
+require_relative "../renderer/gl_view_blend"
 
 module Quake
   module Game
@@ -278,6 +279,7 @@ module Quake
         render_temp_beams
         @particles&.render
         @viewmodel&.render(@camera, @window.aspect_ratio, visible: viewmodel_visible?)
+        @view_blend&.render(current_view_blend)
         @hud&.render(@player_state)
       end
 
@@ -476,6 +478,7 @@ module Quake
 
         @hud = Renderer::GLHud.new(@wad, @palette, @window.width, @window.height) if @wad
         @particles = Renderer::GLParticles.new(@palette)
+        @view_blend = Renderer::GLViewBlend.new
       end
 
       def load_mdl_model(model_path)
@@ -2749,6 +2752,18 @@ module Quake
         return unless (ent.effects & ENTITY_EFFECT_BRIGHTFIELD) != 0
 
         @particles&.entity_particles(ent.position, time: @game_time.to_f)
+      end
+
+      def current_view_blend
+        contents = point_contents(@camera&.position || player_eye_position)
+        Renderer::GLViewBlend.calc_blend(
+          [
+            Renderer::GLViewBlend.contents_cshift(contents),
+            Renderer::GLViewBlend::CShift.new(color: [0, 0, 0], percent: 0),
+            Renderer::GLViewBlend::CShift.new(color: [0, 0, 0], percent: 0),
+            Renderer::GLViewBlend.powerup_cshift(@player_state, game_time: @game_time.to_f)
+          ]
+        )
       end
 
       def build_dynamic_lights

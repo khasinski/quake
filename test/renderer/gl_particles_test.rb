@@ -228,6 +228,31 @@ class GLParticlesTest < Minitest::Test
     assert_equal 512, emitted.count { |particle| particle.ramp_type == :explosion2 }
   end
 
+  def test_explosion_uses_quake_random_cube_velocity_and_initial_ramp
+    particles = Quake::Renderer::GLParticles.new(@palette)
+
+    particles.stub(:rand, 0.99) { particles.explosion(Vec3::ORIGIN) }
+    particle = particles.instance_variable_get(:@particles).first
+
+    assert_equal 3.0, particle.ramp
+    assert_equal :explosion2, particle.ramp_type
+    assert_equal [15, 15, 15], [particle.x, particle.y, particle.z]
+    assert_equal [250, 250, 250], [particle.vx, particle.vy, particle.vz]
+  end
+
+  def test_run_particle_effect_count_1024_uses_quake_explosion_path
+    particles = Quake::Renderer::GLParticles.new(@palette)
+
+    particles.run_particle_effect(Vec3::ORIGIN, color: 20, count: 1024)
+    emitted = particles.instance_variable_get(:@particles)
+
+    assert_equal 1024, emitted.size
+    assert_equal 512, emitted.count { |particle| particle.ramp_type == :explosion }
+    assert_equal 512, emitted.count { |particle| particle.ramp_type == :explosion2 }
+    assert emitted.all? { |particle| particle.life == 5.0 }
+    assert emitted.all? { |particle| particle.gravity_scale == 0.0 }
+  end
+
   def test_gunshot_default_count_matches_quake_temp_entity
     particles = Quake::Renderer::GLParticles.new(@palette)
 

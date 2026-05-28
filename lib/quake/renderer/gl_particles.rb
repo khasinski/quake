@@ -217,15 +217,7 @@ module Quake
       # Explosion burst
       def explosion(pos)
         1024.times do |i|
-          color = @palette.rgb(0x6d)
-          emit(
-            x: pos.x + rand * 16 - 8, y: pos.y + rand * 16 - 8, z: pos.z + rand * 16 - 8,
-            vx: (rand * 512) - 256, vy: (rand * 512) - 256, vz: (rand * 512) - 256,
-            r: color[0] / 255.0, g: color[1] / 255.0, b: color[2] / 255.0,
-            life: 5.0,
-            gravity_scale: 0.05,
-            ramp_type: i.odd? ? :explosion : :explosion2
-          )
+          emit_explosion_particle(pos, index: i)
         end
       end
 
@@ -273,6 +265,11 @@ module Quake
 
       # Quake R_RunParticleEffect: used by gunshots and spike impact puffs.
       def run_particle_effect(pos, color:, count:, dir: nil)
+        if count == 1024
+          count.times { |i| emit_explosion_particle(pos, index: i) }
+          return
+        end
+
         color_base = color & ~7
         dir_x = dir ? dir.x : 0.0
         dir_y = dir ? dir.y : 0.0
@@ -302,6 +299,23 @@ module Quake
       end
 
       private
+
+      def emit_explosion_particle(pos, index:)
+        ramp = (rand * 4).to_i
+        color = @palette.rgb(RAMP1[0])
+        emit(
+          x: pos.x + (rand * 32).to_i - 16,
+          y: pos.y + (rand * 32).to_i - 16,
+          z: pos.z + (rand * 32).to_i - 16,
+          vx: (rand * 512).to_i - 256,
+          vy: (rand * 512).to_i - 256,
+          vz: (rand * 512).to_i - 256,
+          r: color[0] / 255.0, g: color[1] / 255.0, b: color[2] / 255.0,
+          life: 5.0,
+          ramp: ramp,
+          ramp_type: index.odd? ? :explosion : :explosion2
+        )
+      end
 
       def update_velocity(p, dt)
         grav = GRAVITY * 0.05 * dt

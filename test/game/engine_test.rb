@@ -215,11 +215,16 @@ class EngineTest < Minitest::Test
 
   def test_setup_misc_entities_applies_quake_sigil_sound
     engine = Quake::Game::Engine.allocate
-    sigil = Quake::Entity.new("classname" => "item_sigil", "spawnflags" => "4")
+    sigil = Quake::Entity.new(
+      "classname" => "item_sigil",
+      "spawnflags" => "4",
+      "model" => "progs/stale.mdl"
+    )
     engine.instance_variable_set(:@entities, [sigil])
 
     engine.send(:setup_misc_entities)
 
+    assert_equal "progs/end3.mdl", sigil["model"]
     assert_equal :sigil_touch, sigil.instance_variable_get(:@touch)
     assert_equal "misc/runekey.wav", sigil.instance_variable_get(:@noise)
   end

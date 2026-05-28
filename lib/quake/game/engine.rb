@@ -997,6 +997,7 @@ module Quake
       def setup_sigil_item(ent)
         raise "no spawnflags" if ent.spawnflags.zero?
 
+        ent.properties["model"] = sigil_model(ent.spawnflags)
         ent.instance_variable_set(:@touch, :sigil_touch)
         ent.instance_variable_set(:@noise, "misc/runekey.wav")
       end
@@ -1043,6 +1044,18 @@ module Quake
           { noise: "items/inv1.wav", netname: "Ring of Shadows", items: 524_288 }
         when "item_artifact_super_damage"
           { noise: "items/damage.wav", netname: "Quad Damage", items: 4_194_304, effects: 64 }
+        end
+      end
+
+      def sigil_model(spawnflags)
+        if (spawnflags & 8) != 0
+          "progs/end4.mdl"
+        elsif (spawnflags & 4) != 0
+          "progs/end3.mdl"
+        elsif (spawnflags & 2) != 0
+          "progs/end2.mdl"
+        elsif (spawnflags & 1) != 0
+          "progs/end1.mdl"
         end
       end
 

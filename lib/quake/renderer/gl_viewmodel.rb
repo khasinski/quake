@@ -56,8 +56,6 @@ module Quake
 
         # Compress depth range so weapon always appears in front of world
         GL.DepthRange(0.0, 0.3)
-        GL.DepthFunc(GL::LEQUAL)
-
         # Weapon origin = camera position + forward*bob*0.4
         # Camera already has the vertical bob applied (in the game loop),
         # so only the forward push is needed here.
@@ -74,7 +72,6 @@ module Quake
         )
 
         GL.DepthRange(0.0, 1.0)
-        GL.DepthFunc(GL::LESS)
       end
 
       private

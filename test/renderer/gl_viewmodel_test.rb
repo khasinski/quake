@@ -24,6 +24,32 @@ class GLViewmodelTest < Minitest::Test
     assert_empty viewmodel.instance_variable_get(:@weapon_renderers)["progs/v_shot.mdl"].calls
   end
 
+  def test_render_matches_glquake_viewmodel_depth_range_without_depth_func_change
+    renderer = FakeAliasRenderer.new
+    viewmodel = Quake::Renderer::GLViewmodel.allocate
+    viewmodel.instance_variable_set(:@current_model_path, "progs/v_shot.mdl")
+    viewmodel.instance_variable_set(:@weapon_renderers, { "progs/v_shot.mdl" => renderer })
+    viewmodel.instance_variable_set(:@bob, 0.0)
+    viewmodel.instance_variable_set(:@animation_frames, [])
+    viewmodel.instance_variable_set(:@animation_time, 0.0)
+    calls = []
+
+    stub_gl_methods(
+      DepthRange: ->(*args) { calls << [:depth_range, args] },
+      DepthFunc: ->(*args) { calls << [:depth_func, args] },
+      Enable: ->(*args) { calls << [:enable, args] }
+    ) do
+      viewmodel.render(Quake::Camera.new, 1.6)
+    end
+
+    assert_equal [
+      [:depth_range, [0.0, 0.3]],
+      [:enable, [GL::TEXTURE_2D]],
+      [:depth_range, [0.0, 1.0]]
+    ], calls
+    assert_equal 1, renderer.calls.size
+  end
+
   class FakeAliasRenderer
     attr_reader :calls
 

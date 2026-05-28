@@ -806,6 +806,11 @@ class BrushEntitiesTest < Minitest::Test
     player_state.add_key(:gold)
     brush.update(0.1, Vec3.new(32.0, 8.0, 8.0), player_state: player_state)
 
+    assert_equal :idle, door.state
+    assert player_state.has_key?(:gold)
+
+    brush.update(2.0, Vec3.new(32.0, 8.0, 8.0), player_state: player_state)
+
     assert_equal :opening, door.state
     refute player_state.has_key?(:gold)
   end

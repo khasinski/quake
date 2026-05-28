@@ -702,8 +702,9 @@ module Quake
           # Check if player is near or if targeted
           near_player = near_entity?(ent, player_pos, 128.0)
           triggered = ent.instance_variable_get(:@triggered)
-          touch_door_message(ent, player_state) if near_player
-          if triggered || (touch_activated_door?(ent) && near_player && unlock_door?(ent, player_state))
+          touch_allowed = !near_player || door_touch_allowed?(ent, player_state)
+          touch_door_message(ent, player_state) if near_player && touch_allowed
+          if triggered || (touch_activated_door?(ent) && near_player && touch_allowed && unlock_door?(ent, player_state))
             activator = ent.instance_variable_get(:@trigger_activator) || player_state || ent
             ent.state = STATE_OPENING
             use_door_targets(ent, activator: activator)
@@ -970,6 +971,14 @@ module Quake
         true
       end
 
+      def door_touch_allowed?(ent, player_state)
+        return true unless player_state&.classname == "player"
+        return false if ent.instance_variable_get(:@attack_finished).to_f > @time
+
+        ent.instance_variable_set(:@attack_finished, @time + 2.0)
+        true
+      end
+
       def centerprint_key_required(player_state, required_key)
         return unless player_state
 
@@ -979,9 +988,6 @@ module Quake
       def touch_door_message(ent, player_state)
         return unless player_state&.classname == "player"
         return if ent.message.nil? || ent.message.empty?
-        return if ent.instance_variable_get(:@attack_finished).to_f > @time
-
-        ent.instance_variable_set(:@attack_finished, @time + 2.0)
         player_state.instance_variable_set(:@centerprint, ent.message)
       end
 

@@ -366,6 +366,9 @@ module Quake
 
       def setup_door(ent, model)
         setup_bsp_push(ent)
+        ent.instance_variable_set(:@blocked, :door_blocked)
+        ent.instance_variable_set(:@use, :door_use)
+        ent.instance_variable_set(:@touch, :door_touch)
         # Calculate move direction from angle
         dir = ent.forward_vector
         size = model.maxs - model.mins
@@ -387,7 +390,10 @@ module Quake
           ent.instance_variable_set(:@open_pos, pos2)
         end
         ent.instance_variable_set(:@max_health, ent.health) if ent.health.positive?
-        ent.instance_variable_set(:@takedamage, 1) if ent.health.positive?
+        if ent.health.positive?
+          ent.instance_variable_set(:@takedamage, 1)
+          ent.instance_variable_set(:@th_die, :door_killed)
+        end
         ent.instance_variable_set(:@regular_door, true)
         apply_door_noise(ent)
         apply_key_door_noise(ent)
@@ -441,6 +447,10 @@ module Quake
         ent.instance_variable_set(:@dmg, (ent["dmg"] || "2").to_f)
         ent.instance_variable_set(:@oldorigin, ent.position)
         ent.instance_variable_set(:@mangle, ent.angles)
+        ent.angles = Math::Vec3::ORIGIN
+        ent.instance_variable_set(:@touch, :secret_touch)
+        ent.instance_variable_set(:@blocked, :secret_blocked)
+        ent.instance_variable_set(:@use, :fd_secret_use)
         ent.instance_variable_set(:@secret_door, true)
         ent.instance_variable_set(:@secret_size, model.maxs - model.mins)
         ent.classname = "door"
@@ -449,6 +459,7 @@ module Quake
         ent.health = 10_000.0
         ent.instance_variable_set(:@max_health, 10_000.0)
         ent.instance_variable_set(:@takedamage, 1)
+        ent.instance_variable_set(:@th_pain, :fd_secret_use)
       end
 
       def apply_secret_door_noise(ent)
@@ -510,6 +521,8 @@ module Quake
 
       def setup_button(ent, model)
         setup_bsp_push(ent)
+        ent.instance_variable_set(:@blocked, :button_blocked)
+        ent.instance_variable_set(:@use, :button_use)
         dir = ent.forward_vector
         size = model.maxs - model.mins
         move_dist = dir.x.abs * size.x + dir.y.abs * size.y + dir.z.abs * size.z
@@ -517,7 +530,12 @@ module Quake
 
         ent.instance_variable_set(:@open_pos, ent.position + dir * move_dist)
         ent.instance_variable_set(:@max_health, ent.health) if ent.health.positive?
-        ent.instance_variable_set(:@takedamage, 1) if ent.health.positive?
+        if ent.health.positive?
+          ent.instance_variable_set(:@takedamage, 1)
+          ent.instance_variable_set(:@th_die, :button_killed)
+        else
+          ent.instance_variable_set(:@touch, :button_touch)
+        end
         ent.instance_variable_set(:@noise, button_noise(ent.sounds))
       end
 
@@ -1202,7 +1220,10 @@ module Quake
       end
 
       def secret_door_vectors(ent)
-        yaw = if ent.angles != Math::Vec3::ORIGIN
+        mangle = ent.instance_variable_get(:@mangle)
+        yaw = if mangle && mangle != Math::Vec3::ORIGIN
+                mangle.y
+              elsif ent.angles != Math::Vec3::ORIGIN
                 ent.angles.y
               else
                 ent.angle

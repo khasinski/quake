@@ -21,6 +21,9 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal 4.0, button.lip
     assert_equal 4, button.instance_variable_get(:@solid)
     assert_equal 7, button.instance_variable_get(:@movetype)
+    assert_equal :button_blocked, button.instance_variable_get(:@blocked)
+    assert_equal :button_use, button.instance_variable_get(:@use)
+    assert_equal :button_touch, button.instance_variable_get(:@touch)
     assert_vec3 Vec3.new(60.0, 0.0, 0.0), button.instance_variable_get(:@open_pos)
   end
 
@@ -35,6 +38,8 @@ class BrushEntitiesTest < Minitest::Test
 
     assert_equal 10.0, button.instance_variable_get(:@max_health)
     assert_equal 1, button.instance_variable_get(:@takedamage)
+    assert_equal :button_killed, button.instance_variable_get(:@th_die)
+    assert_nil button.instance_variable_get(:@touch)
   end
 
   def test_button_uses_quake_sounds_key_for_noise
@@ -207,6 +212,9 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal "door", door.classname
     assert_equal 4, door.instance_variable_get(:@solid)
     assert_equal 7, door.instance_variable_get(:@movetype)
+    assert_equal :door_blocked, door.instance_variable_get(:@blocked)
+    assert_equal :door_use, door.instance_variable_get(:@use)
+    assert_equal :door_touch, door.instance_variable_get(:@touch)
     assert_vec3 Vec3.new(56.0, 0.0, 0.0), door.instance_variable_get(:@open_pos)
   end
 
@@ -221,6 +229,7 @@ class BrushEntitiesTest < Minitest::Test
 
     assert_equal 25.0, door.instance_variable_get(:@max_health)
     assert_equal 1, door.instance_variable_get(:@takedamage)
+    assert_equal :door_killed, door.instance_variable_get(:@th_die)
   end
 
   def test_door_uses_quake_sounds_key_for_move_noises
@@ -390,11 +399,35 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal "door", door.classname
     assert_equal 4, door.instance_variable_get(:@solid)
     assert_equal 7, door.instance_variable_get(:@movetype)
+    assert_equal Vec3::ORIGIN, door.angles
+    assert_equal :secret_touch, door.instance_variable_get(:@touch)
+    assert_equal :secret_blocked, door.instance_variable_get(:@blocked)
+    assert_equal :fd_secret_use, door.instance_variable_get(:@use)
     assert_equal 10_000.0, door.health
     assert_equal 1, door.instance_variable_get(:@takedamage)
+    assert_equal :fd_secret_use, door.instance_variable_get(:@th_pain)
     assert_equal 2.0, door.instance_variable_get(:@dmg)
     assert_equal Vec3::ORIGIN, door.instance_variable_get(:@oldorigin)
     assert door.instance_variable_get(:@secret_door)
+  end
+
+  def test_secret_door_preserves_quake_mangle_when_clearing_angles
+    door = entity(
+      "classname" => "func_door_secret",
+      "model" => "*1",
+      "angles" => "0 90 0"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {}
+    )
+
+    assert_equal Vec3::ORIGIN, door.angles
+    assert_vec3 Vec3.new(0.0, 90.0, 0.0), door.instance_variable_get(:@mangle)
+
+    assert brush.damage_brush_entity(door, 1.0, activator: door)
+
+    assert_vec3 Vec3.new(64.0, 0.0, 0.0), door.instance_variable_get(:@secret_dest1)
+    assert_vec3 Vec3.new(64.0, 16.0, 0.0), door.instance_variable_get(:@secret_dest2)
   end
 
   def test_secret_door_uses_quake_sounds_key_for_noises

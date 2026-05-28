@@ -3228,6 +3228,43 @@ class EngineTest < Minitest::Test
     assert_equal [:death1], sound_events.player_events
   end
 
+  def test_player_death_sound_reaches_quake_high_random_selection
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.game_time = 1.0
+
+    engine.stub(:rand, 0.99) { engine.send(:damage_player, 100) }
+
+    assert_equal 0, player_state.health
+    assert_equal [:death5], sound_events.player_events
+  end
+
+  def test_player_death_animation_high_roll_uses_quake_deathe_sequence
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.health = 10
+    player_state.current_weapon = :shotgun
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@entities, [])
+    engine.instance_variable_set(:@item_pickups, Quake::Game::ItemPickups.new([]))
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.game_time = 3.0
+
+    engine.stub(:rand, 0.99) { engine.send(:damage_player, 10) }
+
+    assert_equal 94, player.instance_variable_get(:@frame)
+    assert_equal (94..102).to_a, player.instance_variable_get(:@death_animation_frames)
+    assert_in_delta 3.1, player.instance_variable_get(:@nextthink)
+    assert_equal Quake::Game::PlayerState::DEAD_DYING, player_state.deadflag
+    assert_equal [:death5], sound_events.player_events
+  end
+
   def test_axe_death_starts_quake_axdeth_sequence
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new

@@ -2181,6 +2181,19 @@ class BrushEntitiesTest < Minitest::Test
     assert victim.instance_variable_get(:@touch_disabled)
   end
 
+  def test_trigger_relay_records_quake_sub_use_targets_callback
+    relay = entity(
+      "classname" => "trigger_relay",
+      "target" => "door1"
+    )
+
+    Quake::Game::BrushEntities.new(
+      [relay], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)), {}
+    )
+
+    assert_equal :SUB_UseTargets, relay.instance_variable_get(:@use)
+  end
+
   def test_use_targets_centerprints_quake_message_to_player_activator
     relay = entity(
       "classname" => "trigger_relay",
@@ -2529,6 +2542,8 @@ class BrushEntitiesTest < Minitest::Test
     )
 
     assert_equal 2, counter.count
+    assert_equal(-1.0, counter.wait)
+    assert_equal :counter_use, counter.instance_variable_get(:@use)
 
     brush.use_targets(relay, activator: relay)
     refute door.instance_variable_get(:@triggered)

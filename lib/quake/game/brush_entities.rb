@@ -32,6 +32,7 @@ module Quake
         @brush_entities = entities.select { |ent| ent.brush_entity? || ent.classname == "misc_teleporttrain" }
         @delayed_uses = []
 
+        @entities.each { |ent| init_point_trigger(ent) }
         # Initialize movement data for each brush entity
         @brush_entities.each { |ent| init_brush_entity(ent) }
 
@@ -218,6 +219,17 @@ module Quake
       end
 
       private
+
+      def init_point_trigger(ent)
+        case ent.classname
+        when "trigger_relay"
+          ent.instance_variable_set(:@use, :SUB_UseTargets)
+        when "trigger_counter"
+          ent.wait = -1.0
+          ent.count = 2 if ent.count.zero?
+          ent.instance_variable_set(:@use, :counter_use)
+        end
+      end
 
       def init_brush_entity(ent)
         if ent.classname == "misc_teleporttrain"

@@ -267,7 +267,8 @@ module Quake
             yaw: alias_entity_yaw(ent),
             pitch: -ent.angles.x,
             roll: ent.angles.z,
-            skin_index: ent.skin
+            skin_index: ent.skin,
+            time: @game_time
           )
         end
 

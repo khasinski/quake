@@ -364,7 +364,7 @@ module Quake
       LASER_LIFETIME = 5.0
       Projectile = Data.define(
         :kind, :position, :velocity, :damage, :damage_variance, :radius_damage, :explode_at,
-        :model, :movetype, :solid, :effects, :avelocity, :voided
+        :model, :movetype, :solid, :effects, :avelocity, :voided, :owner
       )
       WeaponSound = Data.define(:sound)
 
@@ -872,7 +872,8 @@ module Quake
           solid: 2,
           effects: 0,
           avelocity: Math::Vec3::ORIGIN,
-          voided: false
+          voided: false,
+          owner: @player_state
         )
       end
 
@@ -891,7 +892,8 @@ module Quake
           solid: 2,
           effects: 0,
           avelocity: Math::Vec3::ORIGIN,
-          voided: false
+          voided: false,
+          owner: @player_state
         )
       end
 
@@ -970,7 +972,8 @@ module Quake
           solid: 2,
           effects: 0,
           avelocity: Math::Vec3.new(300.0, 300.0, 300.0),
-          voided: false
+          voided: false,
+          owner: @player_state
         )
       end
 
@@ -1401,14 +1404,15 @@ module Quake
           solid: 2,
           effects: laser ? 8 : 0,
           avelocity: Math::Vec3::ORIGIN,
-          voided: false
+          voided: false,
+          owner: ent
         )
       end
 
       def trap_shooter_projectile_with_quake_think_velocity(projectile, ent)
         return projectile unless projectile
 
-        projectile.with(velocity: ent.move_dir * 500.0)
+        projectile.with(velocity: ent.move_dir * 500.0, owner: ent)
       end
 
       def setup_fireball_emitter(ent)
@@ -1446,7 +1450,8 @@ module Quake
           solid: 1,
           effects: 0,
           avelocity: Math::Vec3::ORIGIN,
-          voided: false
+          voided: false,
+          owner: ent
         )
       end
 
@@ -1590,7 +1595,8 @@ module Quake
             solid: projectile.solid,
             effects: projectile.effects,
             avelocity: projectile.avelocity,
-            voided: projectile.voided
+            voided: projectile.voided,
+            owner: projectile.owner
           )
         end
         @projectiles = next_projectiles
@@ -1601,7 +1607,7 @@ module Quake
           explode_projectile(projectile, position, direct_hit: ent)
         elsif spike_projectile?(projectile)
           if ent.damageable?
-            damage_entity(ent, player_damage(projectile.damage))
+            damage_entity(ent, projectile_owner_damage(projectile, projectile.damage), attacker: projectile.owner)
             @particles&.blood(position, count: 1)
           else
             @particles&.gunshot(position, count: 1)
@@ -1609,13 +1615,13 @@ module Quake
         elsif laser_projectile?(projectile)
           impact = laser_impact_position(projectile, position)
           if ent.health.positive?
-            damage_entity(ent, player_damage(projectile.damage))
+            damage_entity(ent, projectile_owner_damage(projectile, projectile.damage), attacker: projectile.owner)
             @particles&.blood(impact, count: 1)
           else
             @particles&.gunshot(impact, count: 5)
           end
         elsif projectile.kind == :fireball
-          damage_entity(ent, player_damage(projectile.damage))
+          damage_entity(ent, projectile_owner_damage(projectile, projectile.damage), attacker: projectile.owner)
         else
           explode_projectile(projectile, position)
         end
@@ -1644,11 +1650,18 @@ module Quake
 
       def explode_projectile(projectile, position, direct_hit: nil)
         if direct_hit && projectile.kind == :rocket
-          damage_entity(direct_hit, player_damage(projectile.damage + rand * projectile.damage_variance.to_f))
+          direct_damage = projectile.damage + rand * projectile.damage_variance.to_f
+          damage_entity(direct_hit, projectile_owner_damage(projectile, direct_damage), attacker: projectile.owner)
         end
 
         radius_ignore = projectile.kind == :rocket ? direct_hit : nil
-        apply_radius_damage(position, projectile.radius_damage, ignore: radius_ignore)
+        apply_radius_damage(
+          position,
+          projectile.radius_damage,
+          ignore: radius_ignore,
+          attacker: projectile.owner,
+          attacker_player: player_attacker?(projectile.owner)
+        )
         @particles&.explosion(explosion_effect_position(projectile, position))
       end
 
@@ -1667,7 +1680,8 @@ module Quake
         )
       end
 
-      def apply_radius_damage(origin, damage, ignore: nil, attacker_player: true)
+      def apply_radius_damage(origin, damage, ignore: nil, attacker_player: true, attacker: nil)
+        radius_attacker = attacker || (attacker_player ? @player_state : nil)
         radius = damage + 40.0
         if @player && @player_state&.alive?
           player_center = @player.position + (ENTITY_HULL_MINS + ENTITY_HULL_MAXS) * 0.5
@@ -1686,7 +1700,7 @@ module Quake
           damage_pos = damageable_position(ent)
           points = radius_damage_points(origin, radius_damage_center(ent), damage, radius)
           if points.positive? && can_radius_damage_entity?(ent, damage_pos, origin)
-            damage_entity(ent, radius_attacker_damage(points, attacker_player))
+            damage_entity(ent, radius_attacker_damage(points, attacker_player), attacker: radius_attacker)
           end
         end
       end
@@ -1735,6 +1749,10 @@ module Quake
 
       def radius_attacker_damage(amount, attacker_player)
         attacker_player ? player_damage(amount) : amount
+      end
+
+      def projectile_owner_damage(projectile, amount)
+        player_attacker?(projectile.owner) ? player_damage(amount) : amount
       end
 
       def spike_lateral_offset(weapon)

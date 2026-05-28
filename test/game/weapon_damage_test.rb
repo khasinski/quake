@@ -529,6 +529,7 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 2, projectile.solid
     assert_equal Vec3::ORIGIN, projectile.avelocity
     refute projectile.voided
+    assert_same engine.player_state, projectile.owner
   end
 
   def test_nailgun_spike_projectile_damages_entity_with_quake_damage
@@ -546,6 +547,7 @@ class WeaponDamageTest < Minitest::Test
     engine.send(:update_projectiles, 0.1)
 
     assert_equal 21.0, target.health
+    assert_same engine.player_state, target.instance_variable_get(:@enemy)
     assert_equal 1, particles.bloods.first.fetch(:count)
     refute target.removed?
     assert_empty engine.instance_variable_get(:@projectiles)
@@ -565,6 +567,7 @@ class WeaponDamageTest < Minitest::Test
     assert_equal "progs/s_spike.mdl", projectile.model
     assert_equal 9, projectile.movetype
     assert_equal 2, projectile.solid
+    assert_same engine.player_state, projectile.owner
   end
 
   def test_super_nailgun_spike_projectile_damages_entity_with_quake_damage
@@ -846,7 +849,8 @@ class WeaponDamageTest < Minitest::Test
       solid: 2,
       effects: 8,
       avelocity: Vec3::ORIGIN,
-      voided: false
+      voided: false,
+      owner: nil
     )
     engine.instance_variable_set(:@projectiles, [projectile])
 
@@ -879,7 +883,8 @@ class WeaponDamageTest < Minitest::Test
       solid: 2,
       effects: 8,
       avelocity: Vec3::ORIGIN,
-      voided: false
+      voided: false,
+      owner: nil
     )
     engine.instance_variable_set(:@projectiles, [projectile])
 
@@ -907,7 +912,8 @@ class WeaponDamageTest < Minitest::Test
       solid: 2,
       effects: 8,
       avelocity: Vec3::ORIGIN,
-      voided: false
+      voided: false,
+      owner: nil
     )
     engine.instance_variable_set(:@projectiles, [projectile])
 
@@ -941,7 +947,8 @@ class WeaponDamageTest < Minitest::Test
       solid: 2,
       effects: 8,
       avelocity: Vec3::ORIGIN,
-      voided: false
+      voided: false,
+      owner: nil
     )
     engine.instance_variable_set(:@projectiles, [projectile])
 
@@ -1179,7 +1186,8 @@ class WeaponDamageTest < Minitest::Test
       solid: 1,
       effects: 0,
       avelocity: Vec3::ORIGIN,
-      voided: false
+      voided: false,
+      owner: nil
     )
     engine.instance_variable_set(:@projectiles, [projectile])
 
@@ -1210,7 +1218,8 @@ class WeaponDamageTest < Minitest::Test
       solid: 1,
       effects: 0,
       avelocity: Vec3::ORIGIN,
-      voided: false
+      voided: false,
+      owner: nil
     )
     engine.instance_variable_set(:@projectiles, [projectile])
 
@@ -1236,6 +1245,7 @@ class WeaponDamageTest < Minitest::Test
     assert_equal "progs/missile.mdl", projectile.model
     assert_equal 9, projectile.movetype
     assert_equal 2, projectile.solid
+    assert_same engine.player_state, projectile.owner
   end
 
   def test_rocket_projectile_applies_quake_direct_and_radius_damage_on_touch
@@ -1258,6 +1268,8 @@ class WeaponDamageTest < Minitest::Test
 
     assert_equal 50.0, direct.health
     assert_equal 58.0, splash.health
+    assert_same engine.player_state, direct.instance_variable_get(:@enemy)
+    assert_same engine.player_state, splash.instance_variable_get(:@enemy)
     assert_empty engine.instance_variable_get(:@projectiles)
   end
 
@@ -1657,6 +1669,7 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 10, projectile.movetype
     assert_equal 2, projectile.solid
     assert_equal Vec3.new(300.0, 300.0, 300.0), projectile.avelocity
+    assert_same engine.player_state, projectile.owner
   end
 
   def test_grenade_explodes_after_quake_fuse_with_radius_damage
@@ -1673,6 +1686,7 @@ class WeaponDamageTest < Minitest::Test
     engine.send(:update_projectiles, 0.0)
 
     assert_equal 70.0, target.health
+    assert_same engine.player_state, target.instance_variable_get(:@enemy)
     assert_empty engine.instance_variable_get(:@projectiles)
   end
 

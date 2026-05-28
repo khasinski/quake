@@ -17,6 +17,29 @@ class GLLightmapTest < Minitest::Test
     assert_equal 256, values[32]
   end
 
+  def test_default_lightstyles_match_quake_worldspawn_table
+    lightstyles = Quake::Renderer::GLLightmap.default_lightstyles
+    expected = {
+      0 => "m",
+      1 => "mmnmmommommnonmmonqnmmo",
+      2 => "abcdefghijklmnopqrstuvwxyzyxwvutsrqponmlkjihgfedcba",
+      3 => "mmmmmaaaaammmmmaaaaaabcdefgabcdefg",
+      4 => "mamamamamama",
+      5 => "jklmnopqrstuvwxyzyxwvutsrqponmlkj",
+      6 => "nmonqnmomnmomomno",
+      7 => "mmmaaaabcdefgmmmmaaaammmaamm",
+      8 => "mmmaaammmaaammmabcdefaaaammmmabcdefmmmaaaa",
+      9 => "aaaaaaaazzzzzzzz",
+      10 => "mmamammmmammamamaaamammma",
+      11 => "abcdefghijklmnopqrrqponmlkjihgfedcba",
+      63 => "a"
+    }
+
+    assert_equal Quake::Renderer::GLLightmap::MAX_LIGHTSTYLES, lightstyles.length
+    expected.each { |style, map| assert_equal map, lightstyles[style] }
+    ((12..31).to_a + (32..62).to_a).each { |style| assert_nil lightstyles[style] }
+  end
+
   def test_build_face_lightmap_uses_quake_default_lightstyle_values
     level = lightmap_level([0, 1, 255, 255], lighting: ([10] * 4 + [20] * 4).pack("C*"))
     lightmap = Quake::Renderer::GLLightmap.new(level, nil)

@@ -843,7 +843,8 @@ module Quake
         when STATE_IDLE, STATE_CLOSED
           model = @level.models[ent.model_index]
           triggered = ent.instance_variable_get(:@triggered)
-          center_touch = model && platform_center_trigger_touch?(ent, model, player_pos)
+          center_touch = model && platform_center_touch_actor?(player_state) &&
+                         platform_center_trigger_touch?(ent, model, player_pos)
           targeted_waiting_for_first_use = ent.targetname && ent.instance_variable_get(:@targeted_platform)
 
           # Targeted platforms only react to button triggers.
@@ -1201,6 +1202,12 @@ module Quake
 
         player_pos.x >= min_x && player_pos.x <= max_x &&
           player_pos.y >= min_y && player_pos.y <= max_y
+      end
+
+      def platform_center_touch_actor?(player_state)
+        return true unless player_state
+
+        player_state.classname == "player" && player_state.alive?
       end
 
       def door_blocked(ent, player_pos, player_state)

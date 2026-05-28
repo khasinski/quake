@@ -1776,6 +1776,21 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal :opening, plat.state
   end
 
+  def test_untargeted_platform_center_touch_ignores_dead_player_like_quake
+    plat = entity(
+      "classname" => "func_plat",
+      "model" => "*1",
+      "origin" => "0 0 128"
+    )
+    player_state = Quake::Game::PlayerState.new
+    player_state.health = 0
+    brush = Quake::Game::BrushEntities.new([plat], level_with_model(size: Vec3.new(64.0, 64.0, 64.0)), {})
+
+    brush.update(0.1, Vec3.new(32.0, 32.0, 136.0), player_state: player_state)
+
+    assert_equal :idle, plat.state
+  end
+
   def test_untargeted_platform_center_trigger_spans_bottom_to_top_like_quake
     plat = entity(
       "classname" => "func_plat",

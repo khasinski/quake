@@ -67,6 +67,20 @@ class EnvironmentDamageTest < Minitest::Test
     assert_equal 80, engine.player_state.health
   end
 
+  def test_biosuit_finish_frame_uses_quake_fast_lava_damage_interval
+    engine = build_engine
+    engine.player_state.add_powerup(:biosuit, game_time: 0.0)
+    engine.player.water_level = 1
+    engine.player.water_type = Quake::Physics::CONTENTS_LAVA
+    engine.instance_variable_set(:@player_in_water, true)
+
+    engine.game_time = 30.0
+    engine.send(:apply_environment_damage)
+
+    assert_equal 90, engine.player_state.health
+    assert_in_delta 30.2, engine.instance_variable_get(:@environment_damage_time)
+  end
+
   def test_slime_damage_is_blocked_by_active_biosuit
     engine = build_engine
     engine.player_state.add_powerup(:biosuit, game_time: 0.0)

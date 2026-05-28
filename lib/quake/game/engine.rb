@@ -858,7 +858,7 @@ module Quake
         if @game_time > (@environment_damage_time || 0.0)
           case @player.water_type
           when Physics::CONTENTS_LAVA
-            delay = @player_state.powerup_item_active?(:biosuit, game_time: @game_time) ? 1.0 : 0.2
+            delay = biosuit_slows_lava_damage? ? 1.0 : 0.2
             @environment_damage_time = @game_time + delay
             damage_player(10.0 * @player.water_level)
           when Physics::CONTENTS_SLIME
@@ -958,6 +958,11 @@ module Quake
       def biosuit_blocks_slime_damage?
         finished = @player_state.powerup_finished[:biosuit]
         finished && finished >= @game_time
+      end
+
+      def biosuit_slows_lava_damage?
+        finished = @player_state.powerup_finished[:biosuit]
+        finished && finished > @game_time
       end
 
       def apply_water_velocity_drag(dt)

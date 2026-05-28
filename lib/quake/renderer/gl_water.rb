@@ -36,13 +36,6 @@ module Quake
         return if @water_surfaces.empty?
 
         GL.Enable(GL::TEXTURE_2D)
-        # Quake BSP stores liquid surfaces as front/back face pairs on the
-        # same plane so the surface is visible from above and below. Without
-        # culling both copies rasterize at the same depth, z-fight, and (with
-        # alpha < 1) double-blend, producing flicker. Match TyrQuake:
-        # glCullFace(GL_FRONT) with default CCW front face.
-        GL.Enable(GL::CULL_FACE)
-        GL.CullFace(GL::FRONT)
 
         if alpha < 1.0
           GL.Enable(GL::BLEND)
@@ -74,8 +67,6 @@ module Quake
             GL.End
           end
         end
-
-        GL.Disable(GL::CULL_FACE)
 
         if alpha < 1.0
           GL.Disable(GL::BLEND)
@@ -115,7 +106,7 @@ module Quake
 
           subdivided.each do |poly_verts|
             texcoords = poly_verts.map do |v|
-              # Raw dot product only, no offset (matches TyrQuake SubdividePolygon)
+              # Raw dot product only, no offset (matches Quake SubdividePolygon)
               s = v.dot(texinfo.s_vec)
               t = v.dot(texinfo.t_vec)
               [s, t]
@@ -132,7 +123,7 @@ module Quake
       end
 
       # Subdivide polygon along axial 64-unit boundaries for smoother warp.
-      # Matches TyrQuake's SubdividePolygon.
+      # Matches Quake's SubdividePolygon.
       def subdivide_polygon(verts)
         polys = [verts]
 

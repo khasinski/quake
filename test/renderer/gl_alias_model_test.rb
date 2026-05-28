@@ -46,6 +46,15 @@ class GLAliasModelTest < Minitest::Test
     assert_equal "pose0", Quake::Renderer::GLAliasModel.resolve_frame_entry(group, time: 0.31).name
   end
 
+  def test_resolves_alias_frame_group_using_glquake_first_interval_only
+    frames = %w[pose0 pose1 pose2].map do |name|
+      Quake::Mdl::Frame.new(name: name, vertices: [], bbox_min: nil, bbox_max: nil)
+    end
+    group = Quake::Mdl::FrameGroup.new(frames: frames, intervals: [0.1, 9.0, 9.0])
+
+    assert_equal "pose2", Quake::Renderer::GLAliasModel.resolve_frame_entry(group, time: 0.29).name
+  end
+
   def test_resolves_invalid_alias_frame_index_like_glquake
     assert_equal 0, Quake::Renderer::GLAliasModel.resolve_frame_index(3, -1)
     assert_equal 0, Quake::Renderer::GLAliasModel.resolve_frame_index(3, 3)

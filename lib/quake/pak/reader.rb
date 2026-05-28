@@ -8,6 +8,7 @@ module Quake
       MAGIC = "PACK"
       HEADER_SIZE = 12
       DIR_ENTRY_SIZE = 64
+      MAX_FILES_IN_PACK = 2048
 
       attr_reader :entries
 
@@ -42,6 +43,9 @@ module Quake
         raise "Not a PAK file: #{magic.inspect}" unless magic == MAGIC
 
         num_entries = dirlen / DIR_ENTRY_SIZE
+        if num_entries > MAX_FILES_IN_PACK
+          raise "#{@path} has #{num_entries} files"
+        end
         @io.seek(dirofs)
         dir_data = @io.read(dirlen)
 

@@ -580,11 +580,21 @@ module Quake
       end
 
       def hurt_trigger(trigger)
+        return unless player_takedamage?
+
         damage_player(trigger_hurt_damage(trigger), pain_sound: true)
         trigger.instance_variable_set(:@touch_disabled, true)
         trigger.instance_variable_set(:@solid, 0)
         trigger.instance_variable_set(:@think, :hurt_on)
         trigger.think_time = 1.0
+      end
+
+      def player_takedamage?
+        return @player_state&.alive? unless @player
+
+        return @player_state&.alive? unless @player.instance_variable_defined?(:@takedamage)
+
+        @player.instance_variable_get(:@takedamage).to_i != 0
       end
 
       def trigger_hurt_damage(trigger)

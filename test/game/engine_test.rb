@@ -1249,6 +1249,26 @@ class EngineTest < Minitest::Test
     assert_equal 95, engine.player_state.health
   end
 
+  def test_trigger_hurt_ignores_player_without_quake_takedamage
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player.instance_variable_set(:@takedamage, 0)
+    player_state = Quake::Game::PlayerState.new
+    trigger = Quake::Entity.new("classname" => "trigger_hurt", "dmg" => "25")
+    trigger.instance_variable_set(:@solid, 1)
+    engine.instance_variable_set(:@game_time, 0.0)
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, player_state)
+
+    engine.send(:hurt_trigger, trigger)
+
+    assert_equal 100, player_state.health
+    assert_equal 1, trigger.instance_variable_get(:@solid)
+    refute trigger.instance_variable_get(:@touch_disabled)
+    assert_nil trigger.instance_variable_get(:@think)
+    assert_equal 0.0, trigger.think_time
+  end
+
   def test_trigger_hurt_respects_active_invulnerability
     engine = build_engine
     skip "pak0.pak not found" unless engine

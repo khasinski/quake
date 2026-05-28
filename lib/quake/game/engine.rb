@@ -360,7 +360,10 @@ module Quake
       GRAVITY = 800.0
       MOVETYPE_NONE = 0
       MOVETYPE_WALK = 3
+      MOVETYPE_TOSS = 6
       MOVETYPE_PUSH = 7
+      SOLID_NOT = 0
+      FL_ONGROUND = 512
       GRENADE_FUSE = 2.5
       ROCKET_LIFETIME = 5.0
       SPIKE_LIFETIME = 6.0
@@ -691,6 +694,7 @@ module Quake
         result = @player_state.take_damage(amount, game_time: @game_time)
         if was_alive && !@player_state.alive?
           drop_player_backpack
+          apply_player_death_state
           @player_state.clear_powerups_on_death
           play_death_sound
           return result
@@ -784,6 +788,23 @@ module Quake
       def backpack_origin_string
         origin = @player.position - Math::Vec3.new(0.0, 0.0, 24.0)
         "#{origin.x} #{origin.y} #{origin.z}"
+      end
+
+      def apply_player_death_state
+        @player_state.weapon_model = ""
+        @player_state.view_offset = PlayerState::DEATH_VIEW_OFFSET
+        @player_state.deadflag = PlayerState::DEAD_DYING
+        @player_state.flags &= ~FL_ONGROUND
+        @player&.instance_variable_set(:@solid, SOLID_NOT)
+        @player&.instance_variable_set(:@movetype, MOVETYPE_TOSS)
+        @player.on_ground = false if @player
+        return unless @player && @player.velocity.z < 10.0
+
+        @player.velocity = Math::Vec3.new(
+          @player.velocity.x,
+          @player.velocity.y,
+          @player.velocity.z + rand * 300.0
+        )
       end
 
       def check_powerup_warnings

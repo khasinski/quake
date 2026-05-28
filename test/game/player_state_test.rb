@@ -641,6 +641,9 @@ class PlayerStateTest < Minitest::Test
     @ps.give_weapon(:rocket_launcher, ammo_type: :rockets, ammo_amount: 0)
     @ps.flags |= Quake::Game::PlayerState::FL_GODMODE
     @ps.deathtype = "falling"
+    @ps.deadflag = Quake::Game::PlayerState::DEAD_DYING
+    @ps.view_offset = Quake::Game::PlayerState::DEATH_VIEW_OFFSET
+    @ps.weapon_model = ""
     @ps.add_powerup(:quad, game_time: 10.0)
     @ps.update_powerups(20.0)
 
@@ -648,6 +651,9 @@ class PlayerStateTest < Minitest::Test
 
     assert_equal Quake::Game::PlayerState::FL_CLIENT, @ps.flags
     assert_equal "", @ps.deathtype
+    assert_equal Quake::Game::PlayerState::DEAD_NO, @ps.deadflag
+    assert_equal Quake::Game::PlayerState::DEFAULT_VIEW_OFFSET, @ps.view_offset
+    assert_equal "progs/v_rock2.mdl", @ps.current_weapon_model
     assert_empty @ps.powerup_finished
     assert_equal 0, @ps.effects
     assert_equal 77, @ps.health

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "set"
+require_relative "../math/vec3"
 
 module Quake
   module Game
@@ -151,7 +152,8 @@ module Quake
         :damage, :damage_variance, :radius_damage, :kick, :animation_frames, :kind
       )
 
-      attr_accessor :health, :armor, :armor_type, :current_weapon, :flags, :deathtype
+      attr_accessor :health, :armor, :armor_type, :current_weapon, :flags, :deathtype,
+                    :deadflag, :view_offset, :weapon_model
       attr_reader :ammo, :weapons_owned, :keys_owned, :serverflags, :powerup_finished, :megahealth_rot_time, :effects
 
       def initialize
@@ -168,6 +170,9 @@ module Quake
         @megahealth_rot_time = nil
         @effects = 0
         @deathtype = ""
+        @deadflag = DEAD_NO
+        @view_offset = DEFAULT_VIEW_OFFSET
+        @weapon_model = nil
       end
 
       def current_ammo_type
@@ -180,6 +185,8 @@ module Quake
       end
 
       def current_weapon_model
+        return @weapon_model unless @weapon_model.nil?
+
         WEAPON_MODELS[@current_weapon]
       end
 
@@ -283,6 +290,10 @@ module Quake
       MAX_NAILS = 200
       MAX_ROCKETS = 100
       MAX_CELLS = 100
+      DEAD_NO = 0
+      DEAD_DYING = 1
+      DEFAULT_VIEW_OFFSET = Math::Vec3.new(0.0, 0.0, 22.0)
+      DEATH_VIEW_OFFSET = Math::Vec3.new(0.0, 0.0, -8.0)
 
       ARMOR_SAVE = {
         0 => 0.0,
@@ -428,6 +439,9 @@ module Quake
       def reset_spawn_runtime_fields
         @flags = FL_CLIENT
         @deathtype = ""
+        @deadflag = DEAD_NO
+        @view_offset = DEFAULT_VIEW_OFFSET
+        @weapon_model = nil
         clear_temporary_powerups
       end
 

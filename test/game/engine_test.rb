@@ -1008,9 +1008,13 @@ class EngineTest < Minitest::Test
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new
     player_state.give_weapon(:rocket_launcher, ammo_type: :rockets, ammo_amount: 5)
+    player_state.flags |= 512
     player_state.health = 25
     engine.instance_variable_set(:@player_state, player_state)
-    engine.instance_variable_set(:@player, Quake::Physics::Player.new(position: Quake::Math::Vec3.new(10.0, 20.0, 30.0)))
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3.new(10.0, 20.0, 30.0))
+    player.velocity = Quake::Math::Vec3.new(1.0, 2.0, 5.0)
+    player.on_ground = true
+    engine.instance_variable_set(:@player, player)
     engine.instance_variable_set(:@entities, [])
     engine.instance_variable_set(:@item_pickups, Quake::Game::ItemPickups.new([]))
     engine.instance_variable_set(:@sound_events, FakeSoundEvents.new)
@@ -1035,6 +1039,14 @@ class EngineTest < Minitest::Test
     assert_equal "Rocket Launcher", backpack.instance_variable_get(:@netname)
     assert_equal 25, backpack.instance_variable_get(:@ammo_shells)
     assert_equal 5, backpack.instance_variable_get(:@ammo_rockets)
+    assert_equal "", player_state.current_weapon_model
+    assert_equal Quake::Math::Vec3.new(0.0, 0.0, -8.0), player_state.view_offset
+    assert_equal 1, player_state.deadflag
+    assert_equal 0, player_state.flags & 512
+    assert_equal 0, player.instance_variable_get(:@solid)
+    assert_equal 6, player.instance_variable_get(:@movetype)
+    refute player.on_ground
+    assert_equal Quake::Math::Vec3.new(1.0, 2.0, 80.0), player.velocity
 
     receiver = Quake::Game::PlayerState.new
     events = engine.item_pickups.check_pickups(backpack.position, receiver, game_time: 8.0)

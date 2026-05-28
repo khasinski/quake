@@ -826,6 +826,9 @@ module Quake
         @player&.instance_variable_set(:@movetype, MOVETYPE_BOUNCE)
         return unless @player
 
+        @player.instance_variable_set(:@model, "progs/h_player.mdl")
+        @player.instance_variable_set(:@frame, 0)
+        @player.instance_variable_set(:@nextthink, -1)
         @player.instance_variable_set(:@mins, Math::Vec3.new(-16.0, -16.0, 0.0))
         @player.instance_variable_set(:@maxs, Math::Vec3.new(16.0, 16.0, 56.0))
         @player.instance_variable_set(:@avelocity, Math::Vec3.new(0.0, crandom * 600.0, 0.0))

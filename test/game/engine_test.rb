@@ -1568,6 +1568,9 @@ class EngineTest < Minitest::Test
     assert_equal 0, player.instance_variable_get(:@solid)
     assert_equal 10, player.instance_variable_get(:@movetype)
     assert_equal 0, player.instance_variable_get(:@takedamage)
+    assert_equal "progs/h_player.mdl", player.instance_variable_get(:@model)
+    assert_equal 0, player.instance_variable_get(:@frame)
+    assert_equal(-1, player.instance_variable_get(:@nextthink))
     assert_equal Quake::Math::Vec3.new(-16.0, -16.0, 0.0), player.instance_variable_get(:@mins)
     assert_equal Quake::Math::Vec3.new(16.0, 16.0, 56.0), player.instance_variable_get(:@maxs)
     assert_equal Quake::Math::Vec3.new(10.0, 20.0, 6.0), player.position

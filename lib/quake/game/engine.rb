@@ -804,7 +804,7 @@ module Quake
       def hurt_trigger(trigger)
         return unless player_takedamage?
 
-        damage_player(trigger_hurt_damage(trigger), pain_sound: true)
+        damage_player(trigger_hurt_damage(trigger), pain_sound: true, inflictor: trigger)
         trigger.instance_variable_set(:@touch_disabled, true)
         trigger.instance_variable_set(:@solid, 0)
         trigger.instance_variable_set(:@think, :hurt_on)
@@ -967,7 +967,7 @@ module Quake
         @player.velocity = @player.velocity * scale
       end
 
-      def damage_player(amount, pain_sound: false, inflictor: nil, attacker: nil)
+      def damage_player(amount, pain_sound: false, inflictor: nil, attacker: nil, apply_momentum: true)
         if @player_state.invulnerable_to_damage?(game_time: @game_time) &&
            (@invincible_sound_finished || 0.0) < @game_time
           @invincible_sound_finished = @game_time + 2.0
@@ -975,6 +975,7 @@ module Quake
         end
 
         was_alive = @player_state.alive?
+        apply_player_direct_damage_momentum(amount, inflictor) if apply_momentum
         result = @player_state.take_damage(amount, game_time: @game_time)
         trigger_damage_flash(result)
         trigger_damage_kick(result, inflictor)
@@ -3652,7 +3653,13 @@ module Quake
             player_points = player_damage(points)
             apply_player_damage_momentum(player_points, inflictor || origin)
             @player_state.deathtype = deathtype if deathtype
-            damage_player(player_points, pain_sound: true, inflictor: inflictor || origin, attacker: radius_attacker)
+            damage_player(
+              player_points,
+              pain_sound: true,
+              inflictor: inflictor || origin,
+              attacker: radius_attacker,
+              apply_momentum: false
+            )
           end
         end
 
@@ -3848,7 +3855,16 @@ module Quake
         attacker
       end
 
+      def apply_player_direct_damage_momentum(amount, inflictor)
+        return unless @player&.instance_variable_get(:@movetype) == MOVETYPE_WALK
+
+        apply_player_damage_momentum(amount, inflictor)
+      end
+
       def apply_player_damage_momentum(amount, inflictor)
+        return unless @player
+        return unless inflictor
+
         center = inflictor_damage_center(inflictor)
         return unless center
 

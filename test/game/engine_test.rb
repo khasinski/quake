@@ -2450,6 +2450,28 @@ class EngineTest < Minitest::Test
     assert_in_delta 4.25, trigger.think_time
   end
 
+  def test_trigger_hurt_adds_quake_direct_damage_momentum
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player.instance_variable_set(:@takedamage, 2)
+    player.instance_variable_set(:@movetype, Quake::Game::Engine::MOVETYPE_WALK)
+    trigger = Quake::Entity.new(
+      "classname" => "trigger_hurt",
+      "origin" => "80 0 -4",
+      "dmg" => "10"
+    )
+    engine.instance_variable_set(:@game_time, 0.0)
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, Quake::Game::PlayerState.new)
+
+    engine.send(:hurt_trigger, trigger)
+
+    assert_equal 90, engine.player_state.health
+    assert_in_delta(-80.0, player.velocity.x, 0.001)
+    assert_in_delta 0.0, player.velocity.y, 0.001
+    assert_in_delta 0.0, player.velocity.z, 0.001
+  end
+
   def test_trigger_hurt_ignores_player_without_quake_takedamage
     engine = Quake::Game::Engine.allocate
     player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)

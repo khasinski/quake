@@ -263,6 +263,10 @@ module Quake
         :axe
       end
 
+      def switch_to_best_weapon(water_level: 0)
+        @current_weapon = best_weapon(water_level: water_level)
+      end
+
       def current_weapon_cooldown
         WEAPON_FIRE.dig(@current_weapon, :cooldown) || 0.0
       end

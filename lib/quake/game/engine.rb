@@ -196,6 +196,7 @@ module Quake
           @viewmodel&.set_weapon(@player_state.current_weapon_model)
         end
 
+        check_no_ammo_weapon_switch
         fire_weapon if @attack_pressed && @game_time >= @attack_finished
         update_triggered_misc_entities
         update_projectiles(dt)
@@ -727,6 +728,16 @@ module Quake
 
         @ring_idle_sound_finished = @game_time + (rand * 3.0) + 1.0
         @sound_events&.on_player(:ring_idle)
+      end
+
+      def check_no_ammo_weapon_switch
+        return unless @game_time > @attack_finished
+        return if @player_state.current_weapon == :axe
+        return unless @player_state.current_ammo_count.to_i.zero?
+
+        previous = @player_state.current_weapon
+        @player_state.switch_to_best_weapon(water_level: @player&.water_level.to_i)
+        @viewmodel&.set_weapon(@player_state.current_weapon_model) if @player_state.current_weapon != previous
       end
 
       def fire_weapon

@@ -2690,6 +2690,22 @@ class WeaponDamageTest < Minitest::Test
     assert_same engine.player_state, projectile.owner
   end
 
+  def test_pitched_grenade_velocity_matches_quakec_random_jitter
+    engine = build_engine
+    engine.player.instance_variable_set(:@pitch, 30.0)
+
+    with_rand_sequence(engine, 0.75, 0.25) do
+      engine.send(:fire_grenade, grenade_event)
+    end
+
+    projectile = engine.instance_variable_get(:@projectiles).first
+    expected = engine.player.forward * 600.0 +
+               engine.player.up * 200.0 +
+               engine.player.right * 5.0 +
+               engine.player.up * -5.0
+    assert_vec3_in_delta expected, projectile.velocity
+  end
+
   def test_grenade_projectile_emits_quake_smoke_trail_while_in_flight
     engine = build_engine
     particles = FakeParticles.new

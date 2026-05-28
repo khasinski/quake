@@ -793,6 +793,14 @@ class PlayerStateTest < Minitest::Test
     assert_equal 0, @ps.serverflags
   end
 
+  def test_serverflags_command_matches_quake_development_impulse_math
+    @ps.advance_serverflags_command
+    @ps.advance_serverflags_command
+    @ps.advance_serverflags_command
+
+    assert_equal 7, @ps.serverflags
+  end
+
   def test_take_damage_uses_quake_armor_save_fraction
     @ps.add_armor(100, 2) # yellow armor saves 60%
 

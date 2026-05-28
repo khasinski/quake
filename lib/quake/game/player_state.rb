@@ -410,6 +410,10 @@ module Quake
         true
       end
 
+      def advance_serverflags_command
+        @serverflags = (@serverflags * 2) + 1
+      end
+
       def powerup_active?(powerup, game_time:)
         (@powerup_finished[powerup] || 0.0) > game_time.to_f
       end

@@ -71,119 +71,9 @@ module Quake
         end
       end
 
-      # Compute a "fat" PVS by unioning the PVS of every leaf within ~8 units
-      # of the given point. Used near translucent water surfaces so the
-      # underwater leaves (which standard PVS excludes from above-water
-      # leaves) are included; without this the cave bed isn't drawn and
-      # alpha-blended water shows the clear color through gaps.
-      # Port of quakespasm SV_FatPVS / SV_AddToFatPVS.
-      def self.fat_pvs(level, point)
-        num_leafs = level.leafs.size - 1
-        result = Set.new
-        add_to_fat_pvs(level, point, 0, num_leafs, result)
-        result
-      end
-
-      def self.add_to_fat_pvs(level, point, node_index, num_leafs, result)
-        loop do
-          if node_index < 0
-            leaf_index = ~node_index
-            return if leaf_index == 0 # skip the universal solid leaf
-            leaf = level.leafs[leaf_index]
-            return if leaf.nil?
-            result.merge(decompress_pvs(level.visibility, leaf.vis_offset, num_leafs))
-            return
-          end
-
-          node = level.nodes[node_index]
-          plane = level.planes[node.plane_index]
-          d = point.dot(plane.normal) - plane.dist
-
-          if d > 8.0
-            node_index = node.children[0]
-          elsif d < -8.0
-            node_index = node.children[1]
-          else
-            # Straddling the plane within the fat radius - descend both sides
-            add_to_fat_pvs(level, point, node.children[0], num_leafs, result)
-            node_index = node.children[1]
-          end
-        end
-      end
-
-      # True if any of the given leaf's marksurfaces is a turbulent (liquid)
-      # surface. Quakespasm's "near water portal" check.
-      def self.near_liquid_portal?(level, leaf)
-        return false if leaf.nil?
-        leaf.num_marksurfaces.times do |i|
-          face_idx = level.marksurfaces[leaf.first_marksurface + i]
-          face = level.faces[face_idx]
-          next if face.nil?
-          ti = level.texinfo[face.texinfo_index]
-          next if ti.nil?
-          tex = level.textures[ti.miptex_index]
-          return true if tex && tex.name.start_with?("*")
-        end
-        false
-      end
-
-      # Precompute, for each liquid (turb) face, the two leaves it physically
-      # separates (computed via BSP traversal of a point on either side of
-      # the face's plane). The standard Quake VIS compiler treats water as
-      # opaque, so above-water and underwater leaves never see each other in
-      # the PVS. Marksurface lists are also unreliable here - many water
-      # faces are marked in only one leaf - so we use geometry instead. We
-      # use this index at runtime to "vis-through" water surfaces: when a
-      # water face is in the visible set, also include the leaves on its
-      # other side. Without this, translucent water alpha-blends against
-      # the clear color where the cave bed should be.
-      def self.liquid_face_to_leaves(level)
-        @liquid_face_to_leaves_cache ||= {}
-        cached = @liquid_face_to_leaves_cache[level.object_id]
-        return cached if cached
-
-        index = {}
-        level.faces.each_with_index do |face, face_idx|
-          next if face.nil?
-          ti = level.texinfo[face.texinfo_index]
-          next if ti.nil?
-          tex = level.textures[ti.miptex_index]
-          next unless tex && tex.name.start_with?("*")
-
-          # Compute face center
-          cx = cy = cz = 0.0
-          n = face.num_edges
-          n.times do |i|
-            se = level.surfedges[face.first_edge + i]
-            edge = level.edges[se.abs]
-            v = se >= 0 ? level.vertices[edge.v0] : level.vertices[edge.v1]
-            cx += v.x; cy += v.y; cz += v.z
-          end
-          cx /= n; cy /= n; cz /= n
-
-          plane = level.planes[face.plane_index]
-          # Step a small distance along + and - the plane normal, find the
-          # leaf each point lands in.
-          offsets = [1.0, -1.0]
-          leaves = offsets.map do |o|
-            pt = Math::Vec3.new(
-              cx + plane.normal.x * o,
-              cy + plane.normal.y * o,
-              cz + plane.normal.z * o
-            )
-            point_in_leaf(level, pt)
-          end.uniq.reject { |l| l == 0 } # skip solid leaf
-
-          index[face_idx] = leaves
-        end
-
-        @liquid_face_to_leaves_cache[level.object_id] = index
-        index
-      end
-
       # Mark which faces are visible from the given leaf.
       # Returns a Set of face indices that should be rendered.
-      def self.visible_faces(level, leaf_index, point: nil)
+      def self.visible_faces(level, leaf_index)
         leaf = level.leafs[leaf_index]
         return Set.new if leaf.nil?
 
@@ -195,43 +85,18 @@ module Quake
         # solid space (noclip, edge cases) still sees the world.
         visible_leafs = if leaf_index == 0
                           all_visible(num_leafs)
-                        elsif point && near_liquid_portal?(level, leaf)
-                          # Camera leaf touches a liquid surface. Use FatPVS
-                          # so the underwater leaves are included and
-                          # translucent water doesn't reveal void where the
-                          # bed should be.
-                          fat_pvs(level, point)
                         else
                           decompress_pvs(level.visibility, leaf.vis_offset, num_leafs)
                         end
 
         face_set = Set.new
-        leafs_to_walk = visible_leafs.dup
-        leafs_to_walk << leaf_index # also include current leaf
-
-        # Vis-through water: any visible water face brings the leaves on its
-        # other side into view too. Standard Quake PVS treats water as
-        # opaque, so without this expansion translucent water from above
-        # blends against void instead of the underwater cave bed.
-        liquid_index = liquid_face_to_leaves(level)
-        seen_leafs = Set.new
-        worklist = leafs_to_walk.to_a
-
-        while (li = worklist.shift)
-          next unless seen_leafs.add?(li)
+        visible_leafs.each do |li|
           vl = level.leafs[li]
           next if vl.nil?
 
           vl.num_marksurfaces.times do |i|
             face_idx = level.marksurfaces[vl.first_marksurface + i]
             face_set << face_idx
-
-            # If this is a water face, queue the leaves on its other side.
-            other_leaves = liquid_index[face_idx]
-            next unless other_leaves
-            other_leaves.each do |other_leaf|
-              worklist << other_leaf unless seen_leafs.include?(other_leaf)
-            end
           end
         end
 

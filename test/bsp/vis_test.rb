@@ -69,6 +69,40 @@ class VisTest < Minitest::Test
     assert faces.size < level.faces.size, "VIS should cull some faces"
   end
 
+  def test_visible_faces_uses_quake_leaf_pvs_without_current_leaf_or_liquid_expansion
+    level = Quake::Bsp::Level.new(
+      vertices: [], edges: [], faces: [], surfedges: [], planes: [], nodes: [], clipnodes: [],
+      texinfo: [], models: [], entities: "", lighting: "", textures: [],
+      visibility: "\x02".b,
+      marksurfaces: [10, 20, 30],
+      leafs: [
+        Quake::Bsp::Leaf.new(
+          contents: Quake::Physics::CONTENTS_SOLID,
+          vis_offset: 0,
+          mins: nil, maxs: nil,
+          first_marksurface: 0, num_marksurfaces: 1,
+          ambient_levels: []
+        ),
+        Quake::Bsp::Leaf.new(
+          contents: Quake::Physics::CONTENTS_EMPTY,
+          vis_offset: 0,
+          mins: nil, maxs: nil,
+          first_marksurface: 1, num_marksurfaces: 1,
+          ambient_levels: []
+        ),
+        Quake::Bsp::Leaf.new(
+          contents: Quake::Physics::CONTENTS_EMPTY,
+          vis_offset: 0,
+          mins: nil, maxs: nil,
+          first_marksurface: 2, num_marksurfaces: 1,
+          ambient_levels: []
+        )
+      ]
+    )
+
+    assert_equal Set[30], Vis.visible_faces(level, 1)
+  end
+
   private
 
   def load_level

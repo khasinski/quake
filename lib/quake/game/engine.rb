@@ -843,6 +843,7 @@ module Quake
           ent, hit_pos = entity_hit
           impact = hit_pos - dir * 4.0
           if ent.damageable?
+            ent.instance_variable_set(:@axhitme, 1)
             damage_entity(ent, player_damage(event.damage), attacker: @player_state, inflictor: @player)
             @particles&.blood(impact, count: 1)
           else

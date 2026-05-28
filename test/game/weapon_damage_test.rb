@@ -381,6 +381,7 @@ class WeaponDamageTest < Minitest::Test
     engine.send(:fire_axe, axe_event)
 
     assert_equal 10.0, target.health
+    assert_equal 1, target.instance_variable_get(:@axhitme)
     refute target.removed?
   end
 

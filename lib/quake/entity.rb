@@ -389,7 +389,7 @@ module Quake
         end
 
         if token == "}"
-          entities << Entity.new(current)
+          entities << Entity.new(current) unless current.empty?
           current = nil
           index += 1
           next

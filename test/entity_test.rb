@@ -193,6 +193,22 @@ class EntityParserTest < Minitest::Test
     assert_equal "worldspawn", entities.first.classname
   end
 
+  def test_parser_discards_empty_edicts_like_quake
+    entities = Quake::EntityParser.parse(<<~ENT)
+      {
+      }
+      {
+      "_comment" "editor only"
+      }
+      {
+      "classname" "worldspawn"
+      }
+    ENT
+
+    assert_equal 1, entities.size
+    assert_equal "worldspawn", entities.first.classname
+  end
+
   def test_brush_entity_detection
     entities = Quake::EntityParser.parse(<<~ENT)
       {

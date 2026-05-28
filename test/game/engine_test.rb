@@ -620,6 +620,17 @@ class EngineTest < Minitest::Test
     assert_equal 32, suit.instance_variable_get(:@effects)
   end
 
+  def test_deathmatch_four_quad_spawns_with_quake_octapower_name
+    engine = Quake::Game::Engine.allocate
+    engine.deathmatch = 4
+    quad = Quake::Entity.new("classname" => "item_artifact_super_damage")
+    engine.instance_variable_set(:@entities, [quad])
+
+    engine.send(:setup_misc_entities)
+
+    assert_equal "OctaPower", quad.instance_variable_get(:@netname)
+  end
+
   def test_setup_misc_entities_applies_quake_health_spawn_fields
     engine = Quake::Game::Engine.allocate
     health_items = {

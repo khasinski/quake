@@ -2343,7 +2343,13 @@ module Quake
         when "item_artifact_invisibility"
           { model: "progs/invisibl.mdl", noise: "items/inv1.wav", netname: "Ring of Shadows", items: 524_288 }
         when "item_artifact_super_damage"
-          { model: "progs/quaddama.mdl", noise: "items/damage.wav", netname: "Quad Damage", items: 4_194_304, effects: 64 }
+          {
+            model: "progs/quaddama.mdl",
+            noise: "items/damage.wav",
+            netname: deathmatch.to_i == 4 ? "OctaPower" : "Quad Damage",
+            items: 4_194_304,
+            effects: 64
+          }
         end
       end
 

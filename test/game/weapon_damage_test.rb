@@ -2428,8 +2428,8 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 0, first.fetch(:yaw)
     assert_equal 0, first.fetch(:pitch)
     assert_equal 90, first.fetch(:roll)
-    assert_equal 200.0, first.fetch(:ambient_light)
-    assert_equal 200.0, first.fetch(:shade_light)
+    assert_equal 255.0, first.fetch(:ambient_light)
+    assert_equal 255.0, first.fetch(:shade_light)
   end
 
   def test_lightning_direct_player_hit_adds_quake_vertical_kick

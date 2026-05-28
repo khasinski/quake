@@ -957,6 +957,56 @@ class EngineTest < Minitest::Test
     assert_equal 104.0, shade
   end
 
+  def test_quake_light_point_samples_bsp_lightmap_like_glquake
+    engine = Quake::Game::Engine.allocate
+    engine.game_time = 0.0
+    engine.instance_variable_set(:@level, light_point_level)
+    engine.instance_variable_set(:@entities, [])
+
+    light = engine.send(:quake_light_point, Quake::Math::Vec3.new(16.0, 0.0, 16.0))
+
+    assert_equal 132, light
+  end
+
+  def test_quake_light_point_applies_entity_lightstyle_values
+    engine = Quake::Game::Engine.allocate
+    engine.game_time = 0.0
+    styled_light = Quake::Entity.new("classname" => "light", "style" => "32")
+    styled_light.lightstyle = "a"
+    engine.instance_variable_set(:@level, light_point_level(styles: [32, 255, 255, 255]))
+    engine.instance_variable_set(:@entities, [styled_light])
+
+    assert_equal 0, engine.send(:quake_light_point, Quake::Math::Vec3.new(16.0, 0.0, 16.0))
+
+    styled_light.lightstyle = "m"
+
+    assert_equal 132, engine.send(:quake_light_point, Quake::Math::Vec3.new(16.0, 0.0, 16.0))
+  end
+
+  def test_alias_entity_lighting_uses_quake_light_point_before_dynamic_lights
+    engine = Quake::Game::Engine.allocate
+    engine.game_time = 10.0
+    engine.instance_variable_set(:@level, light_point_level)
+    engine.instance_variable_set(:@entities, [])
+    engine.instance_variable_set(
+      :@dynamic_lights,
+      [
+        Quake::Game::Engine::DynamicLight.new(
+          key: 1,
+          origin: Quake::Math::Vec3.new(10.0, 0.0, 16.0),
+          radius: 64.0,
+          minlight: 0.0,
+          die: 10.0
+        )
+      ]
+    )
+
+    ambient, shade = engine.send(:alias_entity_lighting, Quake::Math::Vec3.new(16.0, 0.0, 16.0))
+
+    assert_equal 190.0, ambient
+    assert_equal 190.0, shade
+  end
+
   def test_render_alias_entities_passes_quake_dynamic_light_contribution
     engine = Quake::Game::Engine.allocate
     renderer = FakeAliasRenderer.new
@@ -3022,6 +3072,63 @@ class EngineTest < Minitest::Test
     engine.instance_variable_set(:@hud, nil)
     engine.instance_variable_set(:@player_state, player_state)
     engine
+  end
+
+  def light_point_level(styles: [0, 255, 255, 255])
+    Quake::Bsp::Level.new(
+      vertices: [],
+      edges: [],
+      faces: [
+        Quake::Bsp::Face.new(
+          plane_index: 0,
+          side: 0,
+          first_edge: 0,
+          num_edges: 0,
+          texinfo_index: 0,
+          styles: styles,
+          light_offset: 0,
+          flags: 0,
+          texture_mins: [0, 0],
+          extents: [16, 16]
+        )
+      ],
+      surfedges: [],
+      planes: [
+        Quake::Bsp::Plane.new(
+          normal: Quake::Math::Vec3.new(0.0, 0.0, 1.0),
+          dist: 0.0,
+          type: 0
+        )
+      ],
+      nodes: [
+        Quake::Bsp::Node.new(
+          plane_index: 0,
+          children: [-1, -1],
+          mins: Quake::Math::Vec3::ORIGIN,
+          maxs: Quake::Math::Vec3::ORIGIN,
+          first_face: 0,
+          num_faces: 1
+        )
+      ],
+      leafs: [],
+      clipnodes: [],
+      texinfo: [
+        Quake::Bsp::TexInfo.new(
+          s_vec: Quake::Math::Vec3.new(1.0, 0.0, 0.0),
+          s_offset: 0.0,
+          t_vec: Quake::Math::Vec3.new(0.0, 1.0, 0.0),
+          t_offset: 0.0,
+          miptex_index: 0,
+          flags: 0
+        )
+      ],
+      models: [],
+      marksurfaces: [],
+      entities: [],
+      visibility: "",
+      lighting: [64, 128, 192, 255].pack("C*"),
+      textures: []
+    )
   end
 
   class FakeWindow

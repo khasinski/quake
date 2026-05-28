@@ -30,7 +30,7 @@ module Quake
 
       LightmapInfo = Data.define(:gl_texture, :block_index, :s_offset, :t_offset, :width, :height)
 
-      attr_reader :face_lightmaps # face_index -> LightmapInfo
+      attr_reader :face_lightmaps, :lightstyle_values # face_index -> LightmapInfo
 
       def initialize(level, palette, lightstyles: nil)
         @level = level
@@ -50,6 +50,18 @@ module Quake
         Array.new(MAX_LIGHTSTYLES) { |style| DEFAULT_LIGHTSTYLES[style] }
       end
 
+      def self.lightstyle_values_for(time, lightstyles)
+        frame = (time.to_f * 10.0).to_i
+        values = Array.new(MAX_LIGHTSTYLES, 256)
+        MAX_LIGHTSTYLES.times do |style|
+          map = lightstyles[style]
+          next if map.nil? || map.empty?
+
+          values[style] = (map.getbyte(frame % map.length) - "a".ord) * 22
+        end
+        values
+      end
+
       def lightstyles=(lightstyles)
         Array(lightstyles).each_with_index { |map, style| @lightstyles[style] = map if style < MAX_LIGHTSTYLES }
       end
@@ -61,14 +73,7 @@ module Quake
       end
 
       def animate_lightstyles(time)
-        frame = (time.to_f * 10.0).to_i
-        @lightstyle_values = Array.new(MAX_LIGHTSTYLES, 256)
-        MAX_LIGHTSTYLES.times do |style|
-          map = @lightstyles[style]
-          next if map.nil? || map.empty?
-
-          @lightstyle_values[style] = (map.getbyte(frame % map.length) - "a".ord) * 22
-        end
+        @lightstyle_values = self.class.lightstyle_values_for(time, @lightstyles)
         @lightstyle_values
       end
 

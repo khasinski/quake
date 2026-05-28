@@ -2638,9 +2638,10 @@ module Quake
         beam.start
       end
 
-      def alias_entity_lighting(origin, ambient_light: 200.0, shade_light: 200.0)
-        ambient = ambient_light.to_f
-        shade = shade_light.to_f
+      def alias_entity_lighting(origin, ambient_light: nil, shade_light: nil)
+        base_light = quake_light_point(origin)
+        ambient = (ambient_light || base_light).to_f
+        shade = (shade_light || base_light).to_f
         @dynamic_lights&.each do |light|
           next if light.die < @game_time.to_f
 
@@ -2651,6 +2652,95 @@ module Quake
           shade += add
         end
         [ambient, shade]
+      end
+
+      def quake_light_point(point)
+        return 200 unless @level
+        return 255 if @level.lighting.nil? || @level.lighting.empty?
+        return 0 if @level.nodes.empty? || @level.planes.empty?
+
+        finish = point - Math::Vec3.new(0.0, 0.0, 2048.0)
+        light = recursive_light_point(0, point, finish)
+        light == -1 ? 0 : light
+      end
+
+      def recursive_light_point(node_index, start, finish)
+        return -1 if node_index.negative?
+
+        node = @level.nodes[node_index]
+        return -1 unless node
+
+        plane = @level.planes[node.plane_index]
+        return -1 unless plane
+
+        front = start.dot(plane.normal) - plane.dist
+        back = finish.dot(plane.normal) - plane.dist
+        side = front.negative? ? 1 : 0
+
+        return recursive_light_point(node.children[side], start, finish) if back.negative? == (side == 1)
+
+        frac = front / (front - back)
+        mid = start + (finish - start) * frac
+
+        light = recursive_light_point(node.children[side], start, mid)
+        return light if light >= 0
+        return -1 if back.negative? == (side == 1)
+
+        sampled = light_point_from_node_surfaces(node, mid)
+        return sampled unless sampled.nil?
+
+        recursive_light_point(node.children[1 - side], mid, finish)
+      end
+
+      def light_point_from_node_surfaces(node, point)
+        first_face = node.first_face
+        last_face = first_face + node.num_faces
+        (first_face...last_face).each do |face_index|
+          face = @level.faces[face_index]
+          next unless face
+          next if (face.flags & Bsp::Face::SURF_DRAWTILED) != 0
+
+          texinfo = @level.texinfo[face.texinfo_index]
+          next unless texinfo
+
+          s = point.dot(texinfo.s_vec) + texinfo.s_offset
+          t = point.dot(texinfo.t_vec) + texinfo.t_offset
+          mins = face.texture_mins || [0, 0]
+          extents = face.extents || [0, 0]
+          next if s < mins[0] || t < mins[1]
+
+          ds = s - mins[0]
+          dt = t - mins[1]
+          next if ds > extents[0] || dt > extents[1]
+
+          return 0 if face.light_offset.negative?
+
+          return sample_surface_light(face, ds.to_i >> 4, dt.to_i >> 4)
+        end
+        nil
+      end
+
+      def sample_surface_light(face, ds, dt)
+        width = (face.extents[0] >> 4) + 1
+        height = (face.extents[1] >> 4) + 1
+        lightmap_size = width * height
+        offset = face.light_offset + dt * width + ds
+        light = 0
+
+        face.styles.each do |style|
+          break if style == 255
+
+          sample = @level.lighting.getbyte(offset)
+          light += sample * current_lightstyle_values.fetch(style, 256) if sample
+          offset += lightmap_size
+        end
+
+        light >> 8
+      end
+
+      def current_lightstyle_values
+        @lightmap&.lightstyle_values ||
+          Renderer::GLLightmap.lightstyle_values_for((@game_time || 0.0).to_f, current_lightstyles)
       end
 
       def build_dynamic_lights

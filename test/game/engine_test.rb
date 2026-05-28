@@ -63,6 +63,24 @@ class EngineTest < Minitest::Test
     assert_empty player_state.powerup_finished
   end
 
+  def test_load_map_resets_quake_putclientinserver_runtime_fields
+    engine = build_engine
+    skip "pak0.pak not found" unless engine
+
+    engine.load_map("maps/e1m1.bsp")
+    engine.player_state.flags |= Quake::Game::PlayerState::FL_GODMODE
+    engine.player_state.add_powerup(:quad, game_time: 0.0)
+    engine.player_state.update_powerups(1.0)
+
+    engine.load_map("maps/e1m1.bsp")
+
+    assert_equal Quake::Game::PlayerState::FL_CLIENT, engine.player_state.flags
+    assert_empty engine.player_state.powerup_finished
+    assert_equal 0, engine.player_state.effects
+  ensure
+    engine&.shutdown
+  end
+
   def test_start_map_with_serverflags_resets_quake_new_episode_parms
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new

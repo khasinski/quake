@@ -135,6 +135,7 @@ module Quake
 
         # Persistent player state across level loads
         @player_state ||= PlayerState.new
+        @player_state.reset_spawn_runtime_fields
         apply_start_map_parms
         @item_pickups = ItemPickups.new(@entities)
         @brush_game = BrushEntities.new(

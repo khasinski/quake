@@ -622,6 +622,28 @@ class PlayerStateTest < Minitest::Test
     assert_nil @ps.megahealth_rot_time
   end
 
+  def test_reset_spawn_runtime_fields_matches_quake_putclientinserver
+    @ps.health = 77
+    @ps.armor = 40
+    @ps.armor_type = 2
+    @ps.ammo[:rockets] = 6
+    @ps.give_weapon(:rocket_launcher, ammo_type: :rockets, ammo_amount: 0)
+    @ps.flags |= Quake::Game::PlayerState::FL_GODMODE
+    @ps.add_powerup(:quad, game_time: 10.0)
+    @ps.update_powerups(20.0)
+
+    @ps.reset_spawn_runtime_fields
+
+    assert_equal Quake::Game::PlayerState::FL_CLIENT, @ps.flags
+    assert_empty @ps.powerup_finished
+    assert_equal 0, @ps.effects
+    assert_equal 77, @ps.health
+    assert_equal 40, @ps.armor
+    assert_equal 2, @ps.armor_type
+    assert_equal 6, @ps.ammo[:rockets]
+    assert_includes @ps.weapons_owned, :rocket_launcher
+  end
+
   def test_apply_changelevel_parms_resets_dead_player_like_quake_setnewparms
     @ps.add_sigil(4)
     @ps.armor = 75

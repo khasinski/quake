@@ -421,6 +421,11 @@ module Quake
         @ammo[:shells] = 25 if @ammo[:shells] < 25
       end
 
+      def reset_spawn_runtime_fields
+        @flags = FL_CLIENT
+        clear_temporary_powerups
+      end
+
       def reset_to_new_parms
         @health = 100
         @armor = 0
@@ -428,10 +433,9 @@ module Quake
         @current_weapon = :shotgun
         @weapons_owned = Set.new([:axe, :shotgun])
         @keys_owned.clear
-        @flags = FL_CLIENT
+        reset_spawn_runtime_fields
         @ammo = { shells: 25, nails: 0, rockets: 0, cells: 0 }
         @megahealth_rot_time = nil
-        clear_temporary_powerups
       end
 
       def clear_temporary_powerups

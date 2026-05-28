@@ -22,7 +22,7 @@ module Quake
 
       # Render all brush entities at their current positions.
       # entities: array of Entity objects that have model_index set
-      def render(entities, view_origin: Math::Vec3::ORIGIN)
+      def render(entities, view_origin: Math::Vec3::ORIGIN, time: 0.0)
         GL.Enable(GL::TEXTURE_2D)
         GL.Color3f(1.0, 1.0, 1.0)
 
@@ -42,7 +42,7 @@ module Quake
           end
 
           modelorg = brush_model_modelorg(view_origin, ent)
-          render_model_surfaces(surfaces, modelorg)
+          render_model_surfaces(surfaces, modelorg, time: time, alternate: ent.frame.to_i.positive?)
 
           GL.PopMatrix
         end
@@ -87,18 +87,18 @@ module Quake
         puts "Precomputed #{total} brush model surfaces across #{@model_surfaces.size} sub-models"
       end
 
-      def render_model_surfaces(surfaces, modelorg)
+      def render_model_surfaces(surfaces, modelorg, time:, alternate:)
         surfaces = surfaces.select { |surf| brush_surface_visible?(surf, modelorg) }
 
         # Group by texture for fewer bind calls
         current_miptex = -1
 
         if @lightmap
-          render_surfaces_with_lightmaps(surfaces)
+          render_surfaces_with_lightmaps(surfaces, time: time, alternate: alternate)
         else
           surfaces.each do |surf|
             if surf[:miptex_index] != current_miptex
-              @texture_manager.bind(surf[:miptex_index])
+              @texture_manager.bind(surf[:miptex_index], time: time, alternate: alternate)
               current_miptex = surf[:miptex_index]
             end
 
@@ -113,14 +113,14 @@ module Quake
         end
       end
 
-      def render_surfaces_with_lightmaps(surfaces)
+      def render_surfaces_with_lightmaps(surfaces, time:, alternate:)
         # Pass 1: diffuse textures
         GL.TexEnvi(GL::TEXTURE_ENV, GL::TEXTURE_ENV_MODE, GL::REPLACE)
         current_miptex = -1
 
         surfaces.each do |surf|
           if surf[:miptex_index] != current_miptex
-            @texture_manager.bind(surf[:miptex_index])
+            @texture_manager.bind(surf[:miptex_index], time: time, alternate: alternate)
             current_miptex = surf[:miptex_index]
           end
 

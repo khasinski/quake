@@ -23,12 +23,39 @@ module Quake
         puts "Uploaded #{@gl_textures.size} textures to GL"
       end
 
-      def bind(miptex_index)
-        tex_id = @gl_textures[miptex_index]
+      def bind(miptex_index, time: 0.0, alternate: false)
+        tex_id = @gl_textures[animated_miptex_index(miptex_index, time: time, alternate: alternate)]
         GL.BindTexture(GL::TEXTURE_2D, tex_id || 0)
       end
 
       private
+
+      def animated_miptex_index(miptex_index, time:, alternate:)
+        base_index = miptex_index
+        base = @level&.textures&.[](base_index)
+        return base_index unless base
+
+        if alternate && base.alternate_anims
+          base_index = base.alternate_anims
+          base = @level.textures[base_index]
+          return miptex_index unless base
+        end
+
+        return base_index if base.anim_total.to_i.zero?
+
+        relative = (time.to_f * 10).to_i % base.anim_total
+        count = 0
+        while base.anim_min > relative || base.anim_max <= relative
+          base_index = base.anim_next
+          raise "R_TextureAnimation: broken cycle" if base_index.nil?
+
+          base = @level.textures[base_index]
+          raise "R_TextureAnimation: broken cycle" unless base
+          raise "R_TextureAnimation: infinite cycle" if (count += 1) > 100
+        end
+
+        base_index
+      end
 
       def upload_texture(miptex)
         rgba = @palette.indexed_to_rgba(miptex.pixels)

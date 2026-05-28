@@ -276,8 +276,8 @@ module Quake
 
       def render
         build_dynamic_lights
-        @world_renderer.render(@camera, @window.aspect_ratio)
-        @brush_renderer&.render(@entities, view_origin: @camera.position)
+        @world_renderer.render(@camera, @window.aspect_ratio, time: @game_time)
+        @brush_renderer&.render(@entities, view_origin: @camera.position, time: @game_time)
 
         @entities.each do |ent|
           next if ent.removed?

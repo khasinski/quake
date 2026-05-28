@@ -3734,13 +3734,13 @@ class EngineTest < Minitest::Test
       @camera_pitches = []
     end
 
-    def render(camera, _aspect_ratio)
+    def render(camera, _aspect_ratio, time: 0.0)
       @camera_pitches << camera.pitch
     end
   end
 
   class FakeBrushRenderer
-    def render(_entities, view_origin: nil); end
+    def render(_entities, view_origin: nil, time: 0.0); end
   end
 
   class FakeItemPickups

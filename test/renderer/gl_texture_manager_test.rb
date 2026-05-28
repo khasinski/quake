@@ -34,10 +34,69 @@ class GLTextureManagerTest < Minitest::Test
     assert_includes params, [GL::TEXTURE_MAG_FILTER, GL::LINEAR]
   end
 
+  def test_bind_uses_quake_texture_animation_time
+    manager = Quake::Renderer::GLTextureManager.new(
+      FakeLevel.new([
+        miptex(anim_total: 20, anim_min: 0, anim_max: 10, anim_next: 1),
+        miptex(anim_total: 20, anim_min: 10, anim_max: 20, anim_next: 0)
+      ]),
+      FakePalette.new
+    )
+    manager.gl_textures[0] = 100
+    manager.gl_textures[1] = 101
+    bound = []
+
+    stub_gl_methods(BindTexture: ->(_target, texture) { bound << texture }) do
+      manager.bind(0, time: 0.9)
+      manager.bind(0, time: 1.0)
+      manager.bind(0, time: 2.0)
+    end
+
+    assert_equal [100, 101, 100], bound
+  end
+
+  def test_bind_uses_alternate_animation_chain_when_entity_frame_is_nonzero
+    manager = Quake::Renderer::GLTextureManager.new(
+      FakeLevel.new([
+        miptex(anim_total: 0, anim_min: 0, anim_max: 0, anim_next: nil, alternate_anims: 2),
+        nil,
+        miptex(anim_total: 10, anim_min: 0, anim_max: 10, anim_next: 2)
+      ]),
+      FakePalette.new
+    )
+    manager.gl_textures[0] = 100
+    manager.gl_textures[2] = 102
+    bound = []
+
+    stub_gl_methods(BindTexture: ->(_target, texture) { bound << texture }) do
+      manager.bind(0, alternate: false)
+      manager.bind(0, alternate: true)
+    end
+
+    assert_equal [100, 102], bound
+  end
+
   class FakePalette
     def indexed_to_rgba(pixels)
       pixels.each_byte.flat_map { |idx| [idx, idx, idx, 255] }.pack("C*")
     end
+  end
+
+  FakeLevel = Data.define(:textures)
+
+  def miptex(anim_total:, anim_min:, anim_max:, anim_next:, alternate_anims: nil)
+    Quake::Bsp::MipTex.new(
+      name: "+0anim",
+      width: 1,
+      height: 1,
+      offsets: [0, 0, 0, 0],
+      pixels: "\x00".b,
+      anim_total: anim_total,
+      anim_min: anim_min,
+      anim_max: anim_max,
+      anim_next: anim_next,
+      alternate_anims: alternate_anims
+    )
   end
 
   def stub_gl_methods(methods)

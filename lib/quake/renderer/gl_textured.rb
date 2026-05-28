@@ -15,6 +15,7 @@ module Quake
         @water = water
         @last_leaf = -1
         @visible_surface_cache = nil
+        @time = 0.0
 
         # Precompute ALL surfaces grouped by texture (for non-VIS fallback
         # and as source data for VIS filtering)
@@ -24,7 +25,9 @@ module Quake
         puts "Precomputed #{@all_surfaces_by_texture.values.sum(&:size)} surfaces across #{@all_surfaces_by_texture.size} textures"
       end
 
-      def render(camera, aspect)
+      def render(camera, aspect, time: @time || 0.0)
+        @time = time.to_f
+
         GL.Clear(GL::COLOR_BUFFER_BIT | GL::DEPTH_BUFFER_BIT)
 
         camera.apply_projection_gl(aspect)
@@ -90,7 +93,7 @@ module Quake
         GL.Color3f(1.0, 1.0, 1.0)
 
         surfaces_by_texture.each do |miptex_index, surfaces|
-          @texture_manager.bind(miptex_index)
+          @texture_manager.bind(miptex_index, time: (@time || 0.0).to_f)
 
           surfaces.each do |surf|
             GL.Begin(GL::TRIANGLE_FAN)
@@ -111,7 +114,7 @@ module Quake
         GL.Color3f(1.0, 1.0, 1.0)
 
         surfaces_by_texture.each do |miptex_index, surfaces|
-          @texture_manager.bind(miptex_index)
+          @texture_manager.bind(miptex_index, time: (@time || 0.0).to_f)
 
           surfaces.each do |surf|
             GL.Begin(GL::TRIANGLE_FAN)

@@ -73,6 +73,37 @@ class GLTexturedTest < Minitest::Test
     assert_includes calls, [:depth_func, GL::LESS]
   end
 
+  def test_texture_pass_uses_quake_animation_time
+    renderer = Quake::Renderer::GLTextured.allocate
+    texture_manager = FakeTextureManager.new
+    renderer.instance_variable_set(:@texture_manager, texture_manager)
+    renderer.instance_variable_set(:@time, 1.25)
+    surfaces = {
+      7 => [
+        {
+          vertices: [
+            Quake::Math::Vec3.new(0.0, 0.0, 0.0),
+            Quake::Math::Vec3.new(1.0, 0.0, 0.0),
+            Quake::Math::Vec3.new(0.0, 1.0, 0.0)
+          ],
+          texcoords: [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]]
+        }
+      ]
+    }
+
+    stub_gl_methods(
+      Color3f: ->(_r, _g, _b) {},
+      Begin: ->(_mode) {},
+      TexCoord2f: ->(_s, _t) {},
+      Vertex3f: ->(_x, _y, _z) {},
+      End: -> {}
+    ) do
+      renderer.send(:render_without_lightmaps, surfaces)
+    end
+
+    assert_equal [{ miptex_index: 7, time: 1.25, alternate: false }], texture_manager.bound
+  end
+
   class FakeCamera
     def apply_projection_gl(_aspect); end
     def apply_gl; end
@@ -95,7 +126,15 @@ class GLTexturedTest < Minitest::Test
   FakeLevel = Data.define(:texinfo)
 
   class FakeTextureManager
-    def bind(_miptex_index); end
+    attr_reader :bound
+
+    def initialize
+      @bound = []
+    end
+
+    def bind(miptex_index, time: 0.0, alternate: false)
+      @bound << { miptex_index: miptex_index, time: time, alternate: alternate }
+    end
   end
 
   class FakeLightmap

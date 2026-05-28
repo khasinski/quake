@@ -15,7 +15,8 @@ class GLBrushModelTest < Minitest::Test
     ent = FakeBrushEntity.new(
       model_index: 1,
       position: Vec3.new(1.0, 2.0, 3.0),
-      angles: Vec3.new(10.0, 20.0, 30.0)
+      angles: Vec3.new(10.0, 20.0, 30.0),
+      frame: 0
     )
     calls = []
 
@@ -59,7 +60,7 @@ class GLBrushModelTest < Minitest::Test
         ]
       }
     )
-    ent = FakeBrushEntity.new(model_index: 1, position: Vec3::ORIGIN, angles: Vec3::ORIGIN)
+    ent = FakeBrushEntity.new(model_index: 1, position: Vec3::ORIGIN, angles: Vec3::ORIGIN, frame: 0)
     vertices = []
 
     stub_gl_methods(
@@ -76,8 +77,39 @@ class GLBrushModelTest < Minitest::Test
       renderer.render([ent], view_origin: Vec3.new(10.0, 0.0, 0.0))
     end
 
-    assert_equal [11], texture_manager.bound
+    assert_equal [{ miptex_index: 11, time: 0.0, alternate: false }], texture_manager.bound
     assert_equal 3, vertices.size
+  end
+
+  def test_render_uses_brush_entity_frame_for_alternate_texture_animation
+    texture_manager = FakeTextureManager.new
+    renderer = Quake::Renderer::GLBrushModel.allocate
+    renderer.instance_variable_set(:@level, brush_level)
+    renderer.instance_variable_set(:@texture_manager, texture_manager)
+    renderer.instance_variable_set(:@lightmap, nil)
+    renderer.instance_variable_set(:@model_surfaces, { 1 => [surface(miptex_index: 11, flags: 0)] })
+    ent = FakeBrushEntity.new(
+      model_index: 1,
+      position: Vec3::ORIGIN,
+      angles: Vec3::ORIGIN,
+      frame: 1
+    )
+
+    stub_gl_methods(
+      Enable: ->(_cap) {},
+      Color3f: ->(_r, _g, _b) {},
+      PushMatrix: -> {},
+      Translatef: ->(_x, _y, _z) {},
+      Begin: ->(_mode) {},
+      TexCoord2f: ->(_s, _t) {},
+      Vertex3f: ->(_x, _y, _z) {},
+      End: -> {},
+      PopMatrix: -> {}
+    ) do
+      renderer.render([ent], view_origin: Vec3.new(10.0, 0.0, 0.0), time: 1.25)
+    end
+
+    assert_equal [{ miptex_index: 11, time: 1.25, alternate: true }], texture_manager.bound
   end
 
   private
@@ -111,12 +143,12 @@ class GLBrushModelTest < Minitest::Test
       @bound = []
     end
 
-    def bind(miptex_index)
-      @bound << miptex_index
+    def bind(miptex_index, time: 0.0, alternate: false)
+      @bound << { miptex_index: miptex_index, time: time, alternate: alternate }
     end
   end
 
-  FakeBrushEntity = Data.define(:model_index, :position, :angles) do
+  FakeBrushEntity = Data.define(:model_index, :position, :angles, :frame) do
     def brush_entity? = true
     def removed? = false
   end

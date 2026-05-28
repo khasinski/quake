@@ -389,6 +389,35 @@ module Quake
       end
 
       def clear_powerups_on_death
+        clear_temporary_powerups
+      end
+
+      def apply_changelevel_parms
+        if @health <= 0
+          reset_to_new_parms
+          return
+        end
+
+        @keys_owned.clear
+        clear_temporary_powerups
+        @megahealth_rot_time = nil
+        @health = [[@health, 50].max, 100].min
+        @ammo[:shells] = 25 if @ammo[:shells] < 25
+      end
+
+      def reset_to_new_parms
+        @health = 100
+        @armor = 0
+        @armor_type = 0
+        @current_weapon = :shotgun
+        @weapons_owned = Set.new([:axe, :shotgun])
+        @keys_owned.clear
+        @ammo = { shells: 25, nails: 0, rockets: 0, cells: 0 }
+        @megahealth_rot_time = nil
+        clear_temporary_powerups
+      end
+
+      def clear_temporary_powerups
         @powerup_finished.clear
         @effects &= ~POWERUP_EFFECT_BITS
       end

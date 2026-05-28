@@ -40,6 +40,29 @@ class EngineTest < Minitest::Test
     engine&.shutdown
   end
 
+  def test_pending_changelevel_applies_quake_setchangeparms
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.health = 140
+    player_state.ammo[:shells] = 0
+    player_state.add_key(:silver)
+    player_state.add_powerup(:quad, game_time: 0.0)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@pending_changelevel, "maps/e1m2.bsp")
+    engine.instance_variable_set(:@pending_changelevel_time, 1.0)
+    loaded_map = nil
+
+    engine.stub(:load_map, proc { |map| loaded_map = map }) do
+      engine.send(:run_pending_changelevel)
+    end
+
+    assert_equal "maps/e1m2.bsp", loaded_map
+    assert_equal 100, player_state.health
+    assert_equal 25, player_state.ammo[:shells]
+    refute player_state.has_key?(:silver)
+    assert_empty player_state.powerup_finished
+  end
+
   def test_trigger_changelevel_requires_map_key
     engine = build_engine
     skip "pak0.pak not found" unless engine

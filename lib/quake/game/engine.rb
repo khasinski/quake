@@ -443,9 +443,10 @@ module Quake
         @pending_changelevel = nil
         @pending_changelevel_time = nil
 
-        # QuakeC changelevel_touch saves spawn parms and then Host_Changelevel
-        # spawns the next server.  PlayerState is intentionally persistent in
-        # load_map, while player/camera are reset to the new info_player_start.
+        # QuakeC changelevel_touch saves SetChangeParms before Host_Changelevel
+        # spawns the next server. PlayerState remains persistent after applying
+        # those transition rules, while player/camera reset to the new start.
+        @player_state.apply_changelevel_parms
         load_map(next_map)
       end
 

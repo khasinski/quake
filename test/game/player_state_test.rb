@@ -547,6 +547,56 @@ class PlayerStateTest < Minitest::Test
     assert_equal 0, @ps.effects
   end
 
+  def test_apply_changelevel_parms_matches_quake_setchangeparms
+    @ps.health = 140
+    @ps.add_health(100, mega: true, game_time: 1.0)
+    @ps.armor = 75
+    @ps.armor_type = 2
+    @ps.ammo[:shells] = 4
+    @ps.ammo[:nails] = 30
+    @ps.give_weapon(:nailgun, ammo_type: :nails, ammo_amount: 0)
+    @ps.add_key(:silver)
+    @ps.add_powerup(:quad, game_time: 10.0)
+    @ps.update_powerups(20.0)
+
+    @ps.apply_changelevel_parms
+
+    assert_equal 100, @ps.health
+    assert_equal 75, @ps.armor
+    assert_equal 2, @ps.armor_type
+    assert_equal 25, @ps.ammo[:shells]
+    assert_equal 30, @ps.ammo[:nails]
+    assert_includes @ps.weapons_owned, :nailgun
+    refute @ps.has_key?(:silver)
+    assert_empty @ps.powerup_finished
+    assert_equal 0, @ps.effects
+    assert_nil @ps.megahealth_rot_time
+  end
+
+  def test_apply_changelevel_parms_resets_dead_player_like_quake_setnewparms
+    @ps.add_sigil(4)
+    @ps.health = 0
+    @ps.armor = 75
+    @ps.armor_type = 2
+    @ps.ammo[:shells] = 80
+    @ps.ammo[:rockets] = 12
+    @ps.give_weapon(:rocket_launcher, ammo_type: :rockets, ammo_amount: 0)
+    @ps.add_key(:gold)
+    @ps.add_powerup(:pentagram, game_time: 10.0)
+
+    @ps.apply_changelevel_parms
+
+    assert_equal 100, @ps.health
+    assert_equal 0, @ps.armor
+    assert_equal 0, @ps.armor_type
+    assert_equal({ shells: 25, nails: 0, rockets: 0, cells: 0 }, @ps.ammo)
+    assert_equal Set.new(%i[axe shotgun]), @ps.weapons_owned
+    assert_equal :shotgun, @ps.current_weapon
+    refute @ps.has_key?(:gold)
+    assert_empty @ps.powerup_finished
+    assert_equal 4, @ps.serverflags
+  end
+
   def test_keys_match_quake_single_pickup_and_consumption
     assert @ps.add_key(:silver)
     refute @ps.add_key(:silver)

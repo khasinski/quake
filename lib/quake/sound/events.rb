@@ -51,6 +51,7 @@ module Quake
         death4: "player/death4.wav",
         death5: "player/death5.wav",
         water_death: "player/h2odeath.wav",
+        teledeath: "player/teledth1.wav",
         gib: "player/gib.wav",
         udeath: "player/udeath.wav",
         gasp: "player/gasp1.wav",

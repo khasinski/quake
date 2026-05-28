@@ -569,8 +569,35 @@ module Quake
           next unless ent_mins && ent_maxs
           next unless aabb_intersect?(mins, maxs, ent_mins, ent_maxs)
 
+          if ent.classname == "player" && ent.invincible_finished.to_f > @game_time.to_f
+            if player_invincible_finished > @game_time.to_f
+              teledeath.classname = "teledeath3"
+              ent.invincible_finished = 0.0
+              clear_player_invincibility
+              damage_entity(ent, 50_000.0, attacker: teledeath, inflictor: teledeath)
+              teledeath.instance_variable_set(:@owner, ent)
+              @player_state.deathtype = "teledeath3"
+              damage_player(50_000.0, inflictor: teledeath)
+              next
+            end
+
+            teledeath.classname = "teledeath2"
+            @player_state.deathtype = "teledeath2"
+            damage_player(50_000.0, inflictor: teledeath)
+            next
+          end
+
           damage_entity(ent, 50_000.0, attacker: teledeath, inflictor: teledeath)
         end
+      end
+
+      def player_invincible_finished
+        @player_state&.powerup_finished&.fetch(:pentagram, 0.0).to_f
+      end
+
+      def clear_player_invincibility
+        @player_state&.powerup_finished&.delete(:pentagram)
+        @player_state&.powerup_warning_time&.delete(:pentagram)
       end
 
       def teledeath_entity(origin)
@@ -799,6 +826,11 @@ module Quake
 
       def play_death_sound
         if @player_state.health < -40
+          if %w[teledeath teledeath2].include?(@player_state.deathtype)
+            @sound_events&.on_player(:teledeath)
+            return
+          end
+
           @sound_events&.on_player(rand < 0.5 ? :gib : :udeath)
           return
         end

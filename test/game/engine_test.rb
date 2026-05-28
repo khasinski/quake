@@ -982,6 +982,89 @@ class EngineTest < Minitest::Test
     assert_nil corpse.instance_variable_get(:@enemy)
   end
 
+  def test_trigger_teleport_invincible_player_at_destination_kills_teleporter_like_quake
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.health = 100
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@player, Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN))
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@camera, Quake::Camera.new)
+    engine.instance_variable_set(:@particles, FakeParticles.new)
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.game_time = 10.0
+    trigger = Quake::Entity.new(
+      "classname" => "trigger_teleport",
+      "target" => "tele_dest"
+    )
+    dest = Quake::Entity.new(
+      "classname" => "info_teleport_destination",
+      "targetname" => "tele_dest",
+      "origin" => "100 200 300",
+      "angles" => "0 90 0"
+    )
+    occupant = Quake::Entity.new(
+      "classname" => "player",
+      "origin" => "100 200 327",
+      "health" => "100",
+      "takedamage" => "2",
+      "invincible_finished" => "20"
+    )
+    engine.instance_variable_set(:@entities, [trigger, dest, occupant])
+    engine.instance_variable_set(:@target_map, Quake::EntityParser.build_target_map(engine.entities))
+
+    engine.send(:teleport_trigger, trigger)
+
+    assert_equal(-99, player_state.health)
+    assert_equal "teledeath2", player_state.deathtype
+    assert_equal Quake::Game::PlayerState::DEAD_DEAD, player_state.deadflag
+    assert_equal [:teledeath], sound_events.player_events
+    refute occupant.removed?
+    assert_equal 100.0, occupant.health
+    assert_equal 20.0, occupant.invincible_finished
+  end
+
+  def test_trigger_teleport_mutual_invincible_players_both_die_like_quake
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.health = 100
+    player_state.add_powerup(:pentagram, game_time: 0.0, finish_time: 20.0)
+    engine.instance_variable_set(:@player, Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN))
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@camera, Quake::Camera.new)
+    engine.instance_variable_set(:@particles, FakeParticles.new)
+    engine.game_time = 10.0
+    trigger = Quake::Entity.new(
+      "classname" => "trigger_teleport",
+      "target" => "tele_dest"
+    )
+    dest = Quake::Entity.new(
+      "classname" => "info_teleport_destination",
+      "targetname" => "tele_dest",
+      "origin" => "100 200 300",
+      "angles" => "0 90 0"
+    )
+    occupant = Quake::Entity.new(
+      "classname" => "player",
+      "origin" => "100 200 327",
+      "health" => "100",
+      "takedamage" => "2",
+      "invincible_finished" => "20"
+    )
+    engine.instance_variable_set(:@entities, [trigger, dest, occupant])
+    engine.instance_variable_set(:@target_map, Quake::EntityParser.build_target_map(engine.entities))
+
+    engine.send(:teleport_trigger, trigger)
+
+    assert occupant.removed?
+    assert_equal(-99.0, occupant.health)
+    assert_equal 0.0, occupant.invincible_finished
+    assert_equal "teledeath3", occupant.instance_variable_get(:@enemy).classname
+    assert_equal(-99, player_state.health)
+    assert_equal "teledeath3", player_state.deathtype
+    refute player_state.powerup_finished.key?(:pentagram)
+  end
+
   def test_trigger_teleport_destination_splash_uses_quake_forward_offset
     engine = Quake::Game::Engine.allocate
     engine.instance_variable_set(:@player, Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN))

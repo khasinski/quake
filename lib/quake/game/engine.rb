@@ -168,6 +168,11 @@ module Quake
         check_powerup_warnings
         @player_state.update_powerups(@game_time)
         update_start_items
+        if @item_pickups
+          @item_pickups.update(@game_time, player_state: @player_state).each do |evt|
+            @sound_events&.on_pickup(evt)
+          end
+        end
 
         # Item pickups
         events = @item_pickups.check_pickups(

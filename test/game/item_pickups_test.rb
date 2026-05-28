@@ -25,6 +25,58 @@ class ItemPickupsTest < Minitest::Test
     refute ent.removed?
   end
 
+  def test_pickup_health_schedules_quake_regen_state
+    ent = make_entity("item_health", Vec3.new(0.0, 0.0, 0.0))
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    @ps.health = 75
+    pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 4.0)
+
+    assert_equal 24.0, ent.think_time
+    assert_equal :sub_regen, ent.instance_variable_get(:@think)
+    assert_equal "maps/b_bh25.bsp", ent.instance_variable_get(:@mdl)
+  end
+
+  def test_quake_sub_regen_restores_item_model_and_trigger_solidity
+    ent = make_entity("item_shells", Vec3.new(0.0, 0.0, 0.0))
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 1.0)
+    pickups.update(30.99, player_state: @ps)
+
+    assert pickups.picked_up?(ent)
+    assert_equal "", ent["model"]
+    assert_equal 0, ent.instance_variable_get(:@solid)
+
+    events = pickups.update(31.0, player_state: @ps)
+
+    refute pickups.picked_up?(ent)
+    assert_equal "maps/b_shell0.bsp", ent["model"]
+    assert_equal 1, ent.instance_variable_get(:@solid)
+    assert_equal "items/itembk2.wav", ent.instance_variable_get(:@respawn_sound)
+    assert_equal "items/itembk2.wav", events.fetch(0).fetch(:sound)
+  end
+
+  def test_megahealth_waits_for_quake_rot_before_regen_delay
+    ent = make_entity("item_health", Vec3.new(0.0, 0.0, 0.0), "spawnflags" => "2")
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 2.0)
+
+    assert_equal :item_megahealth_rot, ent.instance_variable_get(:@think)
+    assert_equal 7.0, ent.think_time
+
+    @ps.health = 150
+    pickups.update(7.0, player_state: @ps)
+    assert_equal :item_megahealth_rot, ent.instance_variable_get(:@think)
+    assert_equal 8.0, ent.think_time
+
+    @ps.health = 100
+    pickups.update(8.0, player_state: @ps)
+    assert_equal :sub_regen, ent.instance_variable_get(:@think)
+    assert_equal 28.0, ent.think_time
+  end
+
   def test_pickup_health_uses_spawned_quake_noise
     ent = make_entity("item_health", Vec3.new(0.0, 0.0, 0.0))
     ent.instance_variable_set(:@noise, "items/custom_health.wav")
@@ -232,6 +284,16 @@ class ItemPickupsTest < Minitest::Test
     assert_equal 30, @ps.ammo[:nails]
   end
 
+  def test_weapon_pickup_uses_quake_thirty_second_regen_delay
+    ent = make_entity("weapon_nailgun", Vec3.new(0.0, 0.0, 0.0))
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 3.0)
+
+    assert_equal 33.0, ent.think_time
+    assert_equal :sub_regen, ent.instance_variable_get(:@think)
+  end
+
   def test_pickup_owned_weapon_with_full_ammo_still_removes_like_quake
     @ps.give_weapon(:nailgun, ammo_type: :nails, ammo_amount: 200)
     ent = make_entity("weapon_nailgun", Vec3.new(0.0, 0.0, 0.0))
@@ -369,6 +431,18 @@ class ItemPickupsTest < Minitest::Test
     assert_equal 42.5, @ps.powerup_finished[:quad]
     assert @ps.powerup_active?(:quad, game_time: 42.49)
     refute @ps.powerup_active?(:quad, game_time: 42.5)
+  end
+
+  def test_powerup_pickup_uses_quake_regen_delays
+    quad = make_entity("item_artifact_super_damage", Vec3.new(0.0, 0.0, 0.0))
+    ring = make_entity("item_artifact_invisibility", Vec3.new(100.0, 0.0, 0.0))
+    pickups = Quake::Game::ItemPickups.new([quad, ring])
+
+    pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 5.0)
+    pickups.check_pickups(Vec3.new(100.0, 0.0, 0.0), @ps, game_time: 5.0)
+
+    assert_equal 65.0, quad.think_time
+    assert_equal 305.0, ring.think_time
   end
 
   def test_powerup_pickup_uses_spawned_quake_items_field

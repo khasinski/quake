@@ -78,10 +78,28 @@ module Quake
         32 => :rocket_launcher,
         64 => :lightning_gun
       }.freeze
+      SUB_REGEN_SOUND = "items/itembk2.wav"
 
       def initialize(entities)
         @item_entities = entities.select { |e| ITEMS.key?(e.classname) }
         @picked_up = Set.new # entity object_ids that have been collected
+      end
+
+      def update(game_time, player_state: nil)
+        events = []
+        @item_entities.each do |ent|
+          next unless @picked_up.include?(ent.object_id)
+          next if ent.think_time > game_time
+
+          case ent.instance_variable_get(:@think)
+          when :sub_regen
+            regen_item(ent)
+            events << { classname: ent.classname, type: :respawn, entity: ent, sound: SUB_REGEN_SOUND }
+          when :item_megahealth_rot
+            update_megahealth_item(ent, game_time, player_state)
+          end
+        end
+        events
       end
 
       # Check for pickups near player position. Returns array of pickup
@@ -107,7 +125,7 @@ module Quake
           picked = try_pickup(player_state, defn, ent, game_time: game_time, water_level: water_level)
           if picked
             @picked_up.add(ent.object_id)
-            hide_picked_item(ent, defn)
+            hide_picked_item(ent, defn, game_time)
             events << {
               classname: ent.classname,
               type: defn[:type],
@@ -124,16 +142,72 @@ module Quake
         @picked_up.include?(entity.object_id)
       end
 
-      def hide_picked_item(ent, defn)
+      def hide_picked_item(ent, defn, game_time)
         if defn[:type] == :backpack
           ent.instance_variable_set(:@removed, true)
         else
+          ent.instance_variable_set(:@mdl, ent["model"]) unless ent.instance_variable_get(:@mdl)
           ent.properties["model"] = ""
           ent.instance_variable_set(:@solid, 0)
+          schedule_regen(ent, defn, game_time)
         end
       end
 
       private
+
+      def regen_item(ent)
+        ent.properties["model"] = ent.instance_variable_get(:@mdl).to_s
+        ent.instance_variable_set(:@solid, 1)
+        ent.instance_variable_set(:@think, nil)
+        ent.think_time = 0.0
+        ent.instance_variable_set(:@respawn_sound, SUB_REGEN_SOUND)
+        @picked_up.delete(ent.object_id)
+      end
+
+      def update_megahealth_item(ent, game_time, player_state)
+        if player_state && player_state.health > PlayerState::MAX_HEALTH
+          ent.think_time = game_time.to_f + 1.0
+        else
+          ent.instance_variable_set(:@think, :sub_regen)
+          ent.think_time = game_time.to_f + 20.0
+        end
+      end
+
+      def schedule_regen(ent, defn, game_time)
+        delay, think = regen_delay_and_think(ent, defn)
+        return unless delay
+
+        ent.think_time = game_time.to_f + delay
+        ent.instance_variable_set(:@think, think)
+      end
+
+      def regen_delay_and_think(ent, defn)
+        case defn[:type]
+        when :health
+          if health_mega?(ent)
+            [5.0, :item_megahealth_rot]
+          else
+            [20.0, :sub_regen]
+          end
+        when :armor
+          [20.0, :sub_regen]
+        when :ammo, :legacy_weapon_ammo, :weapon
+          [30.0, :sub_regen]
+        when :powerup
+          if %w[item_artifact_invulnerability item_artifact_invisibility].include?(ent.classname)
+            [300.0, :sub_regen]
+          else
+            [60.0, :sub_regen]
+          end
+        end
+      end
+
+      def health_mega?(ent)
+        healtype = ent.instance_variable_get(:@healtype)
+        return healtype == 2 unless healtype.nil?
+
+        (ent.spawnflags & 2) != 0
+      end
 
       def try_pickup(ps, defn, ent, game_time:, water_level:)
         case defn[:type]

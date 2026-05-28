@@ -25,9 +25,9 @@ class GLLightmapTest < Minitest::Test
     lightmap.send(:build_face_lightmap, level.faces.first, 0)
 
     pixels = lightmap.instance_variable_get(:@block_pixels).first
-    assert_equal 61, pixels.getbyte(0)
-    assert_equal 61, pixels.getbyte(1)
-    assert_equal 61, pixels.getbyte(2)
+    assert_equal 194, pixels.getbyte(0)
+    assert_equal 194, pixels.getbyte(1)
+    assert_equal 194, pixels.getbyte(2)
     assert_equal 255, pixels.getbyte(3)
   end
 
@@ -39,7 +39,7 @@ class GLLightmapTest < Minitest::Test
     lightmap.send(:build_face_lightmap, level.faces.first, 0)
 
     pixels = lightmap.instance_variable_get(:@block_pixels).first
-    assert_equal 0, pixels.getbyte(0)
+    assert_equal 255, pixels.getbyte(0)
   end
 
   def test_update_rebuilds_lightmap_when_quake_style_animation_changes
@@ -48,11 +48,11 @@ class GLLightmapTest < Minitest::Test
     lightmap.send(:allocate_block)
     lightmap.send(:build_face_lightmap, level.faces.first, 0)
     pixels = lightmap.instance_variable_get(:@block_pixels).first
-    assert_equal 20, pixels.getbyte(0)
+    assert_equal 235, pixels.getbyte(0)
 
     assert lightmap.update(0.2)
 
-    assert_equal 22, pixels.getbyte(0)
+    assert_equal 233, pixels.getbyte(0)
   end
 
   def test_update_applies_changed_toggle_lightstyle_maps
@@ -61,11 +61,27 @@ class GLLightmapTest < Minitest::Test
     lightmap.send(:allocate_block)
     lightmap.send(:build_face_lightmap, level.faces.first, 0)
     pixels = lightmap.instance_variable_get(:@block_pixels).first
-    assert_equal 0, pixels.getbyte(0)
+    assert_equal 255, pixels.getbyte(0)
 
     assert lightmap.update(0.0, lightstyles: supplied_lightstyle(32, "m"))
 
-    assert_equal 20, pixels.getbyte(0)
+    assert_equal 235, pixels.getbyte(0)
+  end
+
+  def test_build_face_lightmap_inverts_rgba_values_like_glquake_blend_path
+    level = lightmap_level([32, 255, 255, 255], lighting: [128, 64, 32, 0].pack("C*"))
+    lightmap = Quake::Renderer::GLLightmap.new(level, nil)
+
+    lightmap.send(:allocate_block)
+    lightmap.send(:build_face_lightmap, level.faces.first, 0)
+
+    pixels = lightmap.instance_variable_get(:@block_pixels).first
+    assert_equal [0, 127, 191, 255], [
+      pixels.getbyte(0),
+      pixels.getbyte(4),
+      pixels.getbyte(512),
+      pixels.getbyte(516)
+    ]
   end
 
   def test_update_skips_rebuild_when_quake_lightstyle_values_do_not_change

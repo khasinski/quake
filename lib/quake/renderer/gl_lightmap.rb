@@ -287,8 +287,7 @@ module Quake
         info.height.times do |row|
           info.width.times do |col|
             src_idx = row * info.width + col
-            # Shift right 7 (overbright by 2x) to match Quake's gamma
-            val = (blocklights[src_idx] >> 7).clamp(0, 255)
+            val = 255 - (blocklights[src_idx] >> 7).clamp(0, 255)
 
             dst_x = info.s_offset + col
             dst_y = info.t_offset + row

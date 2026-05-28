@@ -61,7 +61,8 @@ module Quake
                   :player, :player_state, :camera,
                   :viewmodel, :hud, :particles, :sound_events,
                   :brush_game, :item_pickups, :dynamic_lights
-      attr_accessor :game_time, :samelevel, :deathmatch, :teamplay, :rj, :axe
+      attr_accessor :game_time, :samelevel, :deathmatch, :teamplay, :rj, :axe,
+                    :timelimit, :fraglimit
       attr_writer :attack_pressed
 
       def initialize(pak_path:, window: nil, window_visible: true,
@@ -107,6 +108,8 @@ module Quake
         @teamplay = 0
         @rj = 1.0
         @axe = 0
+        @timelimit = 0
+        @fraglimit = 0
         @current_map = nil
         @projectiles = []
         @temporary_dynamic_lights = []
@@ -260,6 +263,7 @@ module Quake
         update_temporary_entities
         update_player_pain_animation
         update_player_death_animation
+        check_rules if player_postthink_active?
         if @pending_changelevel && @game_time + 0.000001 >= @pending_changelevel_time.to_f
           run_pending_changelevel
         end
@@ -632,6 +636,11 @@ module Quake
                   end
 
         queue_changelevel(trigger)
+      end
+
+      def check_rules
+        next_level if timelimit.to_f.nonzero? && @game_time.to_f >= timelimit.to_f
+        next_level if fraglimit.to_i.nonzero? && @player_state.frags.to_i >= fraglimit.to_i
       end
 
       def current_quake_mapname

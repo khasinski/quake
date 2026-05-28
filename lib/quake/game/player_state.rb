@@ -164,7 +164,7 @@ module Quake
       )
 
       attr_accessor :health, :armor, :armor_type, :current_weapon, :flags, :deathtype,
-                    :deadflag, :view_offset, :weapon_model, :face_anim_time
+                    :deadflag, :view_offset, :weapon_model, :face_anim_time, :frags
       attr_reader :ammo, :weapons_owned, :keys_owned, :serverflags, :powerup_finished,
                   :powerup_warning_time, :megahealth_rot_time, :effects, :weapon_gettime
 
@@ -188,6 +188,7 @@ module Quake
         @view_offset = DEFAULT_VIEW_OFFSET
         @weapon_model = nil
         @face_anim_time = 0.0
+        @frags = 0
       end
 
       def current_ammo_type

@@ -263,6 +263,70 @@ class EngineTest < Minitest::Test
     assert_in_delta 9.1, engine.instance_variable_get(:@pending_changelevel_time)
   end
 
+  def test_quake_check_rules_timelimit_queues_next_level_at_limit
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    trigger = Quake::Entity.new("classname" => "trigger_changelevel", "map" => "e1m6")
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@current_map, "maps/e1m5.bsp")
+    engine.instance_variable_set(:@entities, [trigger])
+    engine.game_time = 120.0
+    engine.timelimit = 120.0
+
+    engine.send(:check_rules)
+
+    assert_equal "maps/e1m6.bsp", engine.instance_variable_get(:@pending_changelevel)
+    assert_in_delta 120.1, engine.instance_variable_get(:@pending_changelevel_time)
+  end
+
+  def test_quake_check_rules_timelimit_zero_does_not_exit
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    trigger = Quake::Entity.new("classname" => "trigger_changelevel", "map" => "e1m6")
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@current_map, "maps/e1m5.bsp")
+    engine.instance_variable_set(:@entities, [trigger])
+    engine.game_time = 120.0
+    engine.timelimit = 0
+
+    engine.send(:check_rules)
+
+    assert_nil engine.instance_variable_get(:@pending_changelevel)
+  end
+
+  def test_quake_check_rules_fraglimit_queues_next_level_at_limit
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.frags = 10
+    trigger = Quake::Entity.new("classname" => "trigger_changelevel", "map" => "e1m6")
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@current_map, "maps/e1m5.bsp")
+    engine.instance_variable_set(:@entities, [trigger])
+    engine.game_time = 30.0
+    engine.fraglimit = 10
+
+    engine.send(:check_rules)
+
+    assert_equal "maps/e1m6.bsp", engine.instance_variable_get(:@pending_changelevel)
+    assert_in_delta 30.1, engine.instance_variable_get(:@pending_changelevel_time)
+  end
+
+  def test_quake_check_rules_fraglimit_waits_below_limit
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.frags = 9
+    trigger = Quake::Entity.new("classname" => "trigger_changelevel", "map" => "e1m6")
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@current_map, "maps/e1m5.bsp")
+    engine.instance_variable_set(:@entities, [trigger])
+    engine.game_time = 30.0
+    engine.fraglimit = 10
+
+    engine.send(:check_rules)
+
+    assert_nil engine.instance_variable_get(:@pending_changelevel)
+  end
+
   def test_trigger_changelevel_requires_map_key
     engine = build_engine
     skip "pak0.pak not found" unless engine

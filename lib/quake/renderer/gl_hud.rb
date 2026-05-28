@@ -112,18 +112,7 @@ module Quake
         # Status bar background (320x24)
         draw_pic(0, sbar_y, "sbar")
 
-        # Armor number (x=24, 3 digits)
-        draw_num(24, sbar_y, ps.armor, 3, ps.armor <= 25)
-
-        # Armor type icon (x=0)
-        if ps.armor > 0
-          armor_icon = case ps.armor_type
-                       when 1 then "sb_armor1"
-                       when 2 then "sb_armor2"
-                       else "sb_armor3"
-                       end
-          draw_pic(0, sbar_y, armor_icon) if @textures[armor_icon]
-        end
+        draw_armor(ps, sbar_y, time: time)
 
         # Face (x=112)
         draw_pic(112, sbar_y, health_face(ps, time: time))
@@ -151,6 +140,24 @@ module Quake
         draw_inventory_ammo(ps)
         draw_inventory_items(ps, time: time)
         draw_sigils(ps)
+      end
+
+      def draw_armor(ps, y, time: 0.0)
+        if ps.powerup_active?(:pentagram, game_time: time)
+          draw_num(24, y, 666, 3, true)
+          draw_pic(0, y, "disc")
+          return
+        end
+
+        draw_num(24, y, ps.armor, 3, ps.armor <= 25)
+        return unless ps.armor > 0
+
+        armor_icon = case ps.armor_type
+                     when 1 then "sb_armor1"
+                     when 2 then "sb_armor2"
+                     else "sb_armor3"
+                     end
+        draw_pic(0, y, armor_icon) if @textures[armor_icon]
       end
 
       def weapon_flash_variant(ps, weapon, index, time)
@@ -308,6 +315,7 @@ module Quake
         upload_wad_pic("face_quad")
 
         # Armor icons
+        upload_wad_pic("disc")
         upload_wad_pic("sb_armor1")
         upload_wad_pic("sb_armor2")
         upload_wad_pic("sb_armor3")

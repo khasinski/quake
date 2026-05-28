@@ -108,6 +108,34 @@ class GLHudTest < Minitest::Test
     assert_includes hud.pics, [112, 0, "face_quad"]
   end
 
+  def test_draw_sbar_uses_quake_invulnerability_armor_display
+    hud = TestHud.new
+    player_state = Quake::Game::PlayerState.new
+    player_state.armor = 17
+    player_state.armor_type = 1
+    player_state.add_powerup(:pentagram, game_time: 1.0)
+
+    hud.draw_test_sbar(player_state, time: 2.0)
+
+    assert_includes hud.nums, [24, 0, 666, 3, true]
+    assert_includes hud.pics, [0, 0, "disc"]
+    refute_includes hud.pics, [0, 0, "sb_armor1"]
+  end
+
+  def test_draw_sbar_returns_to_quake_armor_after_invulnerability_expires
+    hud = TestHud.new
+    player_state = Quake::Game::PlayerState.new
+    player_state.armor = 17
+    player_state.armor_type = 1
+    player_state.add_powerup(:pentagram, game_time: 1.0)
+
+    hud.draw_test_sbar(player_state, time: 31.0)
+
+    assert_includes hud.nums, [24, 0, 17, 3, true]
+    assert_includes hud.pics, [0, 0, "sb_armor1"]
+    refute_includes hud.pics, [0, 0, "disc"]
+  end
+
   def test_draw_sbar_uses_quake_invisibility_face
     hud = TestHud.new
     player_state = Quake::Game::PlayerState.new
@@ -174,12 +202,13 @@ class GLHudTest < Minitest::Test
   end
 
   class TestHud < Quake::Renderer::GLHud
-    attr_reader :pics, :chars
+    attr_reader :pics, :chars, :nums
 
     def initialize
       @pics = []
       @chars = []
-      @textures = {}
+      @nums = []
+      @textures = Hash.new(true)
     end
 
     def draw_test_sbar(player_state, time:)
@@ -194,6 +223,10 @@ class GLHudTest < Minitest::Test
 
     def draw_character(x, y, num)
       @chars << [x, y, num]
+    end
+
+    def draw_num(x, y, value, digits, red = false)
+      @nums << [x, y, value, digits, red]
     end
   end
 end

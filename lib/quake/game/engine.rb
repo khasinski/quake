@@ -368,7 +368,11 @@ module Quake
       Projectile = Data.define(
         :kind, :position, :velocity, :damage, :damage_variance, :radius_damage, :explode_at,
         :model, :movetype, :solid, :effects, :avelocity, :voided, :owner
-      )
+      ) do
+        def classname
+          kind == :fireball ? "fireball" : kind.to_s
+        end
+      end
       WeaponSound = Data.define(:sound)
 
       def build_renderers
@@ -1456,7 +1460,7 @@ module Quake
           effects: 0,
           avelocity: Math::Vec3::ORIGIN,
           voided: false,
-          owner: ent
+          owner: nil
         )
       end
 
@@ -1641,8 +1645,8 @@ module Quake
         elsif projectile.kind == :fireball
           damage_entity(
             ent,
-            projectile_owner_damage(projectile, projectile.damage),
-            attacker: projectile.owner,
+            projectile.damage,
+            attacker: touch_inflictor,
             inflictor: touch_inflictor
           )
         else

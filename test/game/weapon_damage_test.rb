@@ -1288,6 +1288,7 @@ class WeaponDamageTest < Minitest::Test
     assert_equal "progs/lavaball.mdl", projectile.model
     assert_equal 6, projectile.movetype
     assert_equal 1, projectile.solid
+    assert_nil projectile.owner
     assert_in_delta 5.0, emitter.think_time
     assert_equal :fire_fly, emitter.instance_variable_get(:@think)
   end
@@ -1335,6 +1336,7 @@ class WeaponDamageTest < Minitest::Test
     engine.send(:update_projectiles, 0.2)
 
     assert_equal 10.0, target.health
+    assert_equal "fireball", target.instance_variable_get(:@enemy).classname
     assert_empty engine.instance_variable_get(:@projectiles)
   end
 

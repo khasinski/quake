@@ -81,6 +81,20 @@ class EngineTest < Minitest::Test
     engine&.shutdown
   end
 
+  def test_load_map_resets_quake_attack_finished_to_spawn_time
+    engine = build_engine
+    skip "pak0.pak not found" unless engine
+
+    engine.game_time = 12.5
+    engine.instance_variable_set(:@attack_finished, 99.0)
+
+    engine.load_map("maps/e1m1.bsp")
+
+    assert_equal 12.5, engine.dump_state.dig(:stats, :attack_finished)
+  ensure
+    engine&.shutdown
+  end
+
   def test_start_map_with_serverflags_resets_quake_new_episode_parms
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new

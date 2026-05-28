@@ -109,6 +109,7 @@ module Quake
         @air_finished = @game_time + 12.0
         @drown_damage = 2.0
         @drown_pain_finished = 0.0
+        @attack_finished = @game_time
         @jump_flag = 0.0
         setup_misc_entities
         setup_ambient_sounds

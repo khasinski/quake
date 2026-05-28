@@ -1891,6 +1891,30 @@ class EngineTest < Minitest::Test
     assert_nil engine.instance_variable_get(:@player_in_water)
   end
 
+  def test_biosuit_does_not_block_quake_drowning_damage
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player.water_level = 3
+    player.water_type = Quake::Physics::CONTENTS_WATER
+    player_state = Quake::Game::PlayerState.new
+    player_state.add_powerup(:biosuit, game_time: 0.0)
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.instance_variable_set(:@air_finished, 0.0)
+    engine.instance_variable_set(:@drown_damage, 2.0)
+    engine.instance_variable_set(:@drown_pain_finished, 0.0)
+    engine.instance_variable_set(:@environment_damage_time, 0.0)
+    engine.game_time = 13.0
+
+    engine.stub(:rand, 0.6) { engine.send(:apply_environment_damage) }
+
+    assert_equal 96, player_state.health
+    assert_equal 4.0, engine.instance_variable_get(:@drown_damage)
+    assert_equal [:drown1, :water_enter], sound_events.player_events
+  end
+
   def test_negative_health_skips_quake_watermove_environment_effects
     engine = Quake::Game::Engine.allocate
     player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)

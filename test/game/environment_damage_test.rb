@@ -211,7 +211,7 @@ class EnvironmentDamageTest < Minitest::Test
     assert_equal 13.0, engine.instance_variable_get(:@air_finished)
   end
 
-  def test_biosuit_refreshes_air_and_blocks_drowning
+  def test_biosuit_does_not_block_quake_drowning
     engine = build_engine
     engine.player_state.add_powerup(:biosuit, game_time: 0.0)
     engine.player.water_level = 3
@@ -220,8 +220,9 @@ class EnvironmentDamageTest < Minitest::Test
 
     engine.send(:apply_environment_damage)
 
-    assert_equal 100, engine.player_state.health
-    assert_equal 32.0, engine.instance_variable_get(:@air_finished)
+    assert_equal 96, engine.player_state.health
+    assert_equal 0.0, engine.instance_variable_get(:@air_finished)
+    assert_equal 4.0, engine.instance_variable_get(:@drown_damage)
   end
 
   def test_water_transitions_play_quake_enter_and_exit_sounds

@@ -694,11 +694,6 @@ module Quake
       end
 
       def apply_drowning
-        if @player_state.powerup_active?(:biosuit, game_time: @game_time)
-          @air_finished = @game_time + 12.0
-          return
-        end
-
         if @player.water_level != 3
           if @air_finished < @game_time
             @sound_events&.on_player(:gasp_deep)

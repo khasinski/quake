@@ -17,6 +17,15 @@ module Quake
         upload_skins
       end
 
+      def self.alias_texcoord(stvert, triangle, skin_width:, skin_height:)
+        s = stvert.s.to_f
+        t = stvert.t.to_f
+
+        s += skin_width * 0.5 if stvert.on_seam != 0 && triangle.faces_front == 0
+
+        [(s + 0.5) / skin_width, (t + 0.5) / skin_height]
+      end
+
       # Render the model at a given frame (interpolation between two frames).
       # frame_index: current frame number
       # lerp: 0.0-1.0 interpolation factor to next frame
@@ -41,16 +50,9 @@ module Quake
           tri.vertex_indices.each_with_index do |vi, _ti|
             # Texture coordinates
             stvert = @model.stverts[vi]
-            s = stvert.s.to_f
-            t = stvert.t.to_f
-
-            # Adjust seam UVs for back-facing triangles
-            if stvert.on_seam != 0 && tri.faces_front == 0
-              s += @model.skin_width * 0.5
-            end
-
-            s = (s + 0.5) / @model.skin_width
-            t = (t + 0.5) / @model.skin_height
+            s, t = self.class.alias_texcoord(
+              stvert, tri, skin_width: @model.skin_width, skin_height: @model.skin_height
+            )
             GL.TexCoord2f(s, t)
 
             # Decompress vertex position

@@ -60,20 +60,25 @@ module Quake
         index
       end
 
+      def self.apply_alias_transform(position:, yaw:, pitch:, roll: 0.0)
+        GL.Translatef(position.x, position.y, position.z)
+        GL.Rotatef(yaw, 0.0, 0.0, 1.0)
+        GL.Rotatef(pitch, 0.0, 1.0, 0.0)
+        GL.Rotatef(roll, 1.0, 0.0, 0.0)
+      end
+
       # Render the model at a given frame (interpolation between two frames).
       # frame_index: current frame number
       # lerp: 0.0-1.0 interpolation factor to next frame
       # position: Vec3 world position
       # yaw: rotation angle in degrees
       def render(frame_index:, lerp: 0.0, position: Math::Vec3::ORIGIN, yaw: 0.0, pitch: 0.0,
-                 scale: 1.0, skin_index: 0, time: 0.0)
+                 roll: 0.0, scale: 1.0, skin_index: 0, time: 0.0)
         frame = resolve_frame(frame_index, time: time)
         next_frame = resolve_frame(frame_index + 1, time: time)
 
         GL.PushMatrix
-        GL.Translatef(position.x, position.y, position.z)
-        GL.Rotatef(yaw, 0.0, 0.0, 1.0)
-        GL.Rotatef(pitch, 0.0, 1.0, 0.0)
+        self.class.apply_alias_transform(position: position, yaw: yaw, pitch: pitch, roll: roll)
 
         GL.Enable(GL::TEXTURE_2D)
         resolved_skin_index = self.class.resolve_skin_index(@skin_textures.size, skin_index)

@@ -75,4 +75,46 @@ class GLAliasModelTest < Minitest::Test
     assert_equal 0, Quake::Renderer::GLAliasModel.resolve_skin_index(3, 3)
     assert_equal 2, Quake::Renderer::GLAliasModel.resolve_skin_index(3, 2)
   end
+
+  def test_alias_transform_matches_glquake_rotation_order
+    calls = []
+    stub_gl_methods(
+      translatef: ->(x, y, z) { calls << [:translate, x, y, z] },
+      rotatef: ->(angle, x, y, z) { calls << [:rotate, angle, x, y, z] }
+    ) do
+      Quake::Renderer::GLAliasModel.apply_alias_transform(
+        position: Quake::Math::Vec3.new(1.0, 2.0, 3.0),
+        yaw: 90.0,
+        pitch: -18.0,
+        roll: 45.0
+      )
+    end
+
+    assert_equal [
+      [:translate, 1.0, 2.0, 3.0],
+      [:rotate, 90.0, 0.0, 0.0, 1.0],
+      [:rotate, -18.0, 0.0, 1.0, 0.0],
+      [:rotate, 45.0, 1.0, 0.0, 0.0]
+    ], calls
+  end
+
+  def stub_gl_methods(translatef:, rotatef:)
+    gl_singleton = GL.singleton_class
+    original_translate = GL.method(:Translatef) if GL.respond_to?(:Translatef)
+    original_rotate = GL.method(:Rotatef) if GL.respond_to?(:Rotatef)
+    gl_singleton.define_method(:Translatef, &translatef)
+    gl_singleton.define_method(:Rotatef, &rotatef)
+    yield
+  ensure
+    if original_translate
+      gl_singleton.define_method(:Translatef) { |*args| original_translate.call(*args) }
+    else
+      gl_singleton.remove_method(:Translatef)
+    end
+    if original_rotate
+      gl_singleton.define_method(:Rotatef) { |*args| original_rotate.call(*args) }
+    else
+      gl_singleton.remove_method(:Rotatef)
+    end
+  end
 end

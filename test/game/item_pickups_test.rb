@@ -934,6 +934,23 @@ class ItemPickupsTest < Minitest::Test
     assert_equal :lightning_gun, @ps.current_weapon
   end
 
+  def test_pickup_backpack_keeps_better_quake_weapon_selected
+    @ps.give_weapon(:super_nailgun, ammo_type: :nails, ammo_amount: 10)
+    @ps.current_weapon = :super_nailgun
+    ent = make_entity(
+      "item_backpack",
+      Vec3.new(0.0, 0.0, 0.0),
+      "items" => "2",
+      "ammo_shells" => "5"
+    )
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+
+    assert_includes @ps.weapons_owned, :super_shotgun
+    assert_equal :super_nailgun, @ps.current_weapon
+  end
+
   def test_pickup_backpack_does_not_switch_to_lightning_in_water_like_quake
     ent = make_entity(
       "item_backpack",

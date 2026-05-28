@@ -2046,11 +2046,17 @@ module Quake
         right = @player.right
         up = @player.up
         solid_brush = @entities.select(&:brush_entity?)
-        multi_damage = Hash.new(0.0)
+        multi_ent = nil
+        multi_damage = 0.0
         blood_position = nil
         blood_count = 0
         puff_position = nil
         puff_count = 0
+        apply_multi_damage = lambda do
+          return unless multi_ent
+
+          damage_entity(multi_ent, multi_damage, attacker: @player_state, inflictor: @player)
+        end
 
         aim_trace = Physics::HullTrace.trace_world_and_entities(
           @level, src, src + @player.forward * event.range, solid_brush, hull_num: 0
@@ -2070,7 +2076,14 @@ module Quake
           if entity_hit
             ent, hit_pos = entity_hit
             if ent.damageable?
-              multi_damage[ent] += player_damage(event.damage)
+              damage = player_damage(event.damage)
+              if ent.equal?(multi_ent)
+                multi_damage += damage
+              else
+                apply_multi_damage.call
+                multi_ent = ent
+                multi_damage = damage
+              end
               blood_position = hit_pos - dir * 4.0
               blood_count += 1
             else
@@ -2084,9 +2097,7 @@ module Quake
           puff_count += 1
         end
 
-        multi_damage.each do |ent, damage|
-          damage_entity(ent, damage, attacker: @player_state, inflictor: @player)
-        end
+        apply_multi_damage.call
         @particles&.gunshot(puff_position, count: puff_count) if puff_count.positive?
         @particles&.blood(blood_position, count: blood_count) if blood_count.positive?
       end

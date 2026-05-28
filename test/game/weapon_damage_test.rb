@@ -25,6 +25,29 @@ class WeaponDamageTest < Minitest::Test
     assert target.removed?
   end
 
+  def test_shotgun_multi_damage_flushes_when_pellets_switch_targets_like_quake
+    engine = build_engine
+    first = Quake::Entity.new("classname" => "monster_army", "origin" => "100 0 0", "health" => "20")
+    second = Quake::Entity.new("classname" => "monster_dog", "origin" => "120 0 0", "health" => "20")
+    engine.instance_variable_set(:@entities, [first, second])
+    hits = [
+      nil,
+      [first, Vec3.new(80.0, 0.0, 15.2)],
+      [second, Vec3.new(100.0, 0.0, 15.2)],
+      [first, Vec3.new(80.0, 0.0, 15.2)]
+    ]
+    damage_calls = []
+
+    engine.stub(:trace_bullet_touch_entity, proc { hits.shift }) do
+      engine.stub(:damage_entity, proc { |ent, amount, **| damage_calls << [ent, amount] }) do
+        engine.send(:fire_bullets, fire_event(pellets: 3, spread_x: 0.0, spread_y: 0.0))
+      end
+    end
+
+    assert_equal [[first, 4.0], [second, 4.0], [first, 4.0]], damage_calls
+    assert_empty hits
+  end
+
   def test_shotgun_blood_effect_matches_quake_multi_finish_count_and_position
     engine = build_engine
     particles = FakeParticles.new

@@ -7,6 +7,8 @@ module Quake
     # Renders Quake MDL (alias) models with texture mapping and frame animation.
     class GLAliasModel
       SHADEDOT_QUANT = 16
+      TOP_RANGE = 16
+      BOTTOM_RANGE = 96
       ANORMS = [
         [-0.525731, 0.000000, 0.850651],
         [-0.442863, 0.238856, 0.864188],
@@ -177,6 +179,7 @@ module Quake
         @palette = palette
         @model_name = model_name
         @skin_textures = []
+        @translated_skin_textures = {}
         upload_skins
       end
 
@@ -221,6 +224,19 @@ module Quake
         return 0 if index.negative? || index >= num_skins
 
         index
+      end
+
+      def self.translate_player_skin(pixels, colors:)
+        top = colors.to_i & 0xf0
+        bottom = (colors.to_i & 15) << 4
+        translate = (0..255).to_a
+
+        16.times do |i|
+          translate[TOP_RANGE + i] = top < 128 ? top + i : top + 15 - i
+          translate[BOTTOM_RANGE + i] = bottom < 128 ? bottom + i : bottom + 15 - i
+        end
+
+        pixels.each_byte.map { |idx| translate[idx] }.pack("C*")
       end
 
       def self.apply_alias_transform(position:, yaw:, pitch:, roll: 0.0)
@@ -292,7 +308,7 @@ module Quake
       # yaw: rotation angle in degrees
       def render(frame_index:, lerp: 0.0, position: Math::Vec3::ORIGIN, yaw: 0.0, pitch: 0.0,
                  roll: 0.0, scale: 1.0, skin_index: 0, time: 0.0, ambient_light: 200.0,
-                 shade_light: 200.0, view_model: false, client_index: nil)
+                 shade_light: 200.0, view_model: false, client_index: nil, player_colors: nil)
         frame = resolve_frame(frame_index, time: time)
         next_frame = resolve_frame(frame_index + 1, time: time)
         _ambient, shade_scale = self.class.quake_alias_lighting(
@@ -310,7 +326,11 @@ module Quake
         resolved_skin_index = self.class.resolve_skin_index(@skin_textures.size, skin_index)
         skin_textures = @skin_textures[resolved_skin_index]
         variant = self.class.resolve_skin_variant_index(skin_textures.size, time: time)
-        skin_texture = skin_textures&.fetch(variant, skin_textures&.first)
+        skin_texture = if player_colors
+                         translated_player_skin_texture(resolved_skin_index, variant, player_colors)
+                       else
+                         skin_textures&.fetch(variant, skin_textures&.first)
+                       end
         GL.BindTexture(GL::TEXTURE_2D, skin_texture) if skin_texture
         GL.ShadeModel(GL::SMOOTH)
         GL.TexEnvi(GL::TEXTURE_ENV, GL::TEXTURE_ENV_MODE, GL::MODULATE)
@@ -393,6 +413,30 @@ module Quake
 
           @skin_textures << textures
         end
+      end
+
+      def translated_player_skin_texture(skin_index, variant, colors)
+        key = [skin_index, variant, colors.to_i]
+        return @translated_skin_textures[key] if @translated_skin_textures.key?(key)
+
+        pixels = @model.skins.dig(skin_index, variant) || @model.skins.dig(skin_index, 0)
+        return nil unless pixels
+
+        translated = self.class.translate_player_skin(pixels, colors: colors)
+        rgba = @palette.indexed_to_rgba(translated, transparent_index: nil)
+
+        buf = "\0" * 4
+        GL.GenTextures(1, buf)
+        tex_id = buf.unpack1("V")
+
+        GL.BindTexture(GL::TEXTURE_2D, tex_id)
+        GL.TexImage2D(GL::TEXTURE_2D, 0, GL::RGBA,
+                      @model.skin_width, @model.skin_height, 0,
+                      GL::RGBA, GL::UNSIGNED_BYTE, rgba)
+        GL.TexParameteri(GL::TEXTURE_2D, GL::TEXTURE_MIN_FILTER, GL::LINEAR)
+        GL.TexParameteri(GL::TEXTURE_2D, GL::TEXTURE_MAG_FILTER, GL::LINEAR)
+
+        @translated_skin_textures[key] = tex_id
       end
     end
   end

@@ -85,6 +85,15 @@ class GLAliasModelTest < Minitest::Test
     assert_equal 2, Quake::Renderer::GLAliasModel.resolve_skin_index(3, 2)
   end
 
+  def test_translates_player_skin_ranges_like_glquake
+    translated = Quake::Renderer::GLAliasModel.translate_player_skin(
+      [15, 16, 31, 96, 111, 112].pack("C*"),
+      colors: 0xe3
+    )
+
+    assert_equal [15, 239, 224, 48, 63, 112], translated.bytes
+  end
+
   def test_alias_transform_matches_glquake_rotation_order
     calls = []
     stub_gl_methods(
@@ -311,6 +320,49 @@ class GLAliasModelTest < Minitest::Test
     end
 
     assert_equal [nil], palette.transparent_indices
+  end
+
+  def test_render_uploads_and_binds_translated_player_skin_with_quake_filters
+    model = alias_position_model(
+      scale: Quake::Math::Vec3.new(1.0, 1.0, 1.0),
+      scale_origin: Quake::Math::Vec3::ORIGIN
+    ).with(
+      skins: [["\x10\x11\x60\x61".b]],
+      skin_width: 2,
+      skin_height: 2
+    )
+    palette = RecordingPalette.new
+    calls = []
+
+    stub_gl_methods(
+      GenTextures: ->(_count, buf) { buf.replace([77].pack("V")) },
+      BindTexture: ->(_target, texture) { calls << [:bind, texture] },
+      TexImage2D: ->(*args) { calls << [:tex_image, args[8].bytes] },
+      TexParameteri: ->(_target, param, value) { calls << [:tex_parameter, param, value] },
+      GenerateMipmap: ->(_target) {},
+      PushMatrix: -> {},
+      Translatef: ->(_x, _y, _z) {},
+      Rotatef: ->(_angle, _x, _y, _z) {},
+      Enable: ->(_cap) {},
+      ShadeModel: ->(_mode) {},
+      TexEnvi: ->(_target, _name, _param) {},
+      Begin: ->(_mode) {},
+      TexCoord2f: ->(_s, _t) {},
+      Color3f: ->(_r, _g, _b) {},
+      Vertex3f: ->(_x, _y, _z) {},
+      End: -> {},
+      PopMatrix: -> {}
+    ) do
+      renderer = Quake::Renderer::GLAliasModel.new(model, palette)
+      calls.clear
+      renderer.render(frame_index: 0, player_colors: 0xe3)
+    end
+
+    assert_includes calls, [:bind, 77]
+    assert_includes calls, [:tex_image, [239, 239, 239, 255, 238, 238, 238, 255, 48, 48, 48, 255, 49, 49, 49, 255]]
+    assert_includes calls, [:tex_parameter, GL::TEXTURE_MIN_FILTER, GL::LINEAR]
+    assert_includes calls, [:tex_parameter, GL::TEXTURE_MAG_FILTER, GL::LINEAR]
+    assert_equal [nil, nil], palette.transparent_indices
   end
 
   def stub_gl_methods(methods = nil, translatef: nil, rotatef: nil, **extra_methods)

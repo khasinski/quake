@@ -390,12 +390,12 @@ module Quake
       def setup_push_trigger(ent)
         setup_init_trigger(ent)
         ent.instance_variable_set(:@touch, :trigger_push_touch)
-        ent.speed = 1000.0 unless ent["speed"]
+        ent.speed = 1000.0 if ent.speed.zero?
       end
 
       def setup_monsterjump_trigger(ent)
-        ent.speed = 200.0 unless ent["speed"]
-        ent.height = 200.0 unless ent["height"]
+        ent.speed = 200.0 if ent.speed.zero?
+        ent.height = 200.0 if ent.height.zero?
         if ent.angles == Math::Vec3::ORIGIN && (!ent["angle"] || ent["angle"].to_f.zero?)
           ent.angles = Math::Vec3.new(0.0, 360.0, 0.0)
         end

@@ -16,6 +16,14 @@ class WadReaderTest < Minitest::Test
     assert_equal "\x11", wad.read_qpic("same").pixels
   end
 
+  def test_rejects_non_wad2_magic_like_quake
+    error = assert_raises(RuntimeError) do
+      Quake::Wad::Reader.new("WAD3" + [0, 12].pack("VV"))
+    end
+
+    assert_match(/doesn't have WAD2 id/, error.message)
+  end
+
   private
 
   def wad_data(*lumps)

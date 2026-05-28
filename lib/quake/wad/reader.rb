@@ -47,7 +47,7 @@ module Quake
         return if @data.bytesize < 12
 
         magic = @data[0, 4]
-        return unless magic == MAGIC
+        raise "Wad file doesn't have WAD2 id" unless magic == MAGIC
 
         numlumps, infotableofs = @data[4, 8].unpack("VV")
 

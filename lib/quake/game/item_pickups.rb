@@ -238,6 +238,8 @@ module Quake
         case defn[:type]
         when :health
           if health_mega?(ent)
+            return [nil, nil] if deathmatch_four?
+
             [5.0, :item_megahealth_rot]
           else
             return [nil, nil] if silly_old_deathmatch?
@@ -271,6 +273,10 @@ module Quake
         @deathmatch == 2
       end
 
+      def deathmatch_four?
+        @deathmatch == 4
+      end
+
       def leave_weapon_pickup?(defn)
         defn[:type] == :weapon && [2, 3, 5].include?(@deathmatch)
       end
@@ -285,12 +291,16 @@ module Quake
       def try_pickup(ps, defn, ent, game_time:, water_level:)
         case defn[:type]
         when :health
+          return false if deathmatch_four_invincible_player?(ps, game_time)
+
           amount, mega = health_pickup_fields(defn, ent)
-          picked = ps.add_health(amount, mega: mega, game_time: game_time)
+          picked = ps.add_health(amount, mega: mega, game_time: deathmatch_four? ? nil : game_time)
           ent.instance_variable_set(:@owner, ps) if picked && mega
           picked
 
         when :armor
+          return false if deathmatch_four_invincible_player?(ps, game_time)
+
           ps.add_armor(defn[:points], defn[:armor_type])
 
         when :ammo
@@ -348,6 +358,10 @@ module Quake
         else
           defn[:amount]
         end
+      end
+
+      def deathmatch_four_invincible_player?(ps, game_time)
+        deathmatch_four? && ps.powerup_active?(:pentagram, game_time: game_time)
       end
 
       def ammo_type(defn, ent)

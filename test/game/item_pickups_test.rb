@@ -54,6 +54,20 @@ class ItemPickupsTest < Minitest::Test
     assert_nil ent.instance_variable_get(:@think)
   end
 
+  def test_health_pickup_in_quake_deathmatch_four_rejects_invincible_player
+    ent = make_entity("item_health", Vec3.new(0.0, 0.0, 0.0), "model" => "maps/b_bh25.bsp")
+    pickups = Quake::Game::ItemPickups.new([ent], deathmatch: 4)
+    @ps.health = 75
+    @ps.add_powerup(:pentagram, game_time: 1.0, finish_time: 20.0)
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 10.0)
+
+    assert_empty events
+    assert_equal 75, @ps.health
+    refute pickups.picked_up?(ent)
+    assert_equal "maps/b_bh25.bsp", ent["model"]
+  end
+
   def test_quake_sub_regen_restores_item_model_and_trigger_solidity
     ent = make_entity("item_shells", Vec3.new(0.0, 0.0, 0.0))
     pickups = Quake::Game::ItemPickups.new([ent])
@@ -135,6 +149,23 @@ class ItemPickupsTest < Minitest::Test
     events = pickups.update(7.0, player_state: @ps)
 
     assert_empty events
+    assert pickups.picked_up?(ent)
+    assert_nil ent.instance_variable_get(:@think)
+    assert_equal 0.0, ent.think_time
+  end
+
+  def test_megahealth_in_quake_deathmatch_four_does_not_start_rot
+    ent = make_entity("item_health", Vec3.new(0.0, 0.0, 0.0), "spawnflags" => "2", "model" => "maps/b_bh100.bsp")
+    ent.instance_variable_set(:@solid, 1)
+    pickups = Quake::Game::ItemPickups.new([ent], deathmatch: 4)
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 7.0)
+    update_events = pickups.update(100.0, player_state: @ps)
+
+    assert_equal 1, events.size
+    assert_empty update_events
+    assert_equal 200, @ps.health
+    assert_nil @ps.megahealth_rot_time
     assert pickups.picked_up?(ent)
     assert_nil ent.instance_variable_get(:@think)
     assert_equal 0.0, ent.think_time
@@ -298,6 +329,19 @@ class ItemPickupsTest < Minitest::Test
     assert_equal 0, ent.instance_variable_get(:@solid)
     assert_equal 0.0, ent.think_time
     assert_nil ent.instance_variable_get(:@think)
+  end
+
+  def test_armor_pickup_in_quake_deathmatch_four_rejects_invincible_player
+    ent = make_entity("item_armor2", Vec3.new(0.0, 0.0, 0.0), "model" => "progs/armor.mdl")
+    pickups = Quake::Game::ItemPickups.new([ent], deathmatch: 4)
+    @ps.add_powerup(:pentagram, game_time: 1.0, finish_time: 20.0)
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 10.0)
+
+    assert_empty events
+    assert_equal 0, @ps.armor
+    refute pickups.picked_up?(ent)
+    assert_equal "progs/armor.mdl", ent["model"]
   end
 
   def test_pickup_ammo

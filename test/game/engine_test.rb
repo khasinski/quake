@@ -703,7 +703,7 @@ class EngineTest < Minitest::Test
 
   def test_setup_misc_entities_applies_quake_viewthing_spawn_state
     engine = Quake::Game::Engine.allocate
-    viewthing = Quake::Entity.new("classname" => "viewthing")
+    viewthing = Quake::Entity.new("classname" => "viewthing", "model" => "progs/stale.mdl")
     engine.instance_variable_set(:@entities, [viewthing])
 
     engine.send(:setup_misc_entities)

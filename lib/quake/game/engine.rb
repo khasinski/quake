@@ -1852,6 +1852,7 @@ module Quake
       end
 
       def setup_viewthing(ent)
+        ent.properties["model"] = "progs/player.mdl"
         ent.instance_variable_set(:@movetype, 0)
         ent.instance_variable_set(:@solid, 0)
       end

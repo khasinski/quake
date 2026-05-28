@@ -1456,6 +1456,31 @@ class BrushEntitiesTest < Minitest::Test
 
     assert_equal :opening, door.state
     refute player_state.has_key?(:gold)
+    assert_equal :sub_null, door.instance_variable_get(:@touch)
+  end
+
+  def test_key_door_does_not_use_quake_expanded_trigger_field
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "spawnflags" => "8"
+    )
+    player_state = Quake::Game::PlayerState.new
+    player_state.add_key(:gold)
+    brush = Quake::Game::BrushEntities.new(
+      [door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {}
+    )
+
+    brush.update(0.1, Vec3.new(100.0, 8.0, 8.0), player_state: player_state)
+
+    assert_equal :idle, door.state
+    assert player_state.has_key?(:gold)
+    assert_equal :door_touch, door.instance_variable_get(:@touch)
+
+    brush.update(0.1, Vec3.new(32.0, 8.0, 8.0), player_state: player_state)
+
+    assert_equal :opening, door.state
+    refute player_state.has_key?(:gold)
   end
 
   def test_key_door_centerprints_quake_worldtype_required_key_message

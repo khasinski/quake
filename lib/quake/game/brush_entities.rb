@@ -778,11 +778,16 @@ module Quake
         when STATE_IDLE, STATE_CLOSED
           # Check if player is near or if targeted
           near_player = near_entity?(ent, player_pos, 128.0)
+          door_touch = door_model_touch?(ent, player_pos)
           trigger_touch = door_trigger_field_touch?(ent, player_pos)
+          keyed_door = linked_door_keyed?(ent)
+          key_touch = keyed_door && door_touch
+          message_touch = keyed_door ? door_touch : near_player
           triggered = ent.instance_variable_get(:@triggered)
-          touch_allowed = !(near_player || trigger_touch) || door_touch_allowed?(ent, player_state)
-          touch_door_message(ent, player_state) if near_player && touch_allowed
-          if triggered || (touch_activated_door?(ent) && trigger_touch && touch_allowed && unlock_door?(ent, player_state))
+          touch_allowed = !(message_touch || trigger_touch || key_touch) || door_touch_allowed?(ent, player_state)
+          touch_door_message(ent, player_state) if message_touch && touch_allowed
+          touch_opens = (trigger_touch || key_touch) && touch_allowed && unlock_door?(ent, player_state)
+          if triggered || (touch_activated_door?(ent) && touch_opens)
             activator = ent.instance_variable_get(:@trigger_activator) || player_state || ent
             use_door(ent, activator: activator)
           end
@@ -1103,6 +1108,7 @@ module Quake
 
       def door_trigger_field_touch?(ent, player_pos)
         return false unless touch_activated_door?(ent)
+        return false if linked_door_keyed?(ent)
 
         mins, maxs = linked_door_group_bounds(ent)
         return false unless mins && maxs
@@ -1142,6 +1148,18 @@ module Quake
           player_pos.x <= ent.position.x + model.maxs.x &&
           player_pos.y >= ent.position.y + model.mins.y &&
           player_pos.y <= ent.position.y + model.maxs.y
+      end
+
+      def door_model_touch?(ent, player_pos, player_radius: 16.0)
+        model = @level.models[ent.model_index]
+        return false unless model
+
+        player_pos.x >= ent.position.x + model.mins.x - player_radius &&
+          player_pos.x <= ent.position.x + model.maxs.x + player_radius &&
+          player_pos.y >= ent.position.y + model.mins.y - player_radius &&
+          player_pos.y <= ent.position.y + model.maxs.y + player_radius &&
+          player_pos.z >= ent.position.z + model.mins.z - player_radius &&
+          player_pos.z <= ent.position.z + model.maxs.z + player_radius
       end
 
       def platform_center_trigger_touch?(ent, model, player_pos)
@@ -1238,7 +1256,14 @@ module Quake
         end
 
         player_state.consume_key(required_key)
+        disable_key_door_touch(ent)
         true
+      end
+
+      def disable_key_door_touch(ent)
+        ent.instance_variable_set(:@touch, :sub_null)
+        enemy = ent.instance_variable_get(:@enemy)
+        enemy.instance_variable_set(:@touch, :sub_null) if enemy
       end
 
       def door_touch_allowed?(ent, player_state)
@@ -1510,6 +1535,10 @@ module Quake
 
       def touch_activated_door?(ent)
         regular_door?(ent) && !linked_door_targetname?(ent) && !linked_door_shootable?(ent)
+      end
+
+      def linked_door_keyed?(ent)
+        linked_door_group(ent).any? { |door| door.instance_variable_get(:@required_key) }
       end
 
       def regular_door?(ent)

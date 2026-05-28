@@ -203,6 +203,8 @@ module Quake
           touch_monsterjump(ent, activator)
         when "trigger_push"
           touch_push(ent, activator)
+        when "trigger_hurt"
+          touch_hurt(ent, activator)
         else
           false
         end
@@ -1097,6 +1099,17 @@ module Quake
         end
         remove_entity(ent) if (ent.spawnflags & 1) != 0
         pushed
+      end
+
+      def touch_hurt(ent, activator)
+        return false unless activator&.respond_to?(:damageable?) && activator.damageable?
+
+        ent.instance_variable_set(:@solid, 0)
+        activator.take_damage((ent["dmg"] || "5").to_f)
+        ent.instance_variable_set(:@think, :hurt_on)
+        ent.instance_variable_set(:@touch_disabled, true)
+        ent.think_time = 1.0
+        true
       end
 
       def touch_secret_trigger(ent, activator:)

@@ -2204,6 +2204,46 @@ class BrushEntitiesTest < Minitest::Test
     refute trigger.removed?
   end
 
+  def test_trigger_hurt_damages_damageable_entity_like_quake
+    trigger = entity(
+      "classname" => "trigger_hurt",
+      "model" => "*1",
+      "dmg" => "12"
+    )
+    monster = entity("classname" => "monster_army", "health" => "30")
+    brush = Quake::Game::BrushEntities.new(
+      [trigger, monster], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger, monster])
+    )
+
+    assert brush.touch_trigger(trigger, activator: monster)
+
+    assert_equal 18.0, monster.health
+    assert_equal 0, trigger.instance_variable_get(:@solid)
+    assert_equal :hurt_on, trigger.instance_variable_get(:@think)
+    assert trigger.instance_variable_get(:@touch_disabled)
+    assert_in_delta 1.0, trigger.think_time
+  end
+
+  def test_trigger_hurt_ignores_non_damageable_entity_like_quake
+    trigger = entity(
+      "classname" => "trigger_hurt",
+      "model" => "*1"
+    )
+    notnull = entity("classname" => "info_notnull", "health" => "30")
+    brush = Quake::Game::BrushEntities.new(
+      [trigger, notnull], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger, notnull])
+    )
+
+    refute brush.touch_trigger(trigger, activator: notnull)
+
+    assert_equal 30.0, notnull.health
+    assert_equal 1, trigger.instance_variable_get(:@solid)
+    refute trigger.instance_variable_get(:@touch_disabled)
+    assert_equal 0.0, trigger.think_time
+  end
+
   def test_trigger_hurt_reenables_touch_after_quake_hurt_on_delay
     trigger = entity(
       "classname" => "trigger_hurt",

@@ -2944,6 +2944,63 @@ class EngineTest < Minitest::Test
     assert_empty sound_events.player_events
   end
 
+  def test_quake_fall_damage_water_landing_uses_water_sound_without_damage
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player.on_ground = true
+    player.water_type = Quake::Physics::CONTENTS_WATER
+    player_state = Quake::Game::PlayerState.new
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.instance_variable_set(:@jump_flag, -400.0)
+
+    engine.send(:apply_fall_damage)
+
+    assert_equal 100, player_state.health
+    assert_equal "", player_state.deathtype
+    assert_equal [:water_land], sound_events.player_events
+    assert_equal 0.0, engine.instance_variable_get(:@jump_flag)
+  end
+
+  def test_quake_fall_damage_threshold_sets_falling_deathtype
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player.on_ground = true
+    player_state = Quake::Game::PlayerState.new
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.instance_variable_set(:@jump_flag, -651.0)
+    engine.game_time = 1.0
+
+    engine.send(:apply_fall_damage)
+
+    assert_equal 95, player_state.health
+    assert_equal "falling", player_state.deathtype
+    assert_equal [:land_hurt], sound_events.player_events
+  end
+
+  def test_quake_fall_damage_normal_landing_threshold_only_sounds
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player.on_ground = true
+    player_state = Quake::Game::PlayerState.new
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.instance_variable_set(:@jump_flag, -650.0)
+
+    engine.send(:apply_fall_damage)
+
+    assert_equal 100, player_state.health
+    assert_equal "", player_state.deathtype
+    assert_equal [:land], sound_events.player_events
+  end
+
   def test_invulnerability_damage_sound_matches_quake_throttle
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new

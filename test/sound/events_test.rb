@@ -201,6 +201,7 @@ class SoundEventsTest < Minitest::Test
     events.on_ambient_entity(entity)
 
     assert_equal [
+      { path: "ambience/suck1.wav", volume: 128, loop_count: -1 },
       { path: "ambience/suck1.wav", volume: 128, loop_count: -1 }
     ], mixer.played
   end

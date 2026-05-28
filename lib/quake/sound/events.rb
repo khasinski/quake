@@ -75,7 +75,7 @@ module Quake
         "light_flame_large_yellow" => ["ambience/fire1.wav", 0.5],
         "light_flame_small_yellow" => ["ambience/fire1.wav", 0.5],
         "light_flame_small_white" => ["ambience/fire1.wav", 0.5],
-        "ambient_suck_wind" => ["ambience/suck1.wav", 1.0],
+        "ambient_suck_wind" => ["ambience/suck1.wav", 1.0, 2],
         "ambient_drone" => ["ambience/drone6.wav", 0.5],
         "ambient_flouro_buzz" => ["ambience/buzz1.wav", 1.0],
         "ambient_drip" => ["ambience/drip1.wav", 0.5],
@@ -173,8 +173,8 @@ module Quake
         sound = AMBIENT_SOUNDS[entity.classname]
         return unless sound
 
-        path, volume = sound
-        @mixer.play(path, volume: (volume * 128).to_i, loop_count: -1)
+        path, volume, count = sound
+        (count || 1).times { @mixer.play(path, volume: (volume * 128).to_i, loop_count: -1) }
       end
     end
   end

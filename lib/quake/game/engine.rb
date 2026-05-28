@@ -977,6 +977,7 @@ module Quake
         was_alive = @player_state.alive?
         apply_player_direct_damage_momentum(amount, inflictor) if apply_momentum
         result = @player_state.take_damage(amount, game_time: @game_time)
+        result = result.merge(display_take: (amount.to_f - result[:save].to_f).ceil)
         trigger_damage_flash(result)
         trigger_damage_kick(result, inflictor)
         if was_alive && !@player_state.alive?
@@ -3277,7 +3278,7 @@ module Quake
 
       def trigger_damage_flash(result)
         armor = result[:save].to_f
-        blood = result[:take].to_f
+        blood = result.fetch(:display_take, result[:take]).to_f
         return if armor <= 0.0 && blood <= 0.0
 
         @player_state.face_anim_time = @game_time.to_f + 0.2 if @player_state
@@ -3296,7 +3297,8 @@ module Quake
         return if from.length.zero?
 
         from = from.normalize
-        count = result[:take].to_f * 0.5 + result[:save].to_f * 0.5
+        blood = result.fetch(:display_take, result[:take]).to_f
+        count = blood * 0.5 + result[:save].to_f * 0.5
         count = 10.0 if count < 10.0
         @damage_kick_roll = count * from.dot(@player.right) * 0.6
         @damage_kick_pitch = count * from.dot(@player.forward) * 0.6

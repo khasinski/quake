@@ -3380,6 +3380,28 @@ class EngineTest < Minitest::Test
     assert_equal Quake::Math::Vec3::ORIGIN, engine.instance_variable_get(:@weapon_punch_angle)
   end
 
+  def test_godmode_player_damage_still_triggers_quake_client_feedback
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN, yaw: 0.0)
+    player_state = Quake::Game::PlayerState.new
+    player_state.flags |= Quake::Game::PlayerState::FL_GODMODE
+    inflictor = Quake::Entity.new("classname" => "rocket", "origin" => "20 0 0")
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, FakeSoundEvents.new)
+    engine.game_time = 3.0
+
+    result = engine.send(:damage_player, 20.0, inflictor: inflictor)
+
+    assert_equal({ take: 0, save: 0, display_take: 20 }, result)
+    assert_equal 100, player_state.health
+    assert_in_delta 3.2, player_state.face_anim_time
+    assert_operator engine.instance_variable_get(:@damage_cshift).percent, :>, 0.0
+    assert_in_delta 0.5, engine.instance_variable_get(:@damage_kick_time)
+    assert_in_delta 0.0, engine.instance_variable_get(:@damage_kick_roll)
+    assert_in_delta 6.0, engine.instance_variable_get(:@damage_kick_pitch)
+  end
+
   def test_powerup_warning_sounds_match_quake_three_second_window
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new

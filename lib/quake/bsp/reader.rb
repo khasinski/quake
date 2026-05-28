@@ -209,8 +209,12 @@ module Quake
           floats = raw[0, 36].unpack("e9")
           ints = raw[36, 28].unpack("l<7")
           result[i] = Model.new(
-            mins: Math::Vec3.new(floats[0], floats[1], floats[2]),
-            maxs: Math::Vec3.new(floats[3], floats[4], floats[5]),
+            mins: Math::Vec3.new(
+              floats[0] - 1.0, floats[1] - 1.0, floats[2] - 1.0
+            ),
+            maxs: Math::Vec3.new(
+              floats[3] + 1.0, floats[4] + 1.0, floats[5] + 1.0
+            ),
             origin: Math::Vec3.new(floats[6], floats[7], floats[8]),
             head_nodes: ints[0..3],
             vis_leafs: ints[4],

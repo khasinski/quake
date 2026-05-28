@@ -95,6 +95,7 @@ end
 
 class BspReaderValidationTest < Minitest::Test
   LUMP_VERTICES = Quake::Bsp::Reader::LUMP_VERTICES
+  LUMP_MODELS = Quake::Bsp::Reader::LUMP_MODELS
   LUMP_MARKSURFACES = Quake::Bsp::Reader::LUMP_MARKSURFACES
 
   def test_rejects_fractional_vertex_lump_like_quake
@@ -113,6 +114,18 @@ class BspReaderValidationTest < Minitest::Test
     assert_match(/funny lump size/, error.message)
   end
 
+  def test_spreads_submodel_bounds_by_one_unit_like_quake
+    level = Quake::Bsp::Reader.new(
+      bsp_with_lump(
+        LUMP_MODELS,
+        bsp_model(mins: [10.0, 20.0, 30.0], maxs: [40.0, 50.0, 60.0])
+      )
+    ).parse
+
+    assert_equal Quake::Math::Vec3.new(9.0, 19.0, 29.0), level.models.first.mins
+    assert_equal Quake::Math::Vec3.new(41.0, 51.0, 61.0), level.models.first.maxs
+  end
+
   private
 
   def bsp_with_lump(index, bytes)
@@ -123,5 +136,15 @@ class BspReaderValidationTest < Minitest::Test
     [Quake::Bsp::Reader::BSP_VERSION].pack("l<") +
       lumps.flatten.pack("l<*") +
       bytes
+  end
+
+  def bsp_model(mins:, maxs:)
+    [
+      *mins,
+      *maxs,
+      0.0, 0.0, 0.0,
+      0, 0, 0, 0,
+      0, 0, 0
+    ].pack("e9l<7")
   end
 end

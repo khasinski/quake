@@ -145,7 +145,7 @@ module Quake
 
         when :ammo
           amount = ammo_amount(defn, ent)
-          ps.add_ammo(defn[:ammo_type], amount, auto_switch: true, water_level: water_level)
+          ps.add_ammo(ammo_type(defn, ent), amount, auto_switch: true, water_level: water_level)
 
         when :legacy_weapon_ammo
           ammo = legacy_weapon_ammo(ent)
@@ -184,6 +184,17 @@ module Quake
           defn.fetch(:big_amount, defn[:amount])
         else
           defn[:amount]
+        end
+      end
+
+      def ammo_type(defn, ent)
+        weapon = ent.instance_variable_get(:@weapon)
+        case weapon
+        when 1 then :shells
+        when 2 then :nails
+        when 3 then :rockets
+        when 4 then :cells
+        else defn[:ammo_type]
         end
       end
 

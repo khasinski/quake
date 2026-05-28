@@ -107,6 +107,18 @@ class ItemPickupsTest < Minitest::Test
     assert_equal 32, @ps.ammo[:shells]
   end
 
+  def test_pickup_ammo_uses_spawned_quake_weapon_field
+    ent = make_entity("item_shells", Vec3.new(0.0, 0.0, 0.0))
+    ent.instance_variable_set(:@weapon, 3)
+    ent.instance_variable_set(:@aflag, 7)
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+
+    assert_equal 25, @ps.ammo[:shells]
+    assert_equal 7, @ps.ammo[:rockets]
+  end
+
   def test_pickup_ammo_switches_to_quake_best_weapon_when_current_was_best
     @ps.give_weapon(:super_nailgun, ammo_type: :nails, ammo_amount: 0)
     @ps.current_weapon = :shotgun

@@ -684,7 +684,16 @@ module Quake
         if toggle_door?(ent) && ent.instance_variable_get(:@triggered) &&
            [STATE_OPENING, STATE_OPEN].include?(ent.state)
           ent.instance_variable_set(:@triggered, false)
+          ent.instance_variable_set(:@trigger_activator, nil)
           ent.state = STATE_CLOSING
+          ent.instance_variable_set(:@move_fraction, 0.0)
+        elsif toggle_door?(ent) && ent.instance_variable_get(:@triggered) && ent.state == STATE_CLOSING
+          activator = ent.instance_variable_get(:@trigger_activator) || player_state || ent
+          ent.instance_variable_set(:@triggered, false)
+          ent.instance_variable_set(:@trigger_activator, nil)
+          ent.state = STATE_OPENING
+          use_door_targets(ent, activator: activator)
+          ent.message = nil
           ent.instance_variable_set(:@move_fraction, 0.0)
         end
 

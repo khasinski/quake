@@ -905,6 +905,45 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal :closing, door.state
   end
 
+  def test_toggle_door_reopens_from_closing_like_quake
+    opener = entity("classname" => "trigger_relay", "target" => "toggle")
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "targetname" => "toggle",
+      "target" => "door_message",
+      "spawnflags" => "32",
+      "speed" => "56"
+    )
+    message = entity(
+      "classname" => "trigger_relay",
+      "targetname" => "door_message",
+      "message" => "Door moved"
+    )
+    player = entity("classname" => "player")
+    brush = Quake::Game::BrushEntities.new(
+      [opener, door, message], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)),
+      target_map([opener, door, message])
+    )
+
+    brush.use_targets(opener, activator: player)
+    brush.update(0.1, Vec3.new(256.0, 256.0, 256.0))
+    brush.update(1.0, Vec3.new(256.0, 256.0, 256.0))
+    assert_equal :open, door.state
+
+    player.instance_variable_set(:@centerprint, nil)
+    brush.use_targets(opener, activator: player)
+    brush.update(0.1, Vec3.new(256.0, 256.0, 256.0))
+    assert_equal :closing, door.state
+    assert_nil player.instance_variable_get(:@centerprint)
+
+    brush.use_targets(opener, activator: player)
+    brush.update(0.1, Vec3.new(256.0, 256.0, 256.0))
+
+    assert_equal :opening, door.state
+    assert_equal "Door moved", player.instance_variable_get(:@centerprint)
+  end
+
   def test_blocked_door_applies_quake_damage_and_reverses
     door = entity(
       "classname" => "func_door",

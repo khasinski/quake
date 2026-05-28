@@ -144,6 +144,16 @@ class EngineTest < Minitest::Test
     assert_equal Quake::Math::Vec3.new(8.0, 8.0, 8.0), corner.instance_variable_get(:@maxs)
   end
 
+  def test_setup_misc_entities_removes_quake_event_lightning_stub
+    engine = Quake::Game::Engine.allocate
+    event = Quake::Entity.new("classname" => "event_lightning")
+    engine.instance_variable_set(:@entities, [event])
+
+    engine.send(:setup_misc_entities)
+
+    assert event.removed?
+  end
+
   def test_setup_misc_entities_requires_quake_path_corner_targetname
     engine = Quake::Game::Engine.allocate
     corner = Quake::Entity.new("classname" => "path_corner")

@@ -927,7 +927,7 @@ module Quake
           when "weapon_supershotgun", "weapon_nailgun", "weapon_supernailgun",
                "weapon_grenadelauncher", "weapon_rocketlauncher", "weapon_lightning"
             setup_weapon_item(ent)
-          when "info_null", "air_bubbles", "noclass"
+          when "info_null", "air_bubbles", "noclass", "event_lightning"
             ent.instance_variable_set(:@removed, true)
           when "light"
             if ent.targetname

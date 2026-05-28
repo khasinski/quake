@@ -79,6 +79,37 @@ module Quake
         GL.Color4f(1.0, 1.0, 1.0, 1.0)
       end
 
+      # Quake R_RocketTrail: projectile, blood, tracer, and voor trails.
+      def rocket_trail(start_pos, end_pos, type:)
+        dir_x = end_pos.x - start_pos.x
+        dir_y = end_pos.y - start_pos.y
+        dir_z = end_pos.z - start_pos.z
+        len = ::Math.sqrt(dir_x * dir_x + dir_y * dir_y + dir_z * dir_z)
+        return if len.zero?
+
+        dir_x /= len
+        dir_y /= len
+        dir_z /= len
+
+        dec = 3.0
+        if type >= 128
+          dec = 1.0
+          type -= 128
+        end
+
+        x = start_pos.x
+        y = start_pos.y
+        z = start_pos.z
+        while len.positive?
+          len -= dec
+          emit_rocket_trail_particle(x, y, z, dir_x, dir_y, dir_z, type)
+          len -= 3.0 if type == 4
+          x += dir_x
+          y += dir_y
+          z += dir_z
+        end
+      end
+
       # Teleporter sparkle effect at a position
       def teleport_splash(pos)
         (-16...16).step(4) do |i|
@@ -265,7 +296,67 @@ module Quake
           p.vy -= p.vy * dvel
           p.vz -= grav
         else
-          p.vz -= GRAVITY * p.gravity_scale * dt
+          p.vz -= grav * p.gravity_scale
+        end
+      end
+
+      def emit_rocket_trail_particle(x, y, z, dir_x, dir_y, dir_z, type)
+        case type
+        when 0, 1
+          ramp = (rand * 4).to_i + (type == 1 ? 2 : 0)
+          color = @palette.rgb(RAMP3[ramp])
+          emit(
+            x: x + (rand * 6).to_i - 3,
+            y: y + (rand * 6).to_i - 3,
+            z: z + (rand * 6).to_i - 3,
+            vx: 0.0, vy: 0.0, vz: 0.0,
+            r: color[0] / 255.0, g: color[1] / 255.0, b: color[2] / 255.0,
+            life: 2.0,
+            ramp: ramp,
+            ramp_type: :fire
+          )
+        when 2, 4
+          color = @palette.rgb(67 + (rand * 4).to_i)
+          emit(
+            x: x + (rand * 6).to_i - 3,
+            y: y + (rand * 6).to_i - 3,
+            z: z + (rand * 6).to_i - 3,
+            vx: 0.0, vy: 0.0, vz: 0.0,
+            r: color[0] / 255.0, g: color[1] / 255.0, b: color[2] / 255.0,
+            life: 2.0,
+            gravity_scale: 1.0
+          )
+        when 3, 5
+          @tracercount ||= 0
+          color_idx = type == 3 ? 52 + ((@tracercount & 4) << 1) : 230 + ((@tracercount & 4) << 1)
+          @tracercount += 1
+          vx = if (@tracercount & 1) == 1
+                 30.0 * dir_y
+               else
+                 -30.0 * dir_y
+               end
+          vy = if (@tracercount & 1) == 1
+                 30.0 * -dir_x
+               else
+                 30.0 * dir_x
+               end
+          color = @palette.rgb(color_idx)
+          emit(
+            x: x, y: y, z: z,
+            vx: vx, vy: vy, vz: 0.0,
+            r: color[0] / 255.0, g: color[1] / 255.0, b: color[2] / 255.0,
+            life: 0.5
+          )
+        when 6
+          color = @palette.rgb((9 * 16) + 8 + (rand * 4).to_i)
+          emit(
+            x: x + (rand * 16).to_i - 8,
+            y: y + (rand * 16).to_i - 8,
+            z: z + (rand * 16).to_i - 8,
+            vx: 0.0, vy: 0.0, vz: 0.0,
+            r: color[0] / 255.0, g: color[1] / 255.0, b: color[2] / 255.0,
+            life: 0.3
+          )
         end
       end
 
@@ -286,13 +377,13 @@ module Quake
       end
 
       def emit(x:, y:, z:, vx:, vy:, vz:, r:, g:, b:, life:,
-               gravity_scale: 0.0, ramp_type: nil)
+               gravity_scale: 0.0, ramp: 0.0, ramp_type: nil)
         return if @particles.size >= MAX_PARTICLES
 
         @particles << Particle.new(
           x, y, z, vx, vy, vz,
           r, g, b, 1.0,
-          life, 0.0, ramp_type, gravity_scale
+          life, ramp.to_f, ramp_type, gravity_scale
         )
       end
     end

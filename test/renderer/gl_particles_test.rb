@@ -117,6 +117,75 @@ class GLParticlesTest < Minitest::Test
     assert_in_delta 30.0, particle.vz
   end
 
+  def test_generic_gravity_particles_use_quake_slowgrav_rate
+    particles = Quake::Renderer::GLParticles.new(@palette)
+    particle = Quake::Renderer::GLParticles::Particle.new(
+      0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+      0.0, 0.0, 0.0, 1.0,
+      1.0, 0.0, nil, 1.0
+    )
+    particles.instance_variable_get(:@particles) << particle
+
+    particles.update(0.25)
+
+    assert_in_delta(-10.0, particle.vz)
+  end
+
+  def test_rocket_trail_emits_quake_fire_particles_every_three_units
+    particles = Quake::Renderer::GLParticles.new(@palette)
+
+    particles.rocket_trail(Vec3::ORIGIN, Vec3.new(10.0, 0.0, 0.0), type: 0)
+    emitted = particles.instance_variable_get(:@particles)
+
+    assert_equal 4, emitted.size
+    assert emitted.all? { |particle| particle.ramp_type == :fire }
+    assert emitted.all? { |particle| (0.0..3.0).cover?(particle.ramp) }
+    allowed_colors = Quake::Renderer::GLParticles::RAMP3.first(4).map { |color| color / 255.0 }
+    assert emitted.all? { |particle| allowed_colors.include?(particle.r) }
+    assert emitted.all? { |particle| particle.life == 2.0 }
+    assert emitted.all? { |particle| particle.vx.zero? && particle.vy.zero? && particle.vz.zero? }
+    assert emitted.all? { |particle| (-3.0...6.0).cover?(particle.x) }
+    assert emitted.all? { |particle| (-3.0...3.0).cover?(particle.y) }
+    assert emitted.all? { |particle| (-3.0...3.0).cover?(particle.z) }
+  end
+
+  def test_rocket_trail_high_detail_type_steps_every_unit_like_quake
+    particles = Quake::Renderer::GLParticles.new(@palette)
+
+    particles.rocket_trail(Vec3::ORIGIN, Vec3.new(3.0, 0.0, 0.0), type: 128)
+
+    assert_equal 3, particles.particle_count
+  end
+
+  def test_blood_rocket_trail_matches_quake_blood_colors_and_gravity
+    particles = Quake::Renderer::GLParticles.new(@palette)
+
+    particles.rocket_trail(Vec3::ORIGIN, Vec3.new(10.0, 0.0, 0.0), type: 2)
+    emitted = particles.instance_variable_get(:@particles)
+
+    assert_equal 4, emitted.size
+    assert emitted.all? { |particle| (67.0 / 255.0..70.0 / 255.0).cover?(particle.r) }
+    assert emitted.all? { |particle| particle.ramp_type.nil? }
+    assert emitted.all? { |particle| particle.gravity_scale == 1.0 }
+    assert emitted.all? { |particle| particle.life == 2.0 }
+    assert emitted.all? { |particle| particle.vx.zero? && particle.vy.zero? && particle.vz.zero? }
+  end
+
+  def test_tracer_rocket_trail_alternates_quake_side_velocity_and_color
+    particles = Quake::Renderer::GLParticles.new(@palette)
+
+    particles.rocket_trail(Vec3::ORIGIN, Vec3.new(6.0, 0.0, 0.0), type: 3)
+    emitted = particles.instance_variable_get(:@particles)
+
+    assert_equal 2, emitted.size
+    assert_equal [52.0 / 255.0, 52.0 / 255.0], emitted.map(&:r)
+    assert emitted.all? { |particle| particle.life == 0.5 }
+    assert_in_delta 0.0, emitted[0].vx
+    assert_in_delta(-30.0, emitted[0].vy)
+    assert_in_delta 0.0, emitted[1].vx
+    assert_in_delta 30.0, emitted[1].vy
+  end
+
   def test_explosion_emits_quake_particle_count_and_types
     particles = Quake::Renderer::GLParticles.new(@palette)
 

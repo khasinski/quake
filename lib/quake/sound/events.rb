@@ -32,6 +32,7 @@ module Quake
         land: "player/land.wav",
         land_hurt: "player/land2.wav",
         water_land: "player/h2ojump.wav",
+        axe_body_hit: "player/axhit1.wav",
         axe_wall_hit: "player/axhit2.wav",
         water_enter: "player/inh2o.wav",
         water_exit: "misc/outwater.wav",

@@ -821,9 +821,18 @@ module Quake
       end
 
       def play_generic_pain_sound
-        return if (@pain_sound_finished || 0.0) > @game_time
+        if (@pain_sound_finished || 0.0) > @game_time
+          @player&.instance_variable_set(:@axhitme, 0)
+          return
+        end
 
         @pain_sound_finished = @game_time + 0.5
+        if @player&.instance_variable_get(:@axhitme).to_i == 1
+          @player.instance_variable_set(:@axhitme, 0)
+          @sound_events&.on_player(:axe_body_hit)
+          return
+        end
+
         index = ((rand * 5.0) + 1.0).round
         index = [[index, 1].max, 6].min
         @sound_events&.on_player(:"pain#{index}")

@@ -2053,6 +2053,45 @@ class EngineTest < Minitest::Test
     assert_equal [:teledeath], sound_events.player_events
   end
 
+  def test_axe_player_pain_sound_matches_quake
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player.instance_variable_set(:@axhitme, 1)
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.game_time = 1.0
+
+    engine.stub(:rand, 0.0) do
+      engine.send(:damage_player, 5.0, pain_sound: true)
+    end
+
+    assert_equal 95, player_state.health
+    assert_equal 0, player.instance_variable_get(:@axhitme)
+    assert_equal [:axe_body_hit], sound_events.player_events
+  end
+
+  def test_throttled_player_pain_clears_quake_axe_hit_flag
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player.instance_variable_set(:@axhitme, 1)
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.instance_variable_set(:@pain_sound_finished, 2.0)
+    engine.game_time = 1.0
+
+    engine.send(:damage_player, 5.0, pain_sound: true)
+
+    assert_equal 95, player_state.health
+    assert_equal 0, player.instance_variable_get(:@axhitme)
+    assert_empty sound_events.player_events
+  end
+
   def test_player_pain_animation_advances_quake_frames
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new

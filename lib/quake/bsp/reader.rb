@@ -40,7 +40,7 @@ module Quake
         leafs = parse_leafs
         clipnodes = parse_clipnodes
         texinfo = parse_texinfo
-        validate_surface_extents(vertices, edges, faces, surfedges, texinfo)
+        faces = build_surface_data(vertices, edges, faces, surfedges, texinfo)
         models = parse_models
         marksurfaces = parse_marksurfaces
         entities = parse_entities
@@ -124,22 +124,37 @@ module Quake
             plane_index: plane_idx, side: side,
             first_edge: first_edge, num_edges: num_edges,
             texinfo_index: texinfo_idx, styles: [s0, s1, s2, s3],
-            light_offset: light_ofs
+            light_offset: light_ofs, flags: 0, texture_mins: [0, 0],
+            extents: [0, 0]
           )
         end
         result
       end
 
-      def validate_surface_extents(vertices, edges, faces, surfedges, texinfo)
-        faces.each do |face|
+      def build_surface_data(vertices, edges, faces, surfedges, texinfo)
+        faces.map do |face|
           info = texinfo[face.texinfo_index]
-          next unless info
+          next face unless info
 
-          extents = surface_extents(vertices, edges, face, surfedges, info)
-          next if (info.flags & 1) != 0
-          next unless extents.any? { |extent| extent > 256 }
+          texture_mins, extents = surface_extents(
+            vertices, edges, face, surfedges, info
+          )
+          if (info.flags & 1) == 0 && extents.any? { |extent| extent > 256 }
+            raise "Bad surface extents"
+          end
 
-          raise "Bad surface extents"
+          flags = face.side.zero? ? 0 : Face::SURF_PLANEBACK
+          texture = @textures[info.miptex_index] if @textures
+          name = texture&.name.to_s
+          if name.start_with?("sky")
+            flags |= Face::SURF_DRAWSKY | Face::SURF_DRAWTILED
+          elsif name.start_with?("*")
+            flags |= Face::SURF_DRAWTURB | Face::SURF_DRAWTILED
+            texture_mins = [-8192, -8192]
+            extents = [16384, 16384]
+          end
+
+          face.with(flags: flags, texture_mins: texture_mins, extents: extents)
         end
       end
 
@@ -163,9 +178,15 @@ module Quake
           end
         end
 
-        2.times.map do |axis|
-          (((maxs[axis] / 16.0).ceil - (mins[axis] / 16.0).floor) * 16).to_i
+        texture_mins = Array.new(2)
+        extents = Array.new(2)
+        2.times do |axis|
+          bmin = (mins[axis] / 16.0).floor
+          bmax = (maxs[axis] / 16.0).ceil
+          texture_mins[axis] = bmin * 16
+          extents[axis] = (bmax - bmin) * 16
         end
+        [texture_mins, extents]
       end
 
       def parse_surfedges

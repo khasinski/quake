@@ -295,6 +295,46 @@ class BspReaderValidationTest < Minitest::Test
     assert_equal 1, level.faces.size
   end
 
+  def test_calculates_surface_extents_and_planeback_flag_like_quake
+    level = Quake::Bsp::Reader.new(
+      bsp_with_lumps(face_extent_lumps(texinfo_flags: 0, max_s: 128.0, side: 1))
+    ).parse
+
+    face = level.faces.first
+    assert_equal Quake::Bsp::Face::SURF_PLANEBACK, face.flags
+    assert_equal [0, 0], face.texture_mins
+    assert_equal [128, 0], face.extents
+  end
+
+  def test_sets_sky_surface_flags_by_texture_name_like_quake
+    level = Quake::Bsp::Reader.new(
+      bsp_with_lumps(
+        face_extent_lumps(texinfo_flags: 1, max_s: 128.0, texture_name: "sky4")
+      )
+    ).parse
+
+    assert_equal(
+      Quake::Bsp::Face::SURF_DRAWSKY | Quake::Bsp::Face::SURF_DRAWTILED,
+      level.faces.first.flags
+    )
+  end
+
+  def test_sets_turbulent_surface_flags_and_extents_like_quake
+    level = Quake::Bsp::Reader.new(
+      bsp_with_lumps(
+        face_extent_lumps(texinfo_flags: 1, max_s: 128.0, texture_name: "*water")
+      )
+    ).parse
+
+    face = level.faces.first
+    assert_equal(
+      Quake::Bsp::Face::SURF_DRAWTURB | Quake::Bsp::Face::SURF_DRAWTILED,
+      face.flags
+    )
+    assert_equal [-8192, -8192], face.texture_mins
+    assert_equal [16384, 16384], face.extents
+  end
+
   def test_rejects_texinfo_miptex_index_past_loaded_textures_like_quake
     error = assert_raises(RuntimeError) do
       Quake::Bsp::Reader.new(
@@ -415,14 +455,15 @@ class BspReaderValidationTest < Minitest::Test
     [*normal, dist, type].pack("e4l<")
   end
 
-  def face_extent_lumps(texinfo_flags:, max_s:)
+  def face_extent_lumps(texinfo_flags:, max_s:, side: 0, texture_name: "badtex")
     {
-      LUMP_TEXTURES => texture_lump(width: 16, height: 16),
+      LUMP_TEXTURES => texture_lump(width: 16, height: 16, name: texture_name),
       LUMP_TEXINFO => texinfo(miptex_index: 0, flags: texinfo_flags),
       LUMP_VERTICES => [0.0, 0.0, 0.0, max_s, 0.0, 0.0].pack("e6"),
       LUMP_EDGES => [0, 1, 1, 0].pack("v4"),
       LUMP_SURFEDGES => [0, 1].pack("l<2"),
-      LUMP_FACES => bsp_face(first_edge: 0, num_edges: 2, texinfo_index: 0)
+      LUMP_FACES => bsp_face(first_edge: 0, num_edges: 2, texinfo_index: 0,
+                             side: side)
     }
   end
 

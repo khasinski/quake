@@ -4,7 +4,12 @@ module Quake
   module Bsp
     Edge      = Data.define(:v0, :v1)
     Face      = Data.define(:plane_index, :side, :first_edge, :num_edges,
-                            :texinfo_index, :styles, :light_offset)
+                            :texinfo_index, :styles, :light_offset,
+                            :flags, :texture_mins, :extents)
+    Face.const_set(:SURF_PLANEBACK, 2)
+    Face.const_set(:SURF_DRAWSKY, 4)
+    Face.const_set(:SURF_DRAWTURB, 0x10)
+    Face.const_set(:SURF_DRAWTILED, 0x20)
     Plane     = Data.define(:normal, :dist, :type) do
       def signbits
         bits = 0

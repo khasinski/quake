@@ -828,8 +828,8 @@ module Quake
         if @player_state.alive?
           @player.velocity = trigger_movedir(trigger) * trigger.speed * 10.0
           @player.on_ground = false
-          if @trigger_push_fly_sound_finished.to_f < @game_time
-            @trigger_push_fly_sound_finished = @game_time + 1.5
+          if @player.instance_variable_get(:@fly_sound).to_f < @game_time
+            @player.instance_variable_set(:@fly_sound, @game_time + 1.5)
             @sound_events&.on_trigger_push_player
           end
         end

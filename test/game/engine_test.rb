@@ -3105,6 +3105,7 @@ class EngineTest < Minitest::Test
     engine.send(:push_trigger, trigger)
 
     assert_equal 2, sound_events.trigger_push_players
+    assert_in_delta 4.01, player.instance_variable_get(:@fly_sound)
   end
 
   def test_load_map_applies_spawn_defaults_before_model_cache

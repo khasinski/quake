@@ -10,6 +10,7 @@ module Quake
       MDL_VERSION = 6
       MAX_LBM_HEIGHT = 480
       MAXALIASVERTS = 2000
+      ALIAS_BASE_SIZE_RATIO = 1.0 / 11.0
 
       def initialize(data)
         @data = data
@@ -36,7 +37,8 @@ module Quake
           triangles: triangles,
           frames: frames,
           flags: header[:flags],
-          sync_type: header[:synctype]
+          sync_type: header[:synctype],
+          size: header[:size] * ALIAS_BASE_SIZE_RATIO
         )
       end
 

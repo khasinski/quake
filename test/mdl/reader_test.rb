@@ -172,6 +172,12 @@ class MdlReaderTest < Minitest::Test
     assert_match(/Mod_LoadAliasGroup: interval<=0/, error.message)
   end
 
+  def test_scales_alias_model_size_like_quake
+    model = Quake::Mdl::Reader.new(mdl_model(size: 22.0)).parse
+
+    assert_in_delta 2.0, model.size
+  end
+
   private
 
   def mdl_header(
@@ -181,7 +187,8 @@ class MdlReaderTest < Minitest::Test
     skinheight: 1,
     numverts: 1,
     numtris: 1,
-    numframes: 1
+    numframes: 1,
+    size: 1.0
   )
     [
       IDPOLYHEADER, version,
@@ -192,7 +199,7 @@ class MdlReaderTest < Minitest::Test
       numskins, skinwidth, skinheight,
       numverts, numtris, numframes,
       0, 0,
-      1.0
+      size
     ].pack("VVeeeeeeeeeeVVVVVVVVe")
   end
 
@@ -212,6 +219,10 @@ class MdlReaderTest < Minitest::Test
       trivertx(1, 1, 1) +
       [interval].pack("e") +
       single_frame
+  end
+
+  def mdl_model(size:)
+    mdl_header(size: size) + single_skin + minimal_geometry_and_single_frame
   end
 
   def minimal_geometry_and_single_frame

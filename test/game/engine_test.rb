@@ -1468,7 +1468,7 @@ class EngineTest < Minitest::Test
     engine.game_time = 28.02
     engine.send(:check_powerup_warnings)
 
-    assert_equal [:quad_expiring], sound_events.player_events
+    assert_equal [:bonus_flash, :quad_expiring, :bonus_flash], sound_events.player_events
     assert_in_delta 29.02, player_state.powerup_warning_time[:quad]
   end
 
@@ -1488,9 +1488,13 @@ class EngineTest < Minitest::Test
     engine.send(:check_powerup_warnings)
 
     assert_equal [
+      :bonus_flash,
       :ring_expiring,
+      :bonus_flash,
       :pentagram_expiring,
+      :bonus_flash,
       :biosuit_expiring,
+      :bonus_flash,
       :quad_expiring
     ], sound_events.player_events
   end

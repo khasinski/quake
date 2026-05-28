@@ -1212,9 +1212,11 @@ module Quake
           warning_time = @player_state.powerup_warning_time[powerup].to_f
           if warning_time == 1.0
             @player_state.powerup_warning_time[powerup] = @game_time.to_f + 1.0
+            @sound_events&.on_player(:bonus_flash)
             @sound_events&.on_player(event)
           elsif warning_time < @game_time
             @player_state.powerup_warning_time[powerup] = @game_time.to_f + 1.0
+            @sound_events&.on_player(:bonus_flash)
           end
         end
       end

@@ -4703,6 +4703,41 @@ class BrushEntitiesTest < Minitest::Test
     assert_nil player.instance_variable_get(:@centerprint)
   end
 
+  def test_trigger_counter_completion_uses_quake_multi_trigger_path
+    counter = entity(
+      "classname" => "trigger_counter",
+      "targetname" => "counter",
+      "target" => "door1",
+      "count" => "1"
+    )
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "targetname" => "door1"
+    )
+    relay = entity(
+      "classname" => "trigger_relay",
+      "target" => "counter"
+    )
+    player = entity("classname" => "player")
+    sound_events = TriggerSoundEvents.new
+    brush = Quake::Game::BrushEntities.new(
+      [counter, door, relay], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([counter, door, relay]), sound_events: sound_events
+    )
+    counter.instance_variable_set(:@noise, "misc/trigger1.wav")
+
+    brush.use_targets(relay, activator: player)
+
+    assert_equal "Sequence completed!", player.instance_variable_get(:@centerprint)
+    assert_same player, counter.instance_variable_get(:@enemy)
+    assert_equal ["misc/trigger1.wav"], sound_events.trigger_sounds
+    assert_equal :opening, door.state
+    assert counter.instance_variable_get(:@touch_disabled)
+    assert_equal :sub_remove, counter.instance_variable_get(:@think)
+    assert_in_delta 0.1, counter.think_time
+  end
+
   private
 
   def entity(properties)

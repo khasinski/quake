@@ -2001,9 +2001,8 @@ module Quake
         end
 
         centerprint_counter_message(ent, activator, "Sequence completed!")
-        ent.instance_variable_set(:@touch_disabled, true)
-        schedule_remove(ent, 0.1)
-        use_targets(ent, activator: activator)
+        ent.instance_variable_set(:@enemy, activator)
+        activate_multi_trigger(ent, activator: activator)
       end
 
       def centerprint_counter_message(ent, activator, message)

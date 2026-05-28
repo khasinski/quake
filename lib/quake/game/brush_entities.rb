@@ -885,6 +885,11 @@ module Quake
             ent.frame = 0
           end
         when STATE_CLOSING
+          if !shootable_button?(ent) && near_entity?(ent, player_pos, 64.0)
+            ent.state = STATE_OPENING
+            ent.instance_variable_set(:@move_fraction, 0.0)
+            return
+          end
           move_toward(ent, ent.instance_variable_get(:@closed_pos), dt)
           if ent.instance_variable_get(:@move_fraction) >= 1.0
             ent.state = STATE_CLOSED

@@ -156,6 +156,30 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal 0.0, button.instance_variable_get(:@move_fraction)
   end
 
+  def test_button_touch_reopens_while_returning_like_quake_button_fire
+    button = entity(
+      "classname" => "func_button",
+      "model" => "*1",
+      "angle" => "0",
+      "speed" => "60",
+      "wait" => "0.1"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [button], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {}
+    )
+
+    brush.update(0.1, Vec3.new(32.0, 8.0, 8.0))
+    brush.update(1.0, Vec3.new(128.0, 128.0, 128.0))
+    brush.update(0.1, Vec3.new(128.0, 128.0, 128.0))
+
+    assert_equal :closing, button.state
+
+    brush.update(0.1, Vec3.new(32.0, 8.0, 8.0))
+
+    assert_equal :opening, button.state
+    assert_equal 0.0, button.instance_variable_get(:@move_fraction)
+  end
+
   def test_health_button_does_not_fire_by_touch_like_quake
     button = entity(
       "classname" => "func_button",

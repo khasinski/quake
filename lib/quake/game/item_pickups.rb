@@ -277,6 +277,15 @@ module Quake
         @deathmatch == 4
       end
 
+      def clear_deathmatch_four_quad_resources(ps, ent)
+        return unless deathmatch_four?
+        return unless ent.classname == "item_artifact_super_damage"
+
+        ps.armor_type = 0
+        ps.armor = 0
+        ps.ammo[:cells] = 0
+      end
+
       def leave_weapon_pickup?(defn)
         defn[:type] == :weapon && [2, 3, 5].include?(@deathmatch)
       end
@@ -323,7 +332,9 @@ module Quake
                          game_time: game_time)
 
         when :powerup
-          ps.add_powerup(powerup_type(defn, ent), game_time: game_time, finish_time: recovered_powerup_finish_time(ent))
+          picked = ps.add_powerup(powerup_type(defn, ent), game_time: game_time, finish_time: recovered_powerup_finish_time(ent))
+          clear_deathmatch_four_quad_resources(ps, ent) if picked
+          picked
 
         when :key
           ps.add_key(key_type(defn, ent))

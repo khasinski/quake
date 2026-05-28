@@ -807,6 +807,23 @@ class ItemPickupsTest < Minitest::Test
     assert @ps.powerup_item_active?(:quad, game_time: 42.5)
   end
 
+  def test_deathmatch_four_quad_pickup_clears_quake_armor_and_cells
+    ent = make_entity("item_artifact_super_damage", Vec3.new(0.0, 0.0, 0.0))
+    @ps.armor = 150
+    @ps.armor_type = 2
+    @ps.give_weapon(:lightning_gun, ammo_type: :cells, ammo_amount: 40)
+    pickups = Quake::Game::ItemPickups.new([ent], deathmatch: 4)
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 12.5)
+
+    assert_equal 1, events.size
+    assert_equal :powerup, events[0][:type]
+    assert_equal 0, @ps.armor
+    assert_equal 0, @ps.armor_type
+    assert_equal 0, @ps.ammo[:cells]
+    assert_equal 42.5, @ps.powerup_finished[:quad]
+  end
+
   def test_recovered_powerup_uses_quake_cnt_finish_time
     ent = make_entity("item_artifact_super_damage", Vec3.new(0.0, 0.0, 0.0))
     ent.instance_variable_set(:@cnt, 18.0)

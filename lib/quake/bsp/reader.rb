@@ -269,7 +269,7 @@ module Quake
         @texture_count = num_miptex
         offsets = data[4, num_miptex * 4].unpack("l<#{num_miptex}")
 
-        offsets.map do |ofs|
+        textures = offsets.map do |ofs|
           if ofs < 0
             nil
           else
@@ -289,6 +289,70 @@ module Quake
                        offsets: mip_offsets, pixels: pixels)
           end
         end
+        validate_texture_animations(textures)
+        textures
+      end
+
+      def validate_texture_animations(textures)
+        sequenced = {}
+        textures.each_with_index do |texture, index|
+          next unless texture&.name&.start_with?("+")
+
+          suffix = texture.name[2..]
+          next if sequenced[suffix]
+
+          anims = Array.new(10)
+          alt_anims = Array.new(10)
+          max = add_texture_animation_frame(anims, alt_anims, texture)
+          altmax = texture_animation_alt_frame?(texture.name[1]) ? max : 0
+          max = 0 if altmax.positive?
+
+          textures[(index + 1)..]&.each do |other|
+            next unless other&.name&.start_with?("+")
+            next unless other.name[2..] == suffix
+
+            frame = add_texture_animation_frame(anims, alt_anims, other)
+            if texture_animation_alt_frame?(other.name[1])
+              altmax = frame if frame > altmax
+            elsif frame > max
+              max = frame
+            end
+          end
+
+          max.times do |frame|
+            raise "Missing frame #{frame} of #{texture.name}" unless anims[frame]
+          end
+          altmax.times do |frame|
+            raise "Missing frame #{frame} of #{texture.name}" unless alt_anims[frame]
+          end
+
+          sequenced[suffix] = true
+        end
+      end
+
+      def add_texture_animation_frame(anims, alt_anims, texture)
+        frame = texture_animation_frame(texture.name[1], texture.name)
+        if texture_animation_alt_frame?(texture.name[1])
+          alt_anims[frame] = texture
+        else
+          anims[frame] = texture
+        end
+        frame + 1
+      end
+
+      def texture_animation_frame(char, name)
+        normalized = char&.upcase
+        if normalized&.between?("0", "9")
+          normalized.ord - "0".ord
+        elsif normalized&.between?("A", "J")
+          normalized.ord - "A".ord
+        else
+          raise "Bad animating texture #{name}"
+        end
+      end
+
+      def texture_animation_alt_frame?(char)
+        char&.upcase&.between?("A", "J")
       end
     end
   end

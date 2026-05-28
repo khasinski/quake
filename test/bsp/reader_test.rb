@@ -159,6 +159,37 @@ class BspReaderValidationTest < Minitest::Test
     assert_match(/not 16 aligned/, error.message)
   end
 
+  def test_rejects_bad_animating_texture_name_like_quake
+    error = assert_raises(RuntimeError) do
+      Quake::Bsp::Reader.new(
+        bsp_with_lump(
+          LUMP_TEXTURES,
+          texture_lump(width: 16, height: 16, name: "+Kbad")
+        )
+      ).parse
+    end
+
+    assert_equal "Bad animating texture +Kbad", error.message
+  end
+
+  def test_rejects_missing_animating_texture_frame_like_quake
+    error = assert_raises(RuntimeError) do
+      Quake::Bsp::Reader.new(
+        bsp_with_lump(
+          LUMP_TEXTURES,
+          texture_lump(
+            textures: [
+              { name: "+0slime", width: 16, height: 16 },
+              { name: "+2slime", width: 16, height: 16 }
+            ]
+          )
+        )
+      ).parse
+    end
+
+    assert_equal "Missing frame 1 of +0slime", error.message
+  end
+
   def test_rejects_marksurface_index_past_loaded_faces_like_quake
     error = assert_raises(RuntimeError) do
       Quake::Bsp::Reader.new(
@@ -292,17 +323,27 @@ class BspReaderValidationTest < Minitest::Test
     [*normal, dist, type].pack("e4l<")
   end
 
-  def texture_lump(width:, height:, name: "badtex")
-    texture_offset = 8
+  def texture_lump(width: 16, height: 16, name: "badtex", textures: nil)
+    textures ||= [{ name: name, width: width, height: height }]
+    directory_size = 4 + textures.size * 4
+    body = +""
+    offsets = textures.map do |texture|
+      texture_offset = directory_size + body.bytesize
+      body << mip_texture(**texture)
+      texture_offset
+    end
+
+    [textures.size, *offsets].pack("l<*") + body
+  end
+
+  def mip_texture(name:, width:, height:)
     mip_offsets = [40, 40 + width * height, 40, 40]
-    texture = [
+    [
       name,
       width,
       height,
       *mip_offsets
     ].pack("a16V6") + ("\0" * (width * height))
-
-    [1, texture_offset].pack("l<2") + texture
   end
 
   def missing_texture_lump

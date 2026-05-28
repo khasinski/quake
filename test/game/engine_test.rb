@@ -4165,6 +4165,66 @@ class EngineTest < Minitest::Test
     assert_equal 12.0, player_state.powerup_finished[:pentagram]
   end
 
+  def test_respawn_applies_quake_spawn_telefrag_damage
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.deadflag = Quake::Game::PlayerState::DEAD_RESPAWNABLE
+    player_state.health = -20
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3.new(50.0, 60.0, 70.0))
+    victim = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "100 200 328",
+      "health" => "30"
+    )
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@entities, [victim])
+    engine.instance_variable_set(:@player_start, Quake::Math::Vec3.new(100.0, 200.0, 300.0))
+    engine.instance_variable_set(:@keys, { SDL::SCANCODE_SPACE => true })
+    engine.attack_pressed = true
+    engine.game_time = 9.0
+
+    engine.send(:update_player_control, 0.1, [])
+
+    assert victim.removed?
+    assert_equal(-99.0, victim.health)
+    assert_equal "teledeath", victim.instance_variable_get(:@enemy).classname
+    assert_same player_state, victim.instance_variable_get(:@enemy).instance_variable_get(:@owner)
+    assert_equal 100, player_state.health
+    assert_equal Quake::Game::PlayerState::DEAD_NO, player_state.deadflag
+  end
+
+  def test_deathmatch_four_spawn_telefrag_runs_before_spawn_invulnerability_like_quake
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.deadflag = Quake::Game::PlayerState::DEAD_RESPAWNABLE
+    player_state.health = -20
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3.new(50.0, 60.0, 70.0))
+    occupant = Quake::Entity.new(
+      "classname" => "player",
+      "origin" => "100 200 328",
+      "health" => "100",
+      "takedamage" => "2",
+      "invincible_finished" => "20"
+    )
+    engine.deathmatch = 4
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@entities, [occupant])
+    engine.instance_variable_set(:@player_start, Quake::Math::Vec3.new(100.0, 200.0, 300.0))
+    engine.instance_variable_set(:@keys, { SDL::SCANCODE_SPACE => true })
+    engine.attack_pressed = true
+    engine.game_time = 9.0
+
+    engine.send(:update_player_control, 0.1, [])
+
+    assert_equal "teledeath2", player_state.deathtype
+    assert_equal Quake::Game::PlayerState::DEAD_DEAD, player_state.deadflag
+    refute player_state.powerup_finished.key?(:pentagram)
+    assert_equal 20.0, occupant.invincible_finished
+    refute occupant.removed?
+  end
+
   def test_deathmatch_five_respawn_applies_quake_spawn_parms
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new

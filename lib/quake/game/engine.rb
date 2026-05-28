@@ -1490,7 +1490,6 @@ module Quake
       def respawn_player
         copy_player_to_body_queue
         @player_state.reset_to_new_parms
-        apply_deathmatch_spawn_parms
         @attack_finished = @game_time
         @air_finished = @game_time + 12.0
         @drown_damage = 2.0
@@ -1499,6 +1498,8 @@ module Quake
         @jump_flag = 0.0
 
         @player.position = (@player_start || Math::Vec3::ORIGIN) + Math::Vec3.new(0.0, 0.0, 1.0)
+        apply_spawn_telefrag_damage(@player.position)
+        apply_deathmatch_spawn_parms if @player_state.alive?
         @player.velocity = Math::Vec3::ORIGIN
         @player.on_ground = false
         @player.water_level = 0
@@ -1555,6 +1556,10 @@ module Quake
           )
           @player_state.add_powerup(:pentagram, game_time: @game_time, finish_time: @game_time.to_f + 3.0)
         end
+      end
+
+      def apply_spawn_telefrag_damage(origin)
+        apply_telefrag_damage(origin)
       end
 
       def copy_player_to_body_queue

@@ -448,6 +448,25 @@ class EngineTest < Minitest::Test
     assert_equal "misc/runekey.wav", sigil.instance_variable_get(:@noise)
   end
 
+  def test_setup_misc_entities_applies_quake_sigil_model_precedence
+    engine = Quake::Game::Engine.allocate
+    sigils = {
+      Quake::Entity.new("classname" => "item_sigil", "spawnflags" => "1") => "progs/end1.mdl",
+      Quake::Entity.new("classname" => "item_sigil", "spawnflags" => "2") => "progs/end2.mdl",
+      Quake::Entity.new("classname" => "item_sigil", "spawnflags" => "8") => "progs/end4.mdl",
+      Quake::Entity.new("classname" => "item_sigil", "spawnflags" => "15") => "progs/end4.mdl"
+    }
+    engine.instance_variable_set(:@entities, sigils.keys)
+
+    engine.send(:setup_misc_entities)
+
+    sigils.each do |sigil, model|
+      assert_equal model, sigil["model"]
+      assert_equal :sigil_touch, sigil.instance_variable_get(:@touch)
+      assert_equal "misc/runekey.wav", sigil.instance_variable_get(:@noise)
+    end
+  end
+
   def test_setup_misc_entities_applies_quake_powerup_sounds
     engine = Quake::Game::Engine.allocate
     powerups = {

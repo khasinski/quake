@@ -1032,6 +1032,7 @@ class EngineTest < Minitest::Test
     assert_equal :sub_remove, backpack.instance_variable_get(:@think)
     assert_equal 127.0, backpack.think_time
     assert_equal 32, backpack.instance_variable_get(:@items)
+    assert_equal "Rocket Launcher", backpack.instance_variable_get(:@netname)
     assert_equal 25, backpack.instance_variable_get(:@ammo_shells)
     assert_equal 5, backpack.instance_variable_get(:@ammo_rockets)
 

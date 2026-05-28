@@ -375,6 +375,16 @@ module Quake
         lightning_gun: 64,
         axe: 4096
       }.freeze
+      PLAYER_WEAPON_NETNAMES = {
+        axe: "Axe",
+        shotgun: "Shotgun",
+        super_shotgun: "Double-barrelled Shotgun",
+        nailgun: "Nailgun",
+        super_nailgun: "Super Nailgun",
+        grenade_launcher: "Grenade Launcher",
+        rocket_launcher: "Rocket Launcher",
+        lightning_gun: "Thunderbolt"
+      }.freeze
       Projectile = Data.define(
         :kind, :position, :velocity, :damage, :damage_variance, :radius_damage, :explode_at,
         :model, :movetype, :solid, :effects, :avelocity, :voided, :owner
@@ -751,6 +761,7 @@ module Quake
 
         backpack = Entity.new("classname" => "item_backpack", "origin" => backpack_origin_string)
         backpack.instance_variable_set(:@items, PLAYER_WEAPON_ITEM_BITS.fetch(@player_state.current_weapon, 0))
+        backpack.instance_variable_set(:@netname, PLAYER_WEAPON_NETNAMES.fetch(@player_state.current_weapon, ""))
         backpack.instance_variable_set(:@ammo_shells, ammo[:shells])
         backpack.instance_variable_set(:@ammo_nails, ammo[:nails])
         backpack.instance_variable_set(:@ammo_rockets, ammo[:rockets])

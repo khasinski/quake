@@ -58,6 +58,23 @@ class ItemPickupsTest < Minitest::Test
     assert_equal "items/itembk2.wav", events.fetch(0).fetch(:sound)
   end
 
+  def test_quake_sub_remove_expires_uncollected_backpack
+    ent = make_entity("item_backpack", Vec3.new(0.0, 0.0, 0.0))
+    ent.think_time = 122.0
+    ent.instance_variable_set(:@think, :sub_remove)
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    pickups.update(121.99, player_state: @ps)
+
+    refute ent.removed?
+
+    events = pickups.update(122.0, player_state: @ps)
+
+    assert_empty events
+    assert ent.removed?
+    refute pickups.picked_up?(ent)
+  end
+
   def test_megahealth_waits_for_quake_rot_before_regen_delay
     ent = make_entity("item_health", Vec3.new(0.0, 0.0, 0.0), "spawnflags" => "2")
     pickups = Quake::Game::ItemPickups.new([ent])

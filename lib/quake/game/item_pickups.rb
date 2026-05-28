@@ -88,6 +88,13 @@ module Quake
       def update(game_time, player_state: nil)
         events = []
         @item_entities.each do |ent|
+          next if ent.removed?
+
+          if ent.instance_variable_get(:@think) == :sub_remove && ent.think_time <= game_time
+            ent.instance_variable_set(:@removed, true)
+            next
+          end
+
           next unless @picked_up.include?(ent.object_id)
           next if ent.think_time > game_time
 

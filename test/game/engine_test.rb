@@ -1941,6 +1941,72 @@ class EngineTest < Minitest::Test
     assert_in_delta 3.1, engine.instance_variable_get(:@pending_changelevel_time)
   end
 
+  def test_samelevel_two_changelevel_kills_player_like_quake_noexit
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player_state = Quake::Game::PlayerState.new
+    brush_game = RecordingBrushGame.new
+    trigger = Quake::Entity.new("classname" => "trigger_changelevel", "map" => "e1m2")
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@brush_game, brush_game)
+    engine.instance_variable_set(:@entities, [])
+    engine.instance_variable_set(:@item_pickups, Quake::Game::ItemPickups.new([]))
+    engine.instance_variable_set(:@current_map, "maps/start.bsp")
+    engine.samelevel = 2
+    engine.game_time = 3.0
+
+    engine.stub(:rand, 0.0) { engine.send(:handle_trigger, trigger) }
+
+    assert_equal(-99, player_state.health)
+    assert_equal Quake::Game::PlayerState::DEAD_DEAD, player_state.deadflag
+    assert_nil brush_game.used
+    assert_nil engine.instance_variable_get(:@pending_changelevel)
+    assert_nil trigger.instance_variable_get(:@think)
+  end
+
+  def test_samelevel_three_allows_start_changelevel_like_quake
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    brush_game = RecordingBrushGame.new
+    trigger = Quake::Entity.new("classname" => "trigger_changelevel", "map" => "e1m1")
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@brush_game, brush_game)
+    engine.instance_variable_set(:@current_map, "maps/start.bsp")
+    engine.samelevel = 3
+    engine.game_time = 5.0
+
+    engine.send(:handle_trigger, trigger)
+
+    assert_equal [trigger, player_state], brush_game.used
+    assert_equal "maps/e1m1.bsp", engine.instance_variable_get(:@pending_changelevel)
+    assert_in_delta 5.1, engine.instance_variable_get(:@pending_changelevel_time)
+  end
+
+  def test_samelevel_three_blocks_non_start_changelevel_like_quake
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player_state = Quake::Game::PlayerState.new
+    brush_game = RecordingBrushGame.new
+    trigger = Quake::Entity.new("classname" => "trigger_changelevel", "map" => "e2m2")
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@brush_game, brush_game)
+    engine.instance_variable_set(:@entities, [])
+    engine.instance_variable_set(:@item_pickups, Quake::Game::ItemPickups.new([]))
+    engine.instance_variable_set(:@current_map, "maps/e2m1.bsp")
+    engine.samelevel = 3
+    engine.game_time = 8.0
+
+    engine.stub(:rand, 0.0) { engine.send(:handle_trigger, trigger) }
+
+    assert_equal(-99, player_state.health)
+    assert_equal Quake::Game::PlayerState::DEAD_DEAD, player_state.deadflag
+    assert_nil brush_game.used
+    assert_nil engine.instance_variable_get(:@pending_changelevel)
+    assert_nil trigger.instance_variable_get(:@think)
+  end
+
   def test_item_pickup_targets_use_player_as_quake_activator
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new

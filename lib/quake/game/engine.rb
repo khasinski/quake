@@ -61,7 +61,7 @@ module Quake
                   :player, :player_state, :camera,
                   :viewmodel, :hud, :particles, :sound_events,
                   :brush_game, :item_pickups, :dynamic_lights
-      attr_accessor :game_time
+      attr_accessor :game_time, :samelevel
       attr_writer :attack_pressed
 
       def initialize(pak_path:, window: nil, window_visible: true,
@@ -102,6 +102,7 @@ module Quake
         @attack_finished = 0.0
         @pending_changelevel = nil
         @pending_changelevel_time = nil
+        @samelevel = 0
         @current_map = nil
         @projectiles = []
         @temporary_dynamic_lights = []
@@ -575,6 +576,11 @@ module Quake
       def handle_trigger(trigger)
         case trigger.classname
         when "trigger_changelevel"
+          if samelevel_blocks_changelevel?
+            damage_player(50_000, inflictor: trigger)
+            return
+          end
+
           @brush_game.use_targets(trigger, activator: @player_state)
           queue_changelevel(trigger)
         when "trigger_teleport"
@@ -603,6 +609,10 @@ module Quake
           @pending_changelevel = normalize_map_name(map)
           @pending_changelevel_time = trigger.think_time
         end
+      end
+
+      def samelevel_blocks_changelevel?
+        @samelevel.to_i == 2 || (@samelevel.to_i == 3 && current_quake_mapname != "start")
       end
 
       def next_level

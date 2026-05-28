@@ -229,8 +229,12 @@ module Quake
           color_mod += 1
           color = @palette.rgb(color_idx)
           emit(
-            x: pos.x + rand * 32 - 16, y: pos.y + rand * 32 - 16, z: pos.z + rand * 32 - 16,
-            vx: (rand * 512) - 256, vy: (rand * 512) - 256, vz: (rand * 512) - 256,
+            x: pos.x + (rand * 32).to_i - 16,
+            y: pos.y + (rand * 32).to_i - 16,
+            z: pos.z + (rand * 32).to_i - 16,
+            vx: (rand * 512).to_i - 256,
+            vy: (rand * 512).to_i - 256,
+            vz: (rand * 512).to_i - 256,
             r: color[0] / 255.0, g: color[1] / 255.0, b: color[2] / 255.0,
             life: 0.3,
             ramp_type: :blob
@@ -244,8 +248,12 @@ module Quake
           color_idx = i.odd? ? 66 + (rand * 6).to_i : 150 + (rand * 6).to_i
           color = @palette.rgb(color_idx)
           emit(
-            x: pos.x + rand * 32 - 16, y: pos.y + rand * 32 - 16, z: pos.z + rand * 32 - 16,
-            vx: (rand * 512) - 256, vy: (rand * 512) - 256, vz: (rand * 512) - 256,
+            x: pos.x + (rand * 32).to_i - 16,
+            y: pos.y + (rand * 32).to_i - 16,
+            z: pos.z + (rand * 32).to_i - 16,
+            vx: (rand * 512).to_i - 256,
+            vy: (rand * 512).to_i - 256,
+            vz: (rand * 512).to_i - 256,
             r: color[0] / 255.0, g: color[1] / 255.0, b: color[2] / 255.0,
             life: 1.0 + (((rand * 256).to_i & 8) * 0.05),
             ramp_type: i.odd? ? :blob : :blob2

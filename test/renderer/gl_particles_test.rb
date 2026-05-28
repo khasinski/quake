@@ -380,6 +380,18 @@ class GLParticlesTest < Minitest::Test
     assert emitted.all? { |particle| particle.life == 0.3 }
   end
 
+  def test_color_mapped_explosion_uses_quake_integer_offsets_and_velocity
+    particles = Quake::Renderer::GLParticles.new(@palette)
+
+    particles.stub(:rand, 0.99) do
+      particles.color_mapped_explosion(Vec3::ORIGIN, color_start: 10, color_length: 3)
+    end
+    particle = particles.instance_variable_get(:@particles).first
+
+    assert_equal [15, 15, 15], [particle.x, particle.y, particle.z]
+    assert_equal [250, 250, 250], [particle.vx, particle.vy, particle.vz]
+  end
+
   def test_blob_particles_expand_velocity_like_quake
     particles = Quake::Renderer::GLParticles.new(@palette)
     particle = Quake::Renderer::GLParticles::Particle.new(
@@ -418,6 +430,16 @@ class GLParticlesTest < Minitest::Test
 
     assert_equal [1.0], low.instance_variable_get(:@particles).map(&:life).uniq
     assert_equal [1.4], high.instance_variable_get(:@particles).map(&:life).uniq
+  end
+
+  def test_blob_explosion_uses_quake_integer_offsets_and_velocity
+    particles = Quake::Renderer::GLParticles.new(@palette)
+
+    particles.stub(:rand, 0.99) { particles.blob_explosion(Vec3::ORIGIN) }
+    particle = particles.instance_variable_get(:@particles).first
+
+    assert_equal [15, 15, 15], [particle.x, particle.y, particle.z]
+    assert_equal [250, 250, 250], [particle.vx, particle.vy, particle.vz]
   end
 
   def test_blob2_particles_dampen_horizontal_velocity_like_quake

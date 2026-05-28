@@ -634,9 +634,28 @@ module Quake
           return result
         end
 
-        play_environment_pain_sound if result[:take].positive?
-        play_generic_pain_sound if pain_sound && result[:take].positive?
+        if result[:take].positive?
+          if pain_sound
+            play_player_pain_sound
+          else
+            play_environment_pain_sound
+          end
+        end
         result
+      end
+
+      def play_player_pain_sound
+        if @player&.water_type == Physics::CONTENTS_WATER && @player.water_level == 3
+          @sound_events&.on_player(rand > 0.5 ? :drown1 : :drown2)
+          return
+        end
+
+        case @player&.water_type
+        when Physics::CONTENTS_LAVA, Physics::CONTENTS_SLIME
+          @sound_events&.on_player(rand > 0.5 ? :burn1 : :burn2)
+        else
+          play_generic_pain_sound
+        end
       end
 
       def play_environment_pain_sound

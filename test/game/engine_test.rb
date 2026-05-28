@@ -1149,6 +1149,44 @@ class EngineTest < Minitest::Test
     assert_equal [:pain1, :pain6], sound_events.player_events
   end
 
+  def test_trigger_hurt_underwater_uses_quake_water_pain_sound
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player.water_level = 3
+    player.water_type = Quake::Physics::CONTENTS_WATER
+    player_state = Quake::Game::PlayerState.new
+    sound_events = FakeSoundEvents.new
+    trigger = Quake::Entity.new("classname" => "trigger_hurt")
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.game_time = 1.0
+
+    engine.stub(:rand, 0.6) { engine.send(:hurt_trigger, trigger) }
+
+    assert_equal 95, player_state.health
+    assert_equal [:drown1], sound_events.player_events
+  end
+
+  def test_trigger_hurt_in_lava_uses_quake_burn_pain_without_generic_pain
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player.water_level = 1
+    player.water_type = Quake::Physics::CONTENTS_LAVA
+    player_state = Quake::Game::PlayerState.new
+    sound_events = FakeSoundEvents.new
+    trigger = Quake::Entity.new("classname" => "trigger_hurt")
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.game_time = 1.0
+
+    engine.stub(:rand, 0.4) { engine.send(:hurt_trigger, trigger) }
+
+    assert_equal 95, player_state.health
+    assert_equal [:burn2], sound_events.player_events
+  end
+
   def test_player_death_sound_matches_quake_selection
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new

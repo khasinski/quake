@@ -61,7 +61,7 @@ module Quake
                   :player, :player_state, :camera,
                   :viewmodel, :hud, :particles, :sound_events,
                   :brush_game, :item_pickups, :dynamic_lights
-      attr_accessor :game_time, :samelevel, :deathmatch, :teamplay, :rj, :axe,
+      attr_accessor :game_time, :samelevel, :deathmatch, :teamplay, :rj, :axe, :temp1,
                     :timelimit, :fraglimit
       attr_writer :attack_pressed
 
@@ -108,6 +108,7 @@ module Quake
         @teamplay = 0
         @rj = 1.0
         @axe = 0
+        @temp1 = 0
         @timelimit = 0
         @fraglimit = 0
         @current_map = nil
@@ -1504,7 +1505,9 @@ module Quake
       end
 
       def random_player_death_sequence
-        case 1 + (rand * 6.0).floor
+        forced_sequence = @temp1.to_i
+        sequence = forced_sequence.zero? ? 1 + (rand * 6.0).floor : forced_sequence
+        case sequence
         when 1 then :a
         when 2 then :b
         when 3 then :c

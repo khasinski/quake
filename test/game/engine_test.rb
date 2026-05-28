@@ -4520,6 +4520,43 @@ class EngineTest < Minitest::Test
     end
   end
 
+  def test_player_death_animation_honors_quake_temp1_cvar_sequence
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.health = 1
+    player_state.current_weapon = :shotgun
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@player, player)
+    engine.temp1 = 3
+    engine.game_time = 9.0
+
+    engine.stub(:rand, proc { raise "temp1 should bypass random death sequence" }) do
+      engine.send(:select_player_death_animation)
+    end
+
+    assert_equal 70, player.instance_variable_get(:@frame)
+    assert_equal (70..84).to_a, player.instance_variable_get(:@death_animation_frames)
+    assert_in_delta 9.1, player.instance_variable_get(:@nextthink)
+  end
+
+  def test_player_death_animation_temp1_outside_quake_named_sequences_uses_deathe
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.health = 1
+    player_state.current_weapon = :shotgun
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@player, player)
+    engine.temp1 = 6
+    engine.game_time = 10.0
+
+    engine.send(:select_player_death_animation)
+
+    assert_equal 94, player.instance_variable_get(:@frame)
+    assert_equal (94..102).to_a, player.instance_variable_get(:@death_animation_frames)
+  end
+
   def test_axe_death_starts_quake_axdeth_sequence
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new

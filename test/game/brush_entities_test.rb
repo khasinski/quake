@@ -319,6 +319,33 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal 1, button.instance_variable_get(:@takedamage)
   end
 
+  def test_shootable_button_can_be_shot_again_while_returning_like_quake
+    button = entity(
+      "classname" => "func_button",
+      "model" => "*1",
+      "health" => "4",
+      "angle" => "0",
+      "speed" => "60",
+      "wait" => "0.1"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [button], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {}
+    )
+
+    assert brush.damage_brush_entity(button, 4.0, activator: button)
+    brush.update(1.0, Vec3.new(128.0, 128.0, 128.0))
+    brush.update(0.1, Vec3.new(128.0, 128.0, 128.0))
+
+    assert_equal :closing, button.state
+    assert_equal 1, button.instance_variable_get(:@takedamage)
+
+    assert brush.damage_brush_entity(button, 4.0, activator: button)
+
+    assert_equal :opening, button.state
+    assert_equal 4.0, button.health
+    assert_equal 0, button.instance_variable_get(:@takedamage)
+  end
+
   def test_shootable_button_uses_quake_ceiled_damage
     button = entity(
       "classname" => "func_button",

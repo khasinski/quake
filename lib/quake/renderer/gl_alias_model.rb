@@ -68,6 +68,31 @@ module Quake
         GL.Rotatef(roll, 1.0, 0.0, 0.0)
       end
 
+      def self.quake_alias_lighting(ambient_light:, shade_light:, model_name: nil, view_model: false, client_index: nil)
+        ambient = ambient_light.to_f
+        shade = shade_light.to_f
+
+        ambient = shade = 24.0 if view_model && ambient < 24.0
+
+        ambient = 128.0 if ambient > 128.0
+        shade = 192.0 - ambient if ambient + shade > 192.0
+
+        if client_index && client_index.between?(1, 32) && ambient < 8.0
+          ambient = shade = 8.0
+        end
+
+        if %w[progs/flame2.mdl progs/flame.mdl].include?(model_name)
+          ambient = shade = 256.0
+        end
+
+        [ambient, shade / 200.0]
+      end
+
+      def self.alias_shade_color(vertex, shade_scale:, shadedot: 1.0)
+        light = shadedot.to_f * shade_scale.to_f
+        [light, light, light]
+      end
+
       def self.alias_vertex_position(model, vertex, model_name: nil)
         if model_name == "progs/eyes.mdl"
           return [
@@ -90,9 +115,17 @@ module Quake
       # position: Vec3 world position
       # yaw: rotation angle in degrees
       def render(frame_index:, lerp: 0.0, position: Math::Vec3::ORIGIN, yaw: 0.0, pitch: 0.0,
-                 roll: 0.0, scale: 1.0, skin_index: 0, time: 0.0)
+                 roll: 0.0, scale: 1.0, skin_index: 0, time: 0.0, ambient_light: 200.0,
+                 shade_light: 200.0, view_model: false, client_index: nil)
         frame = resolve_frame(frame_index, time: time)
         next_frame = resolve_frame(frame_index + 1, time: time)
+        _ambient, shade_scale = self.class.quake_alias_lighting(
+          ambient_light: ambient_light,
+          shade_light: shade_light,
+          model_name: @model_name,
+          view_model: view_model,
+          client_index: client_index
+        )
 
         GL.PushMatrix
         self.class.apply_alias_transform(position: position, yaw: yaw, pitch: pitch, roll: roll)
@@ -133,6 +166,7 @@ module Quake
               z = z1
             end
 
+            GL.Color3f(*self.class.alias_shade_color(v1, shade_scale: shade_scale))
             GL.Vertex3f(x * scale, y * scale, z * scale)
           end
         end

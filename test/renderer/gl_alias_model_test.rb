@@ -122,6 +122,56 @@ class GLAliasModelTest < Minitest::Test
     assert_equal [14.0, 32.0, 24.0], [x, y, z]
   end
 
+  def test_quake_alias_lighting_clamps_overbright_like_glquake
+    ambient, shade_scale = Quake::Renderer::GLAliasModel.quake_alias_lighting(
+      ambient_light: 160.0,
+      shade_light: 100.0,
+      model_name: "progs/player.mdl"
+    )
+
+    assert_equal 128.0, ambient
+    assert_in_delta 0.32, shade_scale
+  end
+
+  def test_quake_alias_lighting_keeps_viewmodel_and_players_visible_like_glquake
+    view_ambient, view_shade = Quake::Renderer::GLAliasModel.quake_alias_lighting(
+      ambient_light: 2.0,
+      shade_light: 2.0,
+      view_model: true
+    )
+    player_ambient, player_shade = Quake::Renderer::GLAliasModel.quake_alias_lighting(
+      ambient_light: 2.0,
+      shade_light: 2.0,
+      client_index: 1
+    )
+
+    assert_equal 24.0, view_ambient
+    assert_in_delta 0.12, view_shade
+    assert_equal 8.0, player_ambient
+    assert_in_delta 0.04, player_shade
+  end
+
+  def test_quake_alias_lighting_fullbrights_flame_models_like_glquake
+    ambient, shade_scale = Quake::Renderer::GLAliasModel.quake_alias_lighting(
+      ambient_light: 16.0,
+      shade_light: 16.0,
+      model_name: "progs/flame.mdl"
+    )
+
+    assert_equal 256.0, ambient
+    assert_in_delta 1.28, shade_scale
+  end
+
+  def test_alias_shade_color_matches_glquake_per_vertex_scale
+    vertex = Quake::Mdl::Vertex.new(x: 0, y: 0, z: 0, normal_index: 0)
+
+    assert_equal [0.5, 0.5, 0.5], Quake::Renderer::GLAliasModel.alias_shade_color(
+      vertex,
+      shade_scale: 0.25,
+      shadedot: 2.0
+    )
+  end
+
   def test_alias_render_uses_glquake_shading_and_texture_env
     renderer = Quake::Renderer::GLAliasModel.allocate
     frame = Quake::Mdl::Frame.new(
@@ -170,11 +220,12 @@ class GLAliasModelTest < Minitest::Test
       TexEnvi: ->(_target, _name, param) { calls << [:texenv, param] },
       Begin: ->(_mode) { calls << :begin },
       TexCoord2f: ->(_s, _t) {},
+      Color3f: ->(r, g, b) { calls << [:color, r, g, b] },
       Vertex3f: ->(_x, _y, _z) {},
       End: -> { calls << :end },
       PopMatrix: -> { calls << :pop }
     ) do
-      renderer.render(frame_index: 0)
+      renderer.render(frame_index: 0, ambient_light: 128.0, shade_light: 64.0)
     end
 
     assert_equal [
@@ -182,6 +233,9 @@ class GLAliasModelTest < Minitest::Test
       [:shade, GL::SMOOTH],
       [:texenv, GL::MODULATE],
       :begin,
+      [:color, 0.32, 0.32, 0.32],
+      [:color, 0.32, 0.32, 0.32],
+      [:color, 0.32, 0.32, 0.32],
       :end,
       [:texenv, GL::REPLACE],
       [:shade, GL::FLAT],

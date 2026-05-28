@@ -565,6 +565,46 @@ class WeaponDamageTest < Minitest::Test
     assert_vec3_in_delta Vec3.new(160.0, 0.0, 0.0), target.velocity
   end
 
+  def test_quake_rj_adds_extra_momentum_for_same_player_netname
+    engine = build_engine
+    engine.rj = 2.0
+    target = Quake::Entity.new(
+      "classname" => "player",
+      "netname" => "ranger",
+      "takedamage" => "1",
+      "origin" => "48 0 4",
+      "health" => "100"
+    )
+    target.instance_variable_set(:@movetype, Quake::Game::Engine::MOVETYPE_WALK)
+    attacker = Quake::Entity.new("classname" => "player", "netname" => "ranger")
+    inflictor = Quake::Entity.new("classname" => "rocket", "origin" => "0 0 0")
+
+    engine.send(:damage_entity, target, 10.0, attacker: attacker, inflictor: inflictor)
+
+    assert_equal 90.0, target.health
+    assert_vec3_in_delta Vec3.new(100.0, 0.0, 0.0), target.velocity
+  end
+
+  def test_quake_rj_does_not_add_extra_momentum_for_different_player_netname
+    engine = build_engine
+    engine.rj = 2.0
+    target = Quake::Entity.new(
+      "classname" => "player",
+      "netname" => "ranger",
+      "takedamage" => "1",
+      "origin" => "48 0 4",
+      "health" => "100"
+    )
+    target.instance_variable_set(:@movetype, Quake::Game::Engine::MOVETYPE_WALK)
+    attacker = Quake::Entity.new("classname" => "player", "netname" => "other")
+    inflictor = Quake::Entity.new("classname" => "rocket", "origin" => "0 0 0")
+
+    engine.send(:damage_entity, target, 10.0, attacker: attacker, inflictor: inflictor)
+
+    assert_equal 90.0, target.health
+    assert_vec3_in_delta Vec3.new(80.0, 0.0, 0.0), target.velocity
+  end
+
   def test_player_direct_damage_sets_quake_monster_enemy
     engine = build_engine
     target = Quake::Entity.new(

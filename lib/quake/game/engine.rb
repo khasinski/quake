@@ -61,7 +61,7 @@ module Quake
                   :player, :player_state, :camera,
                   :viewmodel, :hud, :particles, :sound_events,
                   :brush_game, :item_pickups, :dynamic_lights
-      attr_accessor :game_time, :samelevel, :deathmatch, :teamplay
+      attr_accessor :game_time, :samelevel, :deathmatch, :teamplay, :rj
       attr_writer :attack_pressed
 
       def initialize(pak_path:, window: nil, window_visible: true,
@@ -105,6 +105,7 @@ module Quake
         @samelevel = 0
         @deathmatch = 0
         @teamplay = 0
+        @rj = 1.0
         @current_map = nil
         @projectiles = []
         @temporary_dynamic_lights = []
@@ -3707,7 +3708,7 @@ module Quake
         taken = damage[:take].to_f
         armor_saved = old_armor - ent.armorvalue
         record_client_damage(ent, amount, armor_saved, inflictor) if was_alive
-        apply_damage_momentum(ent, amount, inflictor) if was_alive
+        apply_damage_momentum(ent, amount, inflictor, attacker) if was_alive
         return taken if was_alive && teamplay_damage_avoided?(ent, attacker, inflictor)
 
         ent.apply_health_damage(taken) if was_alive && taken.positive?
@@ -3788,7 +3789,7 @@ module Quake
         @player.velocity = @player.velocity + dir * amount.to_f * 8.0
       end
 
-      def apply_damage_momentum(ent, amount, inflictor)
+      def apply_damage_momentum(ent, amount, inflictor, attacker = nil)
         return unless inflictor
         return unless ent.instance_variable_get(:@movetype) == MOVETYPE_WALK
 
@@ -3797,6 +3798,17 @@ module Quake
 
         dir = (ent.position - center).normalize
         ent.velocity = ent.velocity + dir * amount.to_f * 8.0
+        if rocket_jump_modifier_active?(ent, attacker)
+          ent.velocity = ent.velocity + dir * amount.to_f * rj.to_f
+        end
+      end
+
+      def rocket_jump_modifier_active?(ent, attacker)
+        return false unless rj.to_f > 1.0
+        return false unless ent.classname == "player"
+        return false unless attacker.respond_to?(:classname) && attacker.classname == "player"
+
+        quake_info_key(attacker, "netname") == quake_info_key(ent, "netname")
       end
 
       def inflictor_damage_center(inflictor)

@@ -205,6 +205,23 @@ class EntityParserTest < Minitest::Test
     refute ent.damageable?
   end
 
+  def test_damageable_entity_respects_quake_takedamage_gate
+    ent = Quake::Entity.new(
+      "classname" => "monster_army",
+      "health" => "8"
+    )
+    ent.instance_variable_set(:@takedamage, 0)
+
+    refute ent.damageable?
+    assert_equal 0.0, ent.take_damage(4)
+    assert_equal 8.0, ent.health
+
+    ent.instance_variable_set(:@takedamage, 2)
+    assert ent.damageable?
+    assert_equal 4.0, ent.take_damage(4)
+    assert_equal 4.0, ent.health
+  end
+
   def test_damageable_entity_clamps_overkill_health_to_quake_minimum
     ent = Quake::Entity.new(
       "classname" => "monster_army",

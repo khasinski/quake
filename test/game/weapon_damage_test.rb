@@ -105,6 +105,21 @@ class WeaponDamageTest < Minitest::Test
     assert target.health < 200.0
   end
 
+  def test_quake_takedamage_zero_entity_is_ignored_by_bullets
+    engine = build_engine
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "80 0 0",
+      "health" => "30"
+    )
+    target.instance_variable_set(:@takedamage, 0)
+    engine.instance_variable_set(:@entities, [target])
+
+    engine.send(:fire_bullets, fire_event(pellets: 1, spread_x: 0.0, spread_y: 0.0))
+
+    assert_equal 30.0, target.health
+  end
+
   def test_explobox_spawn_overrides_authored_health_like_quake
     engine = build_engine
     large = Quake::Entity.new("classname" => "misc_explobox", "health" => "120", "model" => "maps/stale.bsp")

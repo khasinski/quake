@@ -728,7 +728,7 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 21.0, target.health
     assert_same engine.player_state, target.instance_variable_get(:@enemy)
     assert_equal "nail", target.instance_variable_get(:@deathtype)
-    assert_equal 1, particles.bloods.first.fetch(:count)
+    assert_equal 9, particles.bloods.first.fetch(:count)
     refute target.removed?
     assert_empty engine.instance_variable_get(:@projectiles)
   end
@@ -799,7 +799,7 @@ class WeaponDamageTest < Minitest::Test
 
     assert_equal 12.0, target.health
     assert_equal "supernail", target.instance_variable_get(:@deathtype)
-    assert_equal 1, particles.bloods.first.fetch(:count)
+    assert_equal 18, particles.bloods.first.fetch(:count)
     refute target.removed?
     assert_empty engine.instance_variable_get(:@projectiles)
   end

@@ -100,6 +100,28 @@ class EntityParserTest < Minitest::Test
     assert_equal "line one\nline two", entities.first.message
   end
 
+  def test_vector_fields_zero_fill_missing_components_like_quake
+    entities = Quake::EntityParser.parse(<<~ENT)
+      {
+      "classname" "info_player_start"
+      "origin" "64 128"
+      }
+    ENT
+
+    assert_equal Quake::Math::Vec3.new(64.0, 128.0, 0.0), entities.first.position
+  end
+
+  def test_vector_fields_ignore_extra_components_like_quake
+    entities = Quake::EntityParser.parse(<<~ENT)
+      {
+      "classname" "info_player_start"
+      "velocity" "1 2 3 4"
+      }
+    ENT
+
+    assert_equal Quake::Math::Vec3.new(1.0, 2.0, 3.0), entities.first.velocity
+  end
+
   def test_parses_multiple_entities
     entities = Quake::EntityParser.parse(<<~ENT)
       {

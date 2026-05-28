@@ -147,8 +147,8 @@ module Quake
 
     def parse_vec3(str)
       return nil unless str
-      parts = str.split.map(&:to_f)
-      return nil unless parts.size == 3
+      parts = str.split.first(3).map(&:to_f)
+      parts << 0.0 while parts.size < 3
       Math::Vec3.new(parts[0], parts[1], parts[2])
     end
 

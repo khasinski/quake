@@ -1605,6 +1605,37 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal "train_next: no next target", error.message
   end
 
+  def test_func_train_missing_quake_path_corner_errors_in_train_next
+    train = entity(
+      "classname" => "func_train",
+      "model" => "*1",
+      "target" => "missing_corner"
+    )
+
+    error = assert_raises(RuntimeError) do
+      Quake::Game::BrushEntities.new(
+        [train], level_with_model(size: Vec3.new(16.0, 16.0, 16.0)), {}
+      )
+    end
+
+    assert_equal "train_next: no next target", error.message
+  end
+
+  def test_misc_teleporttrain_missing_quake_path_corner_errors_in_train_next
+    train = entity(
+      "classname" => "misc_teleporttrain",
+      "target" => "missing_corner"
+    )
+
+    error = assert_raises(RuntimeError) do
+      Quake::Game::BrushEntities.new(
+        [train], level_with_model(size: Vec3.new(16.0, 16.0, 16.0)), {}
+      )
+    end
+
+    assert_equal "train_next: no next target", error.message
+  end
+
   def test_targeted_train_waits_until_triggered
     train = entity(
       "classname" => "func_train",

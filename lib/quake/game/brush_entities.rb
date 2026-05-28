@@ -602,7 +602,10 @@ module Quake
         ent.classname = "train"
 
         first = @target_map[ent.target]&.first
-        return unless first
+        unless first
+          start_train_next(ent) unless ent.targetname
+          return
+        end
 
         ent.position = first.position - model.mins
         ent.target = first.target
@@ -622,7 +625,10 @@ module Quake
         ent.instance_variable_set(:@avelocity, Math::Vec3.new(100.0, 200.0, 300.0))
 
         first = @target_map[ent.target]&.first
-        return unless first
+        unless first
+          start_train_next(ent) unless ent.targetname
+          return
+        end
 
         ent.position = first.position
         ent.target = first.target
@@ -930,7 +936,7 @@ module Quake
         raise "train_next: no next target" if ent.target.nil? || ent.target.empty?
 
         target = @target_map[ent.target]&.first
-        return unless target
+        raise "train_next: no next target" unless target
 
         ent.target = target.target
         raise "train_next: no next target" if ent.target.nil? || ent.target.empty?

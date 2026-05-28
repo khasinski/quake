@@ -127,7 +127,8 @@ module Quake
         # Pass 2: multiply lightmap on top
         GL.Enable(GL::BLEND)
         GL.BlendFunc(GL::ZERO, GL::SRC_COLOR) # dst = dst * src (multiply)
-        GL.DepthFunc(GL::EQUAL) # only write where geometry already drawn
+        GL.DepthMask(GL::FALSE)
+        GL.DepthFunc(GL::LEQUAL)
         GL.TexEnvi(GL::TEXTURE_ENV, GL::TEXTURE_ENV_MODE, GL::REPLACE)
 
         last_lm_tex = -1
@@ -153,6 +154,7 @@ module Quake
           end
         end
 
+        GL.DepthMask(GL::TRUE)
         GL.DepthFunc(GL::LESS)
         GL.Disable(GL::BLEND)
         GL.TexEnvi(GL::TEXTURE_ENV, GL::TEXTURE_ENV_MODE, GL::MODULATE)

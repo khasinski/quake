@@ -697,7 +697,7 @@ class WeaponDamageTest < Minitest::Test
 
     assert_equal 1, particles.bloods.size
     assert_vec3_in_delta Vec3.new(28.0, 0.0, 16.0), particles.bloods.first.fetch(:position)
-    assert_equal 1, particles.bloods.first.fetch(:count)
+    assert_equal 20, particles.bloods.first.fetch(:count)
   end
 
   def test_quad_powerup_multiplies_player_damage_by_four

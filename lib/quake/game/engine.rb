@@ -1481,7 +1481,7 @@ module Quake
           if ent.damageable?
             ent.instance_variable_set(:@axhitme, 1)
             damage_entity(ent, player_damage(event.damage), attacker: @player_state, inflictor: @player)
-            @particles&.blood(impact, count: 1)
+            @particles&.blood(impact, count: 20)
           else
             @sound_events&.on_player(:axe_wall_hit)
             @particles&.gunshot(impact, count: 3)

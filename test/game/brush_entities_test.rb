@@ -1965,8 +1965,9 @@ class BrushEntitiesTest < Minitest::Test
       [trigger, door], level_with_models(2, size: Vec3.new(16.0, 16.0, 16.0)),
       target_map([trigger, door])
     )
+    player = entity("classname" => "player")
 
-    assert brush.touch_trigger(trigger, activator: trigger)
+    assert brush.touch_trigger(trigger, activator: player)
 
     assert trigger.instance_variable_get(:@touch_disabled)
     refute trigger.instance_variable_get(:@removed)
@@ -2004,9 +2005,11 @@ class BrushEntitiesTest < Minitest::Test
   end
 
   def test_notouch_trigger_once_can_still_be_fired_by_use_targets
+    relay = entity("classname" => "trigger_relay", "target" => "once")
     trigger = entity(
       "classname" => "trigger_once",
       "model" => "*1",
+      "targetname" => "once",
       "target" => "door1",
       "spawnflags" => "1"
     )
@@ -2016,13 +2019,61 @@ class BrushEntitiesTest < Minitest::Test
       "targetname" => "door1"
     )
     brush = Quake::Game::BrushEntities.new(
-      [trigger, door], level_with_models(2, size: Vec3.new(16.0, 16.0, 16.0)),
-      target_map([trigger, door])
+      [relay, trigger, door], level_with_models(2, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([relay, trigger, door])
     )
 
-    assert brush.touch_trigger(trigger, activator: trigger)
+    brush.use_targets(relay, activator: relay)
 
     assert door.instance_variable_get(:@triggered)
+  end
+
+  def test_trigger_once_touch_ignores_non_player_like_quake_multi_touch
+    trigger = entity(
+      "classname" => "trigger_once",
+      "model" => "*1",
+      "target" => "door1"
+    )
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*2",
+      "targetname" => "door1"
+    )
+    monster = entity("classname" => "monster_army")
+    brush = Quake::Game::BrushEntities.new(
+      [trigger, door, monster], level_with_models(2, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger, door, monster])
+    )
+
+    refute brush.touch_trigger(trigger, activator: monster)
+
+    refute door.instance_variable_get(:@triggered)
+    refute trigger.instance_variable_get(:@touch_disabled)
+    refute trigger.instance_variable_get(:@removed)
+  end
+
+  def test_trigger_multiple_touch_ignores_non_player_like_quake_multi_touch
+    trigger = entity(
+      "classname" => "trigger_multiple",
+      "model" => "*1",
+      "target" => "door1"
+    )
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*2",
+      "targetname" => "door1"
+    )
+    monster = entity("classname" => "monster_army")
+    brush = Quake::Game::BrushEntities.new(
+      [trigger, door, monster], level_with_models(2, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger, door, monster])
+    )
+
+    refute brush.touch_trigger(trigger, activator: monster)
+
+    refute door.instance_variable_get(:@triggered)
+    assert_equal 0.0, trigger.think_time
+    refute trigger.instance_variable_get(:@touch_disabled)
   end
 
   def test_angled_trigger_requires_player_facing_quake_movedir
@@ -2128,8 +2179,9 @@ class BrushEntitiesTest < Minitest::Test
       [trigger], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
       target_map([trigger])
     )
+    player = entity("classname" => "player")
 
-    assert brush.touch_trigger(trigger, activator: trigger)
+    assert brush.touch_trigger(trigger, activator: player)
 
     assert_in_delta 0.2, trigger.think_time
     refute trigger.instance_variable_get(:@touch_disabled)
@@ -2159,8 +2211,9 @@ class BrushEntitiesTest < Minitest::Test
       [trigger], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)), {},
       sound_events: sound_events
     )
+    player = entity("classname" => "player")
 
-    assert brush.touch_trigger(trigger, activator: trigger)
+    assert brush.touch_trigger(trigger, activator: player)
 
     assert_equal ["misc/trigger1.wav"], sound_events.trigger_sounds
   end
@@ -2181,8 +2234,9 @@ class BrushEntitiesTest < Minitest::Test
       [trigger], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)), {},
       sound_events: sound_events
     )
+    player = entity("classname" => "player")
 
-    assert brush.touch_trigger(trigger, activator: trigger)
+    assert brush.touch_trigger(trigger, activator: player)
 
     assert_equal ["misc/talk.wav"], sound_events.trigger_sounds
   end
@@ -2246,8 +2300,9 @@ class BrushEntitiesTest < Minitest::Test
       [trigger], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
       target_map([trigger])
     )
+    player = entity("classname" => "player")
 
-    assert brush.touch_trigger(trigger, activator: trigger)
+    assert brush.touch_trigger(trigger, activator: player)
 
     assert_in_delta 0.2, trigger.think_time
     refute trigger.instance_variable_get(:@touch_disabled)
@@ -2269,11 +2324,12 @@ class BrushEntitiesTest < Minitest::Test
       [trigger, door], level_with_models(2, size: Vec3.new(16.0, 16.0, 16.0)),
       target_map([trigger, door])
     )
+    player = entity("classname" => "player")
 
-    assert brush.touch_trigger(trigger, activator: trigger)
+    assert brush.touch_trigger(trigger, activator: player)
     door.instance_variable_set(:@triggered, false)
 
-    refute brush.touch_trigger(trigger, activator: trigger)
+    refute brush.touch_trigger(trigger, activator: player)
 
     refute door.instance_variable_get(:@triggered)
     assert_in_delta 1.0, trigger.think_time
@@ -2295,8 +2351,9 @@ class BrushEntitiesTest < Minitest::Test
       [trigger, door], level_with_models(2, size: Vec3.new(16.0, 16.0, 16.0)),
       target_map([trigger, door])
     )
+    player = entity("classname" => "player")
 
-    assert brush.touch_trigger(trigger, activator: trigger)
+    assert brush.touch_trigger(trigger, activator: player)
 
     assert door.instance_variable_get(:@triggered)
     assert trigger.instance_variable_get(:@touch_disabled)

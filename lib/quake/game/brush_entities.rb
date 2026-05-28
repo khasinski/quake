@@ -180,25 +180,15 @@ module Quake
 
         case ent.classname
         when "trigger_once"
-          ent.instance_variable_set(:@takedamage, 0)
-          play_trigger_sound(ent)
-          use_targets(ent, activator: activator)
-          ent.instance_variable_set(:@touch_disabled, true)
-          schedule_remove(ent, 0.1)
-          true
+          return false unless activator&.classname == "player"
+
+          activate_multi_trigger(ent, activator: activator)
         when "trigger_secret"
           touch_secret_trigger(ent, activator: activator)
         when "trigger_multiple"
-          ent.instance_variable_set(:@takedamage, 0)
-          play_trigger_sound(ent)
-          use_targets(ent, activator: activator)
-          if ent.wait.negative?
-            ent.instance_variable_set(:@touch_disabled, true)
-            schedule_remove(ent, 0.1)
-          else
-            ent.think_time = ent.wait.positive? ? ent.wait : 0.2
-          end
-          true
+          return false unless activator&.classname == "player"
+
+          activate_multi_trigger(ent, activator: activator)
         when "trigger_onlyregistered"
           touch_onlyregistered(ent, activator: activator)
         when "trigger_monsterjump"
@@ -228,11 +218,26 @@ module Quake
         return true if ent.health.positive?
 
         ent.health = -99.0 if ent.health < -99.0
-        touch_trigger(ent, activator: activator || ent)
+        activate_multi_trigger(ent, activator: activator || ent)
         true
       end
 
       private
+
+      def activate_multi_trigger(ent, activator:)
+        return touch_secret_trigger(ent, activator: activator) if ent.classname == "trigger_secret"
+
+        ent.instance_variable_set(:@takedamage, 0)
+        play_trigger_sound(ent)
+        use_targets(ent, activator: activator)
+        if ent.wait.negative?
+          ent.instance_variable_set(:@touch_disabled, true)
+          schedule_remove(ent, 0.1)
+        else
+          ent.think_time = ent.wait.positive? ? ent.wait : 0.2
+        end
+        true
+      end
 
       def init_point_trigger(ent)
         case ent.classname
@@ -1649,7 +1654,7 @@ module Quake
           end
 
           if multi_trigger?(ent)
-            touch_trigger(ent, activator: activator)
+            activate_multi_trigger(ent, activator: activator)
             next
           end
 

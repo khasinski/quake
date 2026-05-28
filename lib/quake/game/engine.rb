@@ -26,6 +26,16 @@ module Quake
         item_artifact_invisibility item_artifact_super_damage
       ].freeze
 
+      ITEM_WIDE_BOUNDS_CLASSNAMES = %w[
+        item_health item_shells item_spikes item_rockets item_cells item_weapon
+      ].freeze
+
+      ITEM_TALL_BOUNDS_CLASSNAMES = %w[
+        item_armor1 item_armor2 item_armorInv
+        weapon_supershotgun weapon_nailgun weapon_supernailgun
+        weapon_grenadelauncher weapon_rocketlauncher weapon_lightning
+      ].freeze
+
       attr_reader :pak, :palette, :wad, :window, :level, :entities,
                   :player, :player_state, :camera,
                   :viewmodel, :hud, :particles, :sound_events,
@@ -958,8 +968,21 @@ module Quake
       end
 
       def setup_start_item(ent)
+        mins, maxs = start_item_bounds(ent.classname)
+        ent.instance_variable_set(:@mins, mins)
+        ent.instance_variable_set(:@maxs, maxs)
         ent.think_time = (@game_time || 0.0) + 0.2
         ent.instance_variable_set(:@think, :place_item)
+      end
+
+      def start_item_bounds(classname)
+        if ITEM_WIDE_BOUNDS_CLASSNAMES.include?(classname)
+          [Math::Vec3::ORIGIN, Math::Vec3.new(32.0, 32.0, 56.0)]
+        elsif ITEM_TALL_BOUNDS_CLASSNAMES.include?(classname)
+          [Math::Vec3.new(-16.0, -16.0, 0.0), Math::Vec3.new(16.0, 16.0, 56.0)]
+        else
+          [Math::Vec3.new(-16.0, -16.0, -24.0), Math::Vec3.new(16.0, 16.0, 32.0)]
+        end
       end
 
       def update_start_items

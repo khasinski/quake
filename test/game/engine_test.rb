@@ -361,16 +361,25 @@ class EngineTest < Minitest::Test
     health = Quake::Entity.new("classname" => "item_health")
     armor = Quake::Entity.new("classname" => "item_armor1")
     weapon = Quake::Entity.new("classname" => "weapon_nailgun")
+    key = Quake::Entity.new("classname" => "item_key1")
     backpack = Quake::Entity.new("classname" => "item_backpack")
     engine.instance_variable_set(:@game_time, 3.0)
-    engine.instance_variable_set(:@entities, [health, armor, weapon, backpack])
+    engine.instance_variable_set(:@entities, [health, armor, weapon, key, backpack])
 
     engine.send(:setup_misc_entities)
 
-    [health, armor, weapon].each do |ent|
+    [health, armor, weapon, key].each do |ent|
       assert_equal 3.2, ent.think_time
       assert_equal :place_item, ent.instance_variable_get(:@think)
     end
+    assert_equal Quake::Math::Vec3::ORIGIN, health.instance_variable_get(:@mins)
+    assert_equal Quake::Math::Vec3.new(32.0, 32.0, 56.0), health.instance_variable_get(:@maxs)
+    assert_equal Quake::Math::Vec3.new(-16.0, -16.0, 0.0), armor.instance_variable_get(:@mins)
+    assert_equal Quake::Math::Vec3.new(16.0, 16.0, 56.0), armor.instance_variable_get(:@maxs)
+    assert_equal Quake::Math::Vec3.new(-16.0, -16.0, 0.0), weapon.instance_variable_get(:@mins)
+    assert_equal Quake::Math::Vec3.new(16.0, 16.0, 56.0), weapon.instance_variable_get(:@maxs)
+    assert_equal Quake::Math::Vec3.new(-16.0, -16.0, -24.0), key.instance_variable_get(:@mins)
+    assert_equal Quake::Math::Vec3.new(16.0, 16.0, 32.0), key.instance_variable_get(:@maxs)
     assert_equal 0.0, backpack.think_time
     assert_nil backpack.instance_variable_get(:@think)
   end

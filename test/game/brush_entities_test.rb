@@ -2775,6 +2775,7 @@ class BrushEntitiesTest < Minitest::Test
     assert brush.touch_trigger(trigger, activator: player)
 
     assert_in_delta 0.2, trigger.think_time
+    assert_equal :multi_wait, trigger.instance_variable_get(:@think)
     refute trigger.instance_variable_get(:@touch_disabled)
   end
 

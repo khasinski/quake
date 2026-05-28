@@ -235,6 +235,7 @@ module Quake
           ent.instance_variable_set(:@touch_disabled, true)
           schedule_remove(ent, 0.1)
         else
+          ent.instance_variable_set(:@think, :multi_wait)
           ent.think_time = ent.wait.positive? ? ent.wait : 0.2
         end
         true

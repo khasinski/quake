@@ -3866,7 +3866,9 @@ class EngineTest < Minitest::Test
       @entity_particle_calls << { position: position, time: time }
     end
 
-    def render; end
+    def render(camera: nil)
+      @render_camera = camera
+    end
   end
 
   class RecordingBrushGame

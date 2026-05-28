@@ -51,6 +51,73 @@ class GLParticlesTest < Minitest::Test
     assert_equal 800.0, Quake::Renderer::GLParticles::GRAVITY
   end
 
+  def test_particle_dot_texture_matches_glquake_alpha_mask
+    particles = Quake::Renderer::GLParticles.new(@palette)
+    rgba = particles.send(:particle_texture_rgba).unpack("C*")
+    alpha = rgba.each_slice(4).map(&:last)
+
+    assert_equal 64, alpha.size
+    assert_equal [
+      0, 255, 255, 0, 0, 0, 0, 0,
+      255, 255, 255, 255, 0, 0, 0, 0,
+      255, 255, 255, 255, 0, 0, 0, 0,
+      0, 255, 255, 0, 0, 0, 0, 0
+    ], alpha.first(32)
+    assert_equal [255, 255, 255], rgba.first(3)
+  end
+
+  def test_render_draws_glquake_textured_triangle_scaled_by_view_distance
+    particles = Quake::Renderer::GLParticles.new(@palette)
+    particle = Quake::Renderer::GLParticles::Particle.new(
+      100.0, 2.0, 3.0, 0.0, 0.0, 0.0,
+      0.25, 0.5, 0.75, 1.0,
+      1.0, 0.0, nil, 0.0
+    )
+    particles.instance_variable_get(:@particles) << particle
+    camera = ParticleCamera.new(
+      Vec3::ORIGIN,
+      Vec3.new(1.0, 0.0, 0.0),
+      Vec3.new(0.0, -1.0, 0.0),
+      Vec3.new(0.0, 0.0, 1.0)
+    )
+    vertices = []
+    texcoords = []
+    calls = []
+
+    stub_gl_methods(
+      GenTextures: ->(_count, buf) { buf.replace([77].pack("V")) },
+      BindTexture: ->(_target, texture) { calls << [:bind, texture] },
+      TexImage2D: ->(*_args) {},
+      TexParameteri: ->(*_args) {},
+      Enable: ->(cap) { calls << [:enable, cap] },
+      TexEnvi: ->(_target, _name, param) { calls << [:texenv, param] },
+      BlendFunc: ->(*_args) {},
+      Begin: ->(mode) { calls << [:begin, mode] },
+      Color3f: ->(r, g, b) { calls << [:color, r, g, b] },
+      TexCoord2f: ->(s, t) { texcoords << [s, t] },
+      Vertex3f: ->(x, y, z) { vertices << [x, y, z] },
+      End: -> { calls << :end },
+      Disable: ->(cap) { calls << [:disable, cap] }
+    ) do
+      particles.render(camera: camera)
+    end
+
+    assert_includes calls, [:bind, 77]
+    assert_includes calls, [:texenv, GL::MODULATE]
+    assert_includes calls, [:begin, GL::TRIANGLES]
+    assert_includes calls, [:color, 0.25, 0.5, 0.75]
+    assert_equal [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]], texcoords
+    expected_vertices = [
+      [100.0, 2.0, 3.0],
+      [100.0, 2.0, 5.1],
+      [100.0, -0.1, 3.0]
+    ]
+    expected_vertices.zip(vertices).each do |expected, actual|
+      expected.zip(actual).each { |expected_coord, actual_coord| assert_in_delta expected_coord, actual_coord }
+    end
+    assert_includes calls, [:texenv, GL::REPLACE]
+  end
+
   def test_fire_particles_use_quake_ramp3_and_time1_rate
     particles = Quake::Renderer::GLParticles.new(@palette)
     particle = Quake::Renderer::GLParticles::Particle.new(
@@ -485,5 +552,26 @@ class GLParticlesTest < Minitest::Test
     assert_in_delta 0.0, particle.vx
     assert_in_delta 0.0, particle.vy
     assert_in_delta 10.0, particle.vz
+  end
+
+  ParticleCamera = Struct.new(:position, :forward, :right, :up)
+
+  def stub_gl_methods(methods)
+    gl_singleton = GL.singleton_class
+    originals = {}
+    methods.each do |name, replacement|
+      originals[name] = GL.method(name) if GL.respond_to?(name)
+      gl_singleton.define_method(name, &replacement)
+    end
+    yield
+  ensure
+    methods.each_key do |name|
+      if originals[name]
+        original = originals[name]
+        gl_singleton.define_method(name) { |*args| original.call(*args) }
+      else
+        gl_singleton.remove_method(name)
+      end
+    end
   end
 end

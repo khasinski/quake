@@ -6,11 +6,25 @@ require_relative "gl_alias_model"
 module Quake
   module Renderer
     # Simple particle system for visual effects.
-    # Particles are rendered as GL_POINTS with depth test enabled.
-    # Matches Quake's R_DrawParticles (gl_rpart.c).
+    # Matches Quake's GL R_DrawParticles (r_part.c).
     class GLParticles
       GRAVITY = 800.0
       MAX_PARTICLES = 2048
+      PARTICLE_TEXTURE_SIZE = 8
+      PARTICLE_BILLBOARD_SIZE = 1.5
+      PARTICLE_SCALE_DISTANCE = 20.0
+      PARTICLE_SCALE_FACTOR = 0.004
+
+      DOT_TEXTURE = [
+        [0, 1, 1, 0, 0, 0, 0, 0],
+        [1, 1, 1, 1, 0, 0, 0, 0],
+        [1, 1, 1, 1, 0, 0, 0, 0],
+        [0, 1, 1, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0]
+      ].freeze
 
       # Quake ramp tables for color animation (palette indices)
       RAMP1 = [0x6f, 0x6d, 0x6b, 0x69, 0x67, 0x65, 0x63, 0x61].freeze
@@ -57,24 +71,37 @@ module Quake
         end
       end
 
-      def render
+      def render(camera: nil)
         return if @particles.empty?
 
-        GL.Disable(GL::TEXTURE_2D)
-        GL.Enable(GL::BLEND)
-        GL.BlendFunc(GL::SRC_ALPHA, GL::ONE_MINUS_SRC_ALPHA)
-        GL.PointSize(2.0)
+        upload_particle_texture unless @particle_texture
+        view_origin = camera&.position || Math::Vec3::ORIGIN
+        view_forward = camera&.forward || Math::Vec3.new(1.0, 0.0, 0.0)
+        up = (camera&.up || Math::Vec3.new(0.0, 0.0, 1.0)) * PARTICLE_BILLBOARD_SIZE
+        right = (camera&.right || Math::Vec3.new(0.0, -1.0, 0.0)) * PARTICLE_BILLBOARD_SIZE
 
-        GL.Begin(GL::POINTS)
+        GL.Enable(GL::TEXTURE_2D)
+        GL.BindTexture(GL::TEXTURE_2D, @particle_texture)
+        GL.Enable(GL::BLEND)
+        GL.TexEnvi(GL::TEXTURE_ENV, GL::TEXTURE_ENV_MODE, GL::MODULATE)
+        GL.BlendFunc(GL::SRC_ALPHA, GL::ONE_MINUS_SRC_ALPHA)
+
+        GL.Begin(GL::TRIANGLES)
         @particles.each do |p|
-          GL.Color4f(p.r, p.g, p.b, p.a)
+          scale = particle_scale(p, view_origin, view_forward)
+          GL.Color3f(p.r, p.g, p.b)
+          GL.TexCoord2f(0.0, 0.0)
           GL.Vertex3f(p.x, p.y, p.z)
+          GL.TexCoord2f(1.0, 0.0)
+          GL.Vertex3f(p.x + up.x * scale, p.y + up.y * scale, p.z + up.z * scale)
+          GL.TexCoord2f(0.0, 1.0)
+          GL.Vertex3f(p.x + right.x * scale, p.y + right.y * scale, p.z + right.z * scale)
         end
         GL.End
 
-        GL.PointSize(1.0)
         GL.Disable(GL::BLEND)
-        GL.Color4f(1.0, 1.0, 1.0, 1.0)
+        GL.TexEnvi(GL::TEXTURE_ENV, GL::TEXTURE_ENV_MODE, GL::REPLACE)
+        GL.Color3f(1.0, 1.0, 1.0)
       end
 
       # Quake R_EntityParticles: EF_BRIGHTFIELD particles orbit each alias normal.
@@ -304,6 +331,36 @@ module Quake
       end
 
       private
+
+      def upload_particle_texture
+        buf = "\0" * 4
+        GL.GenTextures(1, buf)
+        @particle_texture = buf.unpack1("V")
+
+        GL.BindTexture(GL::TEXTURE_2D, @particle_texture)
+        GL.TexImage2D(GL::TEXTURE_2D, 0, GL::RGBA,
+                      PARTICLE_TEXTURE_SIZE, PARTICLE_TEXTURE_SIZE, 0,
+                      GL::RGBA, GL::UNSIGNED_BYTE, particle_texture_rgba)
+        GL.TexParameteri(GL::TEXTURE_2D, GL::TEXTURE_MIN_FILTER, GL::LINEAR)
+        GL.TexParameteri(GL::TEXTURE_2D, GL::TEXTURE_MAG_FILTER, GL::LINEAR)
+      end
+
+      def particle_texture_rgba
+        DOT_TEXTURE.flat_map.with_index do |row, y|
+          row.flat_map.with_index do |_value, x|
+            [255, 255, 255, DOT_TEXTURE[x][y] * 255]
+          end
+        end.pack("C*")
+      end
+
+      def particle_scale(particle, view_origin, view_forward)
+        distance = (particle.x - view_origin.x) * view_forward.x +
+                   (particle.y - view_origin.y) * view_forward.y +
+                   (particle.z - view_origin.z) * view_forward.z
+        return 1.0 if distance < PARTICLE_SCALE_DISTANCE
+
+        1.0 + distance * PARTICLE_SCALE_FACTOR
+      end
 
       def emit_explosion_particle(pos, index:)
         ramp = (rand * 4).to_i

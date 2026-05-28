@@ -307,7 +307,7 @@ module Quake
 
         render_projectiles
         render_temp_beams
-        @particles&.render
+        @particles&.render(camera: @camera)
         render_viewmodel
         @view_blend&.render(current_view_blend)
         @hud&.render(@player_state, time: @game_time)

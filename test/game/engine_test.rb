@@ -279,16 +279,20 @@ class EngineTest < Minitest::Test
     end
   end
 
-  def test_setup_misc_entities_records_quake_armor_touch_callback
+  def test_setup_misc_entities_applies_quake_armor_spawn_fields
     engine = Quake::Game::Engine.allocate
-    armors = %w[item_armor1 item_armor2 item_armorInv].map do |classname|
-      Quake::Entity.new("classname" => classname)
-    end
-    engine.instance_variable_set(:@entities, armors)
+    armors = {
+      Quake::Entity.new("classname" => "item_armor1", "model" => "progs/stale.mdl", "skin" => "9") => 0,
+      Quake::Entity.new("classname" => "item_armor2", "model" => "progs/stale.mdl", "skin" => "9") => 1,
+      Quake::Entity.new("classname" => "item_armorInv", "model" => "progs/stale.mdl", "skin" => "9") => 2
+    }
+    engine.instance_variable_set(:@entities, armors.keys)
 
     engine.send(:setup_misc_entities)
 
-    armors.each do |armor|
+    armors.each do |armor, skin|
+      assert_equal "progs/armor.mdl", armor["model"]
+      assert_equal skin, armor.skin
       assert_equal :armor_touch, armor.instance_variable_get(:@touch)
     end
   end

@@ -1075,7 +1075,19 @@ module Quake
       end
 
       def setup_armor_item(ent)
+        armor = armor_spawn_fields(ent.classname)
+        ent.properties["model"] = armor[:model]
+        ent.skin = armor[:skin]
         ent.instance_variable_set(:@touch, :armor_touch)
+      end
+
+      def armor_spawn_fields(classname)
+        skin = case classname
+               when "item_armor2" then 1
+               when "item_armorInv" then 2
+               else 0
+               end
+        { model: "progs/armor.mdl", skin: skin }
       end
 
       def health_spawn_fields(ent)

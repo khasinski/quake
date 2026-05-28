@@ -75,6 +75,19 @@ class ItemPickupsTest < Minitest::Test
     refute pickups.picked_up?(ent)
   end
 
+  def test_removed_quake_item_cannot_be_picked_up
+    ent = make_entity("item_backpack", Vec3.new(0.0, 0.0, 0.0), "ammo_shells" => "20")
+    ent.instance_variable_set(:@solid, 1)
+    ent.instance_variable_set(:@removed, true)
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+
+    assert_empty events
+    refute pickups.picked_up?(ent)
+    assert_equal 25, @ps.ammo[:shells]
+  end
+
   def test_megahealth_waits_for_quake_rot_before_regen_delay
     ent = make_entity("item_health", Vec3.new(0.0, 0.0, 0.0), "spawnflags" => "2")
     pickups = Quake::Game::ItemPickups.new([ent])

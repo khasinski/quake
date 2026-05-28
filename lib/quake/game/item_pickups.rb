@@ -117,6 +117,7 @@ module Quake
         events = []
 
         @item_entities.each do |ent|
+          next if ent.removed?
           next if @picked_up.include?(ent.object_id)
           next if ent.instance_variable_get(:@solid) == 0
 

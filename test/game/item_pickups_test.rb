@@ -37,6 +37,23 @@ class ItemPickupsTest < Minitest::Test
     assert_equal "maps/b_bh25.bsp", ent.instance_variable_get(:@mdl)
   end
 
+  def test_health_pickup_in_quake_deathmatch_two_does_not_respawn
+    ent = make_entity("item_health", Vec3.new(0.0, 0.0, 0.0), "model" => "maps/b_bh25.bsp")
+    ent.instance_variable_set(:@solid, 1)
+    pickups = Quake::Game::ItemPickups.new([ent], deathmatch: 2)
+
+    @ps.health = 75
+    pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 4.0)
+    events = pickups.update(100.0, player_state: @ps)
+
+    assert_empty events
+    assert pickups.picked_up?(ent)
+    assert_equal "", ent["model"]
+    assert_equal 0, ent.instance_variable_get(:@solid)
+    assert_equal 0.0, ent.think_time
+    assert_nil ent.instance_variable_get(:@think)
+  end
+
   def test_quake_sub_regen_restores_item_model_and_trigger_solidity
     ent = make_entity("item_shells", Vec3.new(0.0, 0.0, 0.0))
     pickups = Quake::Game::ItemPickups.new([ent])
@@ -107,6 +124,20 @@ class ItemPickupsTest < Minitest::Test
     pickups.update(8.0, player_state: @ps)
     assert_equal :sub_regen, ent.instance_variable_get(:@think)
     assert_equal 28.0, ent.think_time
+  end
+
+  def test_megahealth_rot_in_quake_deathmatch_two_does_not_respawn
+    ent = make_entity("item_health", Vec3.new(0.0, 0.0, 0.0), "spawnflags" => "2")
+    pickups = Quake::Game::ItemPickups.new([ent], deathmatch: 2)
+
+    pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 2.0)
+    @ps.health = 100
+    events = pickups.update(7.0, player_state: @ps)
+
+    assert_empty events
+    assert pickups.picked_up?(ent)
+    assert_nil ent.instance_variable_get(:@think)
+    assert_equal 0.0, ent.think_time
   end
 
   def test_megahealth_rot_uses_quake_owner_when_player_state_not_passed
@@ -253,6 +284,22 @@ class ItemPickupsTest < Minitest::Test
     assert_equal :sub_regen, ent.instance_variable_get(:@think)
   end
 
+  def test_armor_pickup_in_quake_deathmatch_two_does_not_respawn
+    ent = make_entity("item_armor2", Vec3.new(0.0, 0.0, 0.0), "model" => "progs/armor.mdl")
+    ent.instance_variable_set(:@solid, 1)
+    pickups = Quake::Game::ItemPickups.new([ent], deathmatch: 2)
+
+    pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 7.0)
+    events = pickups.update(100.0, player_state: @ps)
+
+    assert_empty events
+    assert pickups.picked_up?(ent)
+    assert_equal "", ent["model"]
+    assert_equal 0, ent.instance_variable_get(:@solid)
+    assert_equal 0.0, ent.think_time
+    assert_nil ent.instance_variable_get(:@think)
+  end
+
   def test_pickup_ammo
     ent = make_entity("item_shells", Vec3.new(0.0, 0.0, 0.0))
     pickups = Quake::Game::ItemPickups.new([ent])
@@ -367,6 +414,22 @@ class ItemPickupsTest < Minitest::Test
     assert_equal "maps/b_nail0.bsp", ent.instance_variable_get(:@mdl)
     assert_equal 37.0, ent.think_time
     assert_equal :sub_regen, ent.instance_variable_get(:@think)
+  end
+
+  def test_ammo_pickup_in_quake_deathmatch_two_does_not_respawn
+    ent = make_entity("item_spikes", Vec3.new(0.0, 0.0, 0.0), "model" => "maps/b_nail0.bsp")
+    ent.instance_variable_set(:@solid, 1)
+    pickups = Quake::Game::ItemPickups.new([ent], deathmatch: 2)
+
+    pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 7.0)
+    events = pickups.update(100.0, player_state: @ps)
+
+    assert_empty events
+    assert pickups.picked_up?(ent)
+    assert_equal "", ent["model"]
+    assert_equal 0, ent.instance_variable_get(:@solid)
+    assert_equal 0.0, ent.think_time
+    assert_nil ent.instance_variable_get(:@think)
   end
 
   def test_ammo_pickup_uses_quake_deathmatch_three_fast_respawn

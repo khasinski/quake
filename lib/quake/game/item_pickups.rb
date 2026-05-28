@@ -216,8 +216,13 @@ module Quake
           owner.health -= 1
           ent.think_time = game_time.to_f + 1.0
         else
-          ent.instance_variable_set(:@think, :sub_regen)
-          ent.think_time = game_time.to_f + 20.0
+          if silly_old_deathmatch?
+            ent.instance_variable_set(:@think, nil)
+            ent.think_time = 0.0
+          else
+            ent.instance_variable_set(:@think, :sub_regen)
+            ent.think_time = game_time.to_f + 20.0
+          end
         end
       end
 
@@ -235,11 +240,17 @@ module Quake
           if health_mega?(ent)
             [5.0, :item_megahealth_rot]
           else
+            return [nil, nil] if silly_old_deathmatch?
+
             [20.0, :sub_regen]
           end
         when :armor
+          return [nil, nil] if silly_old_deathmatch?
+
           [20.0, :sub_regen]
         when :ammo, :legacy_weapon_ammo
+          return [nil, nil] if silly_old_deathmatch?
+
           [deathmatch_fast_ammo_respawn? ? 15.0 : 30.0, :sub_regen]
         when :weapon
           [30.0, :sub_regen]
@@ -254,6 +265,10 @@ module Quake
 
       def deathmatch_fast_ammo_respawn?
         @deathmatch == 3 || @deathmatch == 5
+      end
+
+      def silly_old_deathmatch?
+        @deathmatch == 2
       end
 
       def leave_weapon_pickup?(defn)

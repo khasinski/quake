@@ -310,7 +310,7 @@ module Quake
         @particles&.render
         @viewmodel&.render(viewmodel_camera, @window.aspect_ratio, visible: viewmodel_visible?)
         @view_blend&.render(current_view_blend)
-        @hud&.render(@player_state)
+        @hud&.render(@player_state, time: @game_time)
       end
 
       def swap_buffers

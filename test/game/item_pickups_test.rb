@@ -372,12 +372,13 @@ class ItemPickupsTest < Minitest::Test
     ent = make_entity("weapon_nailgun", Vec3.new(0.0, 0.0, 0.0))
     pickups = Quake::Game::ItemPickups.new([ent])
 
-    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 12.5)
     assert_equal 1, events.size
     assert_equal :weapon, events[0][:type]
     assert_includes @ps.weapons_owned, :nailgun
     assert_equal :nailgun, @ps.current_weapon
     assert_equal 30, @ps.ammo[:nails]
+    assert_equal 12.5, @ps.weapon_gettime[2]
   end
 
   def test_weapon_pickup_uses_quake_thirty_second_regen_delay

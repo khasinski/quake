@@ -3755,7 +3755,7 @@ class EngineTest < Minitest::Test
       @log = log
     end
 
-    def render(_player_state)
+    def render(_player_state, time: nil)
       @log << :hud
     end
   end

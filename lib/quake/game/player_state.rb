@@ -48,6 +48,15 @@ module Quake
       FL_CLIENT = 8
       FL_GODMODE = 64
       FL_JUMPRELEASED = 4096
+      WEAPON_ITEM_INDEX = {
+        shotgun: 0,
+        super_shotgun: 1,
+        nailgun: 2,
+        super_nailgun: 3,
+        grenade_launcher: 4,
+        rocket_launcher: 5,
+        lightning_gun: 6
+      }.freeze
 
       # QuakeC weapons.qc/player.qc weapon fire parameters.
       WEAPON_FIRE = {
@@ -156,7 +165,7 @@ module Quake
       attr_accessor :health, :armor, :armor_type, :current_weapon, :flags, :deathtype,
                     :deadflag, :view_offset, :weapon_model
       attr_reader :ammo, :weapons_owned, :keys_owned, :serverflags, :powerup_finished,
-                  :powerup_warning_time, :megahealth_rot_time, :effects
+                  :powerup_warning_time, :megahealth_rot_time, :effects, :weapon_gettime
 
       def initialize
         @health = 100
@@ -170,6 +179,7 @@ module Quake
         @ammo = { shells: 25, nails: 0, rockets: 0, cells: 0 }
         @powerup_finished = {}
         @powerup_warning_time = {}
+        @weapon_gettime = {}
         @megahealth_rot_time = nil
         @effects = 0
         @deathtype = ""
@@ -453,6 +463,7 @@ module Quake
         @deadflag = DEAD_NO
         @view_offset = DEFAULT_VIEW_OFFSET
         @weapon_model = nil
+        @weapon_gettime.clear
         clear_temporary_powerups
       end
 
@@ -530,7 +541,7 @@ module Quake
         true
       end
 
-      def add_backpack(ammo:, weapon: nil, water_level: 0)
+      def add_backpack(ammo:, weapon: nil, water_level: 0, game_time: nil)
         return false unless alive?
 
         ammo.each do |type, amount|
@@ -539,17 +550,19 @@ module Quake
 
         if weapon
           current = @current_weapon
-          give_weapon(weapon)
+          give_weapon(weapon, game_time: game_time)
           @current_weapon = current if weapon == :lightning_gun && water_level.positive?
         end
         true
       end
 
       # Give weapon, returns true if Quake weapon_touch accepts the pickup.
-      def give_weapon(weapon, ammo_type: nil, ammo_amount: 0, water_level: 0)
+      def give_weapon(weapon, ammo_type: nil, ammo_amount: 0, water_level: 0, game_time: nil)
         return false unless alive?
 
+        had_weapon = @weapons_owned.include?(weapon)
         @weapons_owned.add(weapon)
+        record_weapon_gettime(weapon, game_time) unless had_weapon
 
         add_ammo(ammo_type, ammo_amount) if ammo_type && ammo_amount > 0
 
@@ -562,6 +575,13 @@ module Quake
 
       def weapon_pickup_rank(weapon)
         WEAPON_PICKUP_RANK.fetch(weapon, 7)
+      end
+
+      def record_weapon_gettime(weapon, game_time)
+        index = WEAPON_ITEM_INDEX[weapon]
+        return unless index && game_time
+
+        @weapon_gettime[index] = game_time.to_f
       end
     end
   end

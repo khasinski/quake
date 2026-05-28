@@ -275,7 +275,8 @@ module Quake
           ps.give_weapon(defn[:weapon],
                          ammo_type: defn[:ammo_type],
                          ammo_amount: defn[:ammo_amount],
-                         water_level: water_level)
+                         water_level: water_level,
+                         game_time: game_time)
 
         when :powerup
           ps.add_powerup(powerup_type(defn, ent), game_time: game_time, finish_time: powerup_finish_time(ent))
@@ -289,7 +290,12 @@ module Quake
           picked
 
         when :backpack
-          ps.add_backpack(ammo: backpack_ammo(ent), weapon: backpack_weapon(ent), water_level: water_level)
+          ps.add_backpack(
+            ammo: backpack_ammo(ent),
+            weapon: backpack_weapon(ent),
+            water_level: water_level,
+            game_time: game_time
+          )
         else
           false
         end

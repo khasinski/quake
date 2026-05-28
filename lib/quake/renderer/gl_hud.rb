@@ -15,6 +15,15 @@ module Quake
       VIRTUAL_HEIGHT = 200
       SBAR_HEIGHT    = 24  # status bar height
       DIGIT_WIDTH    = 24  # big number digit width
+      WEAPON_ICONS = [
+        [:shotgun, "shotgun"],
+        [:super_shotgun, "sshotgun"],
+        [:nailgun, "nailgun"],
+        [:super_nailgun, "snailgun"],
+        [:grenade_launcher, "rlaunch"],
+        [:rocket_launcher, "srlaunch"],
+        [:lightning_gun, "lightng"]
+      ].freeze
 
       def initialize(wad, palette, screen_width, screen_height)
         @wad = wad
@@ -26,7 +35,7 @@ module Quake
         upload_hud_graphics
       end
 
-      def render(player_state)
+      def render(player_state, time: 0.0)
         setup_ortho
 
         GL.Enable(GL::TEXTURE_2D)
@@ -35,7 +44,7 @@ module Quake
         GL.Disable(GL::DEPTH_TEST)
         GL.Color4f(1.0, 1.0, 1.0, 1.0)
 
-        draw_sbar(player_state)
+        draw_sbar(player_state, time: time)
 
         GL.Enable(GL::DEPTH_TEST)
         GL.Disable(GL::BLEND)
@@ -84,7 +93,9 @@ module Quake
         GL.End
       end
 
-      def draw_sbar(ps)
+      def draw_sbar(ps, time: 0.0)
+        draw_inventory(ps, time: time)
+
         # Sbar sits at the very bottom of the screen
         sbar_y = 0
 
@@ -117,6 +128,25 @@ module Quake
         # Ammo count (x=248, 3 digits)
         ammo = ps.current_ammo_count
         draw_num(248, sbar_y, ammo, 3, ammo && ammo <= 10) if ammo
+      end
+
+      def draw_inventory(ps, time: 0.0)
+        WEAPON_ICONS.each_with_index do |(weapon, icon), index|
+          next unless ps.weapons_owned.include?(weapon)
+
+          variant = weapon_flash_variant(ps, weapon, index, time)
+          draw_pic(index * 24, SBAR_HEIGHT, "#{variant}_#{icon}")
+        end
+      end
+
+      def weapon_flash_variant(ps, weapon, index, time)
+        gettime = ps.weapon_gettime[index].to_f
+        flashon = ((time.to_f - gettime) * 10.0).to_i
+        if gettime.positive? && flashon < 10
+          return "inva#{(flashon % 5) + 1}"
+        end
+
+        ps.current_weapon == weapon ? "inv2" : "inv"
       end
 
       # Draw a right-justified number using big digit graphics.
@@ -195,6 +225,12 @@ module Quake
         upload_wad_pic("sb_nails")
         upload_wad_pic("sb_rocket")
         upload_wad_pic("sb_cells")
+
+        WEAPON_ICONS.each do |_weapon, icon|
+          upload_wad_pic("inv_#{icon}")
+          upload_wad_pic("inv2_#{icon}")
+          (1..5).each { |i| upload_wad_pic("inva#{i}_#{icon}") }
+        end
 
         count = @textures.size
         puts "Loaded #{count} HUD graphics from WAD"

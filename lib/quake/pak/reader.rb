@@ -40,7 +40,7 @@ module Quake
       def parse_header
         header = @io.read(HEADER_SIZE)
         magic, dirofs, dirlen = header.unpack("a4V2")
-        raise "Not a PAK file: #{magic.inspect}" unless magic == MAGIC
+        raise "#{@path} is not a packfile" unless magic == MAGIC
 
         num_entries = dirlen / DIR_ENTRY_SIZE
         if num_entries > MAX_FILES_IN_PACK

@@ -43,6 +43,16 @@ class PakReaderTest < Minitest::Test
 end
 
 class PakReaderValidationTest < Minitest::Test
+  def test_rejects_non_pack_magic_like_quake
+    error = assert_raises(RuntimeError) do
+      with_pak("PCK!" + [12, 0].pack("V2")) do |path|
+        Quake::Pak::Reader.new(path)
+      end
+    end
+
+    assert_match(/is not a packfile/, error.message)
+  end
+
   def test_rejects_pack_directory_over_quake_file_limit
     error = assert_raises(RuntimeError) do
       with_pak("PACK" + [12, 2049 * 64].pack("V2")) do |path|

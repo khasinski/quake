@@ -155,7 +155,8 @@ module Quake
 
       attr_accessor :health, :armor, :armor_type, :current_weapon, :flags, :deathtype,
                     :deadflag, :view_offset, :weapon_model
-      attr_reader :ammo, :weapons_owned, :keys_owned, :serverflags, :powerup_finished, :megahealth_rot_time, :effects
+      attr_reader :ammo, :weapons_owned, :keys_owned, :serverflags, :powerup_finished,
+                  :powerup_warning_time, :megahealth_rot_time, :effects
 
       def initialize
         @health = 100
@@ -168,6 +169,7 @@ module Quake
         @flags = FL_CLIENT
         @ammo = { shells: 25, nails: 0, rockets: 0, cells: 0 }
         @powerup_finished = {}
+        @powerup_warning_time = {}
         @megahealth_rot_time = nil
         @effects = 0
         @deathtype = ""
@@ -367,6 +369,7 @@ module Quake
 
         duration = POWERUP_DURATIONS.fetch(powerup)
         @powerup_finished[powerup] = finish_time&.to_f || game_time.to_f + duration
+        @powerup_warning_time[powerup] = 1.0
         true
       end
 
@@ -406,7 +409,11 @@ module Quake
       def update_powerups(game_time)
         now = game_time.to_f
         update_powerup_effects(now)
-        @powerup_finished.delete_if { |_powerup, finished| finished < now }
+        @powerup_finished.delete_if do |powerup, finished|
+          expired = finished < now
+          @powerup_warning_time.delete(powerup) if expired
+          expired
+        end
       end
 
       def update_powerup_effects(game_time)
@@ -463,6 +470,7 @@ module Quake
 
       def clear_temporary_powerups
         @powerup_finished.clear
+        @powerup_warning_time.clear
         @effects &= ~POWERUP_EFFECT_BITS
       end
 

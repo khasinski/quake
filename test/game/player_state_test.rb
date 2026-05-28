@@ -566,13 +566,16 @@ class PlayerStateTest < Minitest::Test
 
   def test_update_powerups_clears_finished_powerups_after_quake_finish_time
     @ps.add_powerup(:quad, game_time: 10.0)
+    assert_equal 1.0, @ps.powerup_warning_time[:quad]
 
     @ps.update_powerups(40.0)
     assert_equal 40.0, @ps.powerup_finished[:quad]
+    assert_equal 1.0, @ps.powerup_warning_time[:quad]
     refute @ps.powerup_active?(:quad, game_time: 40.0)
 
     @ps.update_powerups(40.01)
     refute @ps.powerup_finished.key?(:quad)
+    refute @ps.powerup_warning_time.key?(:quad)
   end
 
   def test_update_powerups_applies_quake_runtime_effect_bits
@@ -603,6 +606,7 @@ class PlayerStateTest < Minitest::Test
     @ps.clear_powerups_on_death
 
     assert_empty @ps.powerup_finished
+    assert_empty @ps.powerup_warning_time
     assert_equal 0, @ps.effects
   end
 

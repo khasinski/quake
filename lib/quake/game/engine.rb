@@ -1204,15 +1204,18 @@ module Quake
         return if @player_state.health <= 0
 
         play_ring_idle_sound
-        @powerup_warning_finished ||= {}
         POWERUP_EXPIRING_EVENTS.each do |powerup, event|
           finished = @player_state.powerup_finished[powerup]
           next unless finished
           next unless finished < @game_time + 3.0
-          next if @powerup_warning_finished[powerup] == finished
 
-          @powerup_warning_finished[powerup] = finished
-          @sound_events&.on_player(event)
+          warning_time = @player_state.powerup_warning_time[powerup].to_f
+          if warning_time == 1.0
+            @player_state.powerup_warning_time[powerup] = @game_time.to_f + 1.0
+            @sound_events&.on_player(event)
+          elsif warning_time < @game_time
+            @player_state.powerup_warning_time[powerup] = @game_time.to_f + 1.0
+          end
         end
       end
 

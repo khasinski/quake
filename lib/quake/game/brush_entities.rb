@@ -392,6 +392,9 @@ module Quake
         ent.instance_variable_set(:@blocked, :door_blocked)
         ent.instance_variable_set(:@use, :door_use)
         ent.instance_variable_set(:@touch, :door_touch)
+        ent.instance_variable_set(:@think, :LinkDoors)
+        ent.instance_variable_set(:@nextthink, @time + 0.1)
+        ent.properties["dmg"] = "2" if ent["dmg"].nil? || ent["dmg"].to_f.zero?
         # Calculate move direction from angle
         dir = ent.forward_vector
         size = model.maxs - model.mins

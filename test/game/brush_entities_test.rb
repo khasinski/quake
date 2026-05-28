@@ -215,7 +215,22 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal :door_blocked, door.instance_variable_get(:@blocked)
     assert_equal :door_use, door.instance_variable_get(:@use)
     assert_equal :door_touch, door.instance_variable_get(:@touch)
+    assert_equal :LinkDoors, door.instance_variable_get(:@think)
+    assert_in_delta 0.1, door.instance_variable_get(:@nextthink)
+    assert_equal "2", door["dmg"]
     assert_vec3 Vec3.new(56.0, 0.0, 0.0), door.instance_variable_get(:@open_pos)
+  end
+
+  def test_door_zero_damage_uses_quake_default_on_spawn
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "dmg" => "0"
+    )
+
+    Quake::Game::BrushEntities.new([door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {})
+
+    assert_equal "2", door["dmg"]
   end
 
   def test_shootable_door_sets_quake_damageable_state

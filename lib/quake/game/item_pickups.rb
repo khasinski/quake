@@ -241,7 +241,7 @@ module Quake
         when :key
           ent.instance_variable_get(:@noise) || "misc/medkey.wav"
         when :sigil
-          "misc/runekey.wav"
+          ent.instance_variable_get(:@noise) || "misc/runekey.wav"
         end
       end
 

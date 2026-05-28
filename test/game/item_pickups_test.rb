@@ -389,6 +389,16 @@ class ItemPickupsTest < Minitest::Test
     assert_equal 4, @ps.serverflags
   end
 
+  def test_pickup_sigil_uses_spawned_quake_noise
+    ent = make_entity("item_sigil", Vec3.new(0.0, 0.0, 0.0), "spawnflags" => "4")
+    ent.instance_variable_set(:@noise, "misc/custom_rune.wav")
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+
+    assert_equal "misc/custom_rune.wav", events.fetch(0).fetch(:sound)
+  end
+
   def test_pickup_sigil_clears_classname_like_quake_rune_doors
     ent = make_entity("item_sigil", Vec3.new(0.0, 0.0, 0.0), "spawnflags" => "4")
     pickups = Quake::Game::ItemPickups.new([ent])

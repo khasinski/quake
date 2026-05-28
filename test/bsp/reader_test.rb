@@ -102,6 +102,14 @@ class BspReaderValidationTest < Minitest::Test
   LUMP_MARKSURFACES = Quake::Bsp::Reader::LUMP_MARKSURFACES
   LUMP_ENTITIES = Quake::Bsp::Reader::LUMP_ENTITIES
 
+  def test_rejects_wrong_bsp_version_like_quake
+    error = assert_raises(RuntimeError) do
+      Quake::Bsp::Reader.new(bsp_header(version: 30)).parse
+    end
+
+    assert_match(/wrong version number \(30 should be 29\)/, error.message)
+  end
+
   def test_rejects_fractional_vertex_lump_like_quake
     error = assert_raises(RuntimeError) do
       Quake::Bsp::Reader.new(bsp_with_lump(LUMP_VERTICES, "\0")).parse
@@ -199,6 +207,10 @@ class BspReaderValidationTest < Minitest::Test
 
   def bsp_with_lump(index, bytes)
     bsp_with_lumps(index => bytes)
+  end
+
+  def bsp_header(version: Quake::Bsp::Reader::BSP_VERSION)
+    [version].pack("l<") + ([0, 0] * Quake::Bsp::Reader::NUM_LUMPS).pack("l<*")
   end
 
   def bsp_with_lumps(lump_bytes)

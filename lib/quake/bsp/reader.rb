@@ -55,7 +55,9 @@ module Quake
 
       def parse_header
         version = @data[0, 4].unpack1("l<")
-        raise "Unsupported BSP version: #{version} (expected #{BSP_VERSION})" unless version == BSP_VERSION
+        unless version == BSP_VERSION
+          raise "Mod_LoadBrushModel: wrong version number (#{version} should be #{BSP_VERSION})"
+        end
 
         NUM_LUMPS.times do |i|
           offset = 4 + i * 8

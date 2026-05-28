@@ -1162,6 +1162,71 @@ class ItemPickupsTest < Minitest::Test
     assert_equal :shotgun, @ps.current_weapon
   end
 
+  def test_deathmatch_four_backpack_adds_quake_bonus_health_only
+    ent = make_entity(
+      "item_backpack",
+      Vec3.new(0.0, 0.0, 0.0),
+      "items" => "32",
+      "ammo_rockets" => "5"
+    )
+    pickups = Quake::Game::ItemPickups.new([ent], deathmatch: 4)
+    @ps.health = 240
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 2.0)
+
+    assert_equal 1, events.size
+    assert_equal :backpack, events[0][:type]
+    assert_equal "weapons/lock4.wav", events[0][:sound]
+    assert_equal 250, @ps.health
+    assert_equal 0, @ps.ammo[:rockets]
+    refute_includes @ps.weapons_owned, :rocket_launcher
+    assert ent.removed?
+  end
+
+  def test_deathmatch_four_backpack_uses_quake_warning_sound_above_250_health
+    ent = make_entity("item_backpack", Vec3.new(0.0, 0.0, 0.0), "ammo_shells" => "20")
+    pickups = Quake::Game::ItemPickups.new([ent], deathmatch: 4)
+    @ps.health = 260
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 2.0)
+
+    assert_equal 270, @ps.health
+    assert_equal "items/protect3.wav", events[0][:sound]
+    assert_equal 25, @ps.ammo[:shells]
+  end
+
+  def test_deathmatch_four_backpack_awards_quake_bonus_powers_at_300_health
+    ent = make_entity("item_backpack", Vec3.new(0.0, 0.0, 0.0), "ammo_cells" => "50")
+    pickups = Quake::Game::ItemPickups.new([ent], deathmatch: 4)
+    @ps.health = 295
+    @ps.ammo[:cells] = 20
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 7.0)
+
+    assert_equal 1, events.size
+    assert_equal "weapons/lock4.wav", events[0][:sound]
+    assert_equal 305, @ps.health
+    assert @ps.powerup_active?(:pentagram, game_time: 36.9)
+    assert @ps.powerup_active?(:quad, game_time: 36.9)
+    refute @ps.powerup_active?(:pentagram, game_time: 37.1)
+    refute @ps.powerup_active?(:quad, game_time: 37.1)
+    assert_equal 0, @ps.ammo[:cells]
+  end
+
+  def test_deathmatch_four_backpack_rejects_invincible_player_like_quake
+    ent = make_entity("item_backpack", Vec3.new(0.0, 0.0, 0.0), "ammo_shells" => "20")
+    pickups = Quake::Game::ItemPickups.new([ent], deathmatch: 4)
+    @ps.add_powerup(:pentagram, game_time: 1.0, finish_time: 31.0)
+    @ps.health = 260
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 2.0)
+
+    assert_empty events
+    assert_equal 260, @ps.health
+    assert_equal 25, @ps.ammo[:shells]
+    refute pickups.picked_up?(ent)
+  end
+
   def test_non_item_entities_ignored
     door = make_entity("func_door", Vec3.new(0.0, 0.0, 0.0))
     player = make_entity("info_player_start", Vec3.new(0.0, 0.0, 0.0))

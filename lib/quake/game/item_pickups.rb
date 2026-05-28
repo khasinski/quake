@@ -348,6 +348,8 @@ module Quake
           picked
 
         when :backpack
+          return pickup_deathmatch_four_backpack(ps, ent, game_time: game_time) if deathmatch_four?
+
           ps.add_backpack(
             ammo: backpack_ammo(ent),
             weapon: backpack_weapon(ent),
@@ -473,8 +475,10 @@ module Quake
           ent.instance_variable_get(:@noise) || health_sound(ent)
         when :armor
           "items/armor1.wav"
-        when :ammo, :legacy_weapon_ammo, :backpack
+        when :ammo, :legacy_weapon_ammo
           "weapons/lock4.wav"
+        when :backpack
+          ent.instance_variable_get(:@noise) || "weapons/lock4.wav"
         when :weapon
           "weapons/pkup.wav"
         when :powerup
@@ -521,6 +525,26 @@ module Quake
 
       def backpack_weapon(ent)
         BACKPACK_WEAPONS[backpack_field(ent, :items)]
+      end
+
+      def pickup_deathmatch_four_backpack(ps, ent, game_time:)
+        return false if ps.powerup_active?(:pentagram, game_time: game_time)
+
+        ps.health += 10
+        if ps.health > 250 && ps.health < 300
+          ent.instance_variable_set(:@noise, "items/protect3.wav")
+        else
+          ent.instance_variable_set(:@noise, "weapons/lock4.wav")
+        end
+
+        return true unless ps.health > 299
+        return true if ps.powerup_active?(:pentagram, game_time: game_time)
+
+        finish_time = game_time.to_f + 30.0
+        ps.add_powerup(:pentagram, game_time: game_time, finish_time: finish_time)
+        ps.add_powerup(:quad, game_time: game_time, finish_time: finish_time)
+        ps.ammo[:cells] = 0
+        true
       end
 
       def backpack_field(ent, field)

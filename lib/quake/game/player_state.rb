@@ -165,7 +165,7 @@ module Quake
 
       attr_accessor :health, :armor, :armor_type, :current_weapon, :flags, :deathtype,
                     :deadflag, :view_offset, :weapon_model, :face_anim_time, :frags,
-                    :show_hostile, :b_switch
+                    :show_hostile, :b_switch, :w_switch
       attr_reader :ammo, :weapons_owned, :keys_owned, :serverflags, :powerup_finished,
                   :powerup_warning_time, :megahealth_rot_time, :effects, :weapon_gettime
 
@@ -192,6 +192,7 @@ module Quake
         @frags = 0
         @show_hostile = 0.0
         @b_switch = 8
+        @w_switch = 8
       end
 
       def current_ammo_type
@@ -610,7 +611,7 @@ module Quake
       end
 
       # Give weapon, returns true if Quake weapon_touch accepts the pickup.
-      def give_weapon(weapon, ammo_type: nil, ammo_amount: 0, water_level: 0, game_time: nil)
+      def give_weapon(weapon, ammo_type: nil, ammo_amount: 0, water_level: 0, game_time: nil, w_switch: nil)
         return false unless alive?
 
         had_weapon = @weapons_owned.include?(weapon)
@@ -620,10 +621,18 @@ module Quake
         add_ammo(ammo_type, ammo_amount) if ammo_type && ammo_amount > 0
 
         if weapon_pickup_rank(weapon) < weapon_pickup_rank(@current_weapon) &&
-           !(weapon == :lightning_gun && water_level.positive?)
+           weapon_switch_allowed?(weapon, water_level, w_switch)
           @current_weapon = weapon
         end
         true
+      end
+
+      def weapon_switch_allowed?(weapon, water_level, w_switch)
+        return false if weapon == :lightning_gun && water_level.positive?
+
+        switch_limit = w_switch.to_i
+        switch_limit = 8 if switch_limit.zero?
+        weapon_code(weapon) <= switch_limit
       end
 
       def weapon_pickup_rank(weapon)

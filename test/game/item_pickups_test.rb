@@ -627,6 +627,29 @@ class ItemPickupsTest < Minitest::Test
     assert_equal 12.5, @ps.weapon_gettime[2]
   end
 
+  def test_weapon_pickup_honors_quake_w_switch_limit_for_auto_switch
+    @ps.w_switch = 3
+    ent = make_entity("weapon_rocketlauncher", Vec3.new(0.0, 0.0, 0.0))
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 12.5)
+
+    assert_equal 1, events.size
+    assert_includes @ps.weapons_owned, :rocket_launcher
+    assert_equal 5, @ps.ammo[:rockets]
+    assert_equal :shotgun, @ps.current_weapon
+  end
+
+  def test_weapon_pickup_zero_quake_w_switch_defaults_to_all_weapon_switches
+    @ps.w_switch = 0
+    ent = make_entity("weapon_rocketlauncher", Vec3.new(0.0, 0.0, 0.0))
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 12.5)
+
+    assert_equal :rocket_launcher, @ps.current_weapon
+  end
+
   def test_weapon_pickup_schedules_quake_regen_state
     ent = make_entity("weapon_nailgun", Vec3.new(0.0, 0.0, 0.0), "model" => "progs/g_nail.mdl")
     ent.instance_variable_set(:@solid, 1)

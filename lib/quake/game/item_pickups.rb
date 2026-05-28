@@ -330,7 +330,8 @@ module Quake
                          ammo_type: defn[:ammo_type],
                          ammo_amount: defn[:ammo_amount],
                          water_level: water_level,
-                         game_time: game_time)
+                         game_time: game_time,
+                         w_switch: ps.respond_to?(:w_switch) ? ps.w_switch : 8)
 
         when :powerup
           picked = ps.add_powerup(powerup_type(defn, ent), game_time: game_time, finish_time: recovered_powerup_finish_time(ent))

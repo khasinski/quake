@@ -2002,7 +2002,7 @@ module Quake
       def explode_box(ent)
         ent.instance_variable_set(:@takedamage, 0)
         ent.classname = "explo_box"
-        apply_radius_damage(ent.position, 160.0, ignore: ent, attacker_player: false)
+        apply_radius_damage(ent.position, 160.0, ignore: ent, attacker_player: false, attacker: ent, inflictor: ent)
         @particles&.explosion(ent.position + Math::Vec3.new(0.0, 0.0, 32.0))
       end
 

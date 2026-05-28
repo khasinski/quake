@@ -156,6 +156,7 @@ class WeaponDamageTest < Minitest::Test
     engine.send(:damage_entity, box, 80.0)
 
     assert_equal 80.0, target.health
+    assert_same box, target.instance_variable_get(:@enemy)
   end
 
   def test_quake_takedamage_zero_entity_is_ignored_by_bullets

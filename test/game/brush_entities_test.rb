@@ -3143,6 +3143,27 @@ class BrushEntitiesTest < Minitest::Test
     assert trigger.instance_variable_get(:@removed)
   end
 
+  def test_trigger_secret_does_not_refire_before_quake_remove_think
+    trigger = entity(
+      "classname" => "trigger_secret",
+      "model" => "*1"
+    )
+    sound_events = SecretSoundEvents.new
+    player = entity("classname" => "player")
+    brush = Quake::Game::BrushEntities.new(
+      [trigger], level_with_model(size: Vec3.new(16.0, 16.0, 16.0)), {},
+      sound_events: sound_events
+    )
+
+    assert brush.touch_trigger(trigger, activator: player)
+    refute brush.touch_trigger(trigger, activator: player)
+
+    assert_equal 1, brush.found_secrets
+    assert_equal [trigger], sound_events.secret_entities
+    assert trigger.instance_variable_get(:@touch_disabled)
+    assert_equal :sub_remove, trigger.instance_variable_get(:@think)
+  end
+
   def test_notouch_trigger_secret_is_not_fired_by_touch_like_quake_multi
     trigger = entity(
       "classname" => "trigger_secret",

@@ -993,6 +993,22 @@ class EngineTest < Minitest::Test
     assert_equal 400.0, call.fetch(:shade_light)
   end
 
+  def test_current_lightstyles_combines_quake_defaults_with_toggle_light_state
+    engine = Quake::Game::Engine.allocate
+    off = Quake::Entity.new("classname" => "light", "style" => "32")
+    on = Quake::Entity.new("classname" => "light", "style" => "33")
+    off.lightstyle = "a"
+    on.lightstyle = "m"
+    engine.instance_variable_set(:@entities, [off, on])
+
+    lightstyles = engine.send(:current_lightstyles)
+
+    assert_equal "m", lightstyles[0]
+    assert_equal "mmnmmommommnonmmonqnmmo", lightstyles[1]
+    assert_equal "a", lightstyles[32]
+    assert_equal "m", lightstyles[33]
+  end
+
   def test_render_hides_viewmodel_while_quake_ring_powerup_is_active
     engine = render_engine_with_viewmodel
     engine.player_state.add_powerup(:ring, game_time: 1.0)

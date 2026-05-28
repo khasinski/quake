@@ -11,21 +11,67 @@ module Quake
     class GLLightmap
       LIGHTMAP_BLOCK_WIDTH  = 128
       LIGHTMAP_BLOCK_HEIGHT = 128
+      MAX_LIGHTSTYLES = 64
+      DEFAULT_LIGHTSTYLES = {
+        0 => "m",
+        1 => "mmnmmommommnonmmonqnmmo",
+        2 => "abcdefghijklmnopqrstuvwxyzyxwvutsrqponmlkjihgfedcba",
+        3 => "mmmmmaaaaammmmmaaaaaabcdefgabcdefg",
+        4 => "mamamamamama",
+        5 => "jklmnopqrstuvwxyzyxwvutsrqponmlkj",
+        6 => "nmonqnmomnmomomno",
+        7 => "mmmaaaabcdefgmmmmaaaammmaamm",
+        8 => "mmmaaammmaaammmabcdefaaaammmmabcdefmmmaaaa",
+        9 => "aaaaaaaazzzzzzzz",
+        10 => "mmamammmmammamamaaamammma",
+        11 => "abcdefghijklmnopqrrqponmlkjihgfedcba",
+        63 => "a"
+      }.freeze
 
       LightmapInfo = Data.define(:gl_texture, :s_offset, :t_offset, :width, :height)
 
       attr_reader :face_lightmaps # face_index -> LightmapInfo
 
-      def initialize(level, palette)
+      def initialize(level, palette, lightstyles: nil)
         @level = level
         @palette = palette
         @face_lightmaps = {}
         @block_textures = []    # GL texture ids for each block
         @block_allocated = []   # row allocation per block column
         @block_pixels = []      # RGBA pixel data per block
+        @lightstyles = self.class.default_lightstyles
+        Array(lightstyles).each_with_index { |map, style| @lightstyles[style] = map if map }
+        animate_lightstyles(0.0)
+      end
+
+      def self.default_lightstyles
+        Array.new(MAX_LIGHTSTYLES) { |style| DEFAULT_LIGHTSTYLES[style] }
+      end
+
+      def lightstyles=(lightstyles)
+        Array(lightstyles).each_with_index { |map, style| @lightstyles[style] = map if style < MAX_LIGHTSTYLES }
+      end
+
+      def set_lightstyle(style, map)
+        return if style.negative? || style >= MAX_LIGHTSTYLES
+
+        @lightstyles[style] = map
+      end
+
+      def animate_lightstyles(time)
+        frame = (time.to_f * 10.0).to_i
+        @lightstyle_values = Array.new(MAX_LIGHTSTYLES, 256)
+        MAX_LIGHTSTYLES.times do |style|
+          map = @lightstyles[style]
+          next if map.nil? || map.empty?
+
+          @lightstyle_values[style] = (map.getbyte(frame % map.length) - "a".ord) * 22
+        end
+        @lightstyle_values
       end
 
       def build_all
+        animate_lightstyles(0.0) unless @lightstyle_values
         allocate_block
 
         @level.faces.each_with_index do |face, face_index|
@@ -190,9 +236,7 @@ module Quake
           style = face.styles[style_idx]
           break if style == 255 # end of styles
 
-          # Scale factor: normal light (style 0) = 264 (Quake default)
-          # Other styles animated, but default to full brightness
-          scale = 256
+          scale = @lightstyle_values.fetch(style, 256)
 
           lm_size.times do |j|
             byte = lighting.getbyte(offset + j)

@@ -3,6 +3,7 @@
 require_relative "../debug/screenshot"
 require_relative "../mdl/types"
 require_relative "../mdl/reader"
+require_relative "../renderer/gl_lightmap"
 
 module Quake
   module Game
@@ -448,7 +449,7 @@ module Quake
         @tex_manager = Renderer::GLTextureManager.new(@level, @palette)
         @tex_manager.upload_all
 
-        @lightmap = Renderer::GLLightmap.new(@level, @palette)
+        @lightmap = Renderer::GLLightmap.new(@level, @palette, lightstyles: current_lightstyles)
         @lightmap.build_all
 
         @sky = Renderer::GLSky.new(@level, @palette, @tex_manager)
@@ -2181,6 +2182,17 @@ module Quake
 
         ent.instance_variable_set(:@use, :light_use)
         ent.lightstyle = (ent.spawnflags & 1) != 0 ? "a" : "m"
+      end
+
+      def current_lightstyles
+        lightstyles = Renderer::GLLightmap.default_lightstyles
+        @entities&.each do |ent|
+          next unless ent.lightstyle
+          next if ent.style.negative? || ent.style >= Renderer::GLLightmap::MAX_LIGHTSTYLES
+
+          lightstyles[ent.style] = ent.lightstyle
+        end
+        lightstyles
       end
 
       def setup_noisemaker(ent)

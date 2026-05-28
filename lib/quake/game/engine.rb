@@ -605,10 +605,8 @@ module Quake
         trigger.instance_variable_set(:@touch_disabled, true)
         trigger.instance_variable_set(:@think, :execute_changelevel)
         trigger.think_time = @game_time.to_f + 0.1
-        unless @pending_changelevel
-          @pending_changelevel = normalize_map_name(map)
-          @pending_changelevel_time = trigger.think_time
-        end
+        @pending_changelevel = normalize_map_name(map)
+        @pending_changelevel_time = [@pending_changelevel_time || trigger.think_time, trigger.think_time].min
       end
 
       def samelevel_blocks_changelevel?

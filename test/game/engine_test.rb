@@ -1957,6 +1957,26 @@ class EngineTest < Minitest::Test
     assert_in_delta 3.1, engine.instance_variable_get(:@pending_changelevel_time)
   end
 
+  def test_later_changelevel_touch_updates_quake_nextmap_before_execute_think
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    brush_game = RecordingBrushGame.new
+    first = Quake::Entity.new("classname" => "trigger_changelevel", "map" => "e1m2")
+    second = Quake::Entity.new("classname" => "trigger_changelevel", "map" => "e1m3")
+    engine.instance_variable_set(:@game_time, 3.0)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@brush_game, brush_game)
+
+    engine.send(:handle_trigger, first)
+    engine.game_time = 3.05
+    engine.send(:handle_trigger, second)
+
+    assert_equal "maps/e1m3.bsp", engine.instance_variable_get(:@pending_changelevel)
+    assert_in_delta 3.1, engine.instance_variable_get(:@pending_changelevel_time)
+    assert_in_delta 3.1, first.think_time
+    assert_in_delta 3.15, second.think_time
+  end
+
   def test_samelevel_two_changelevel_kills_player_like_quake_noexit
     engine = Quake::Game::Engine.allocate
     player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)

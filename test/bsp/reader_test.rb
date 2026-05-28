@@ -92,3 +92,36 @@ class BspReaderTest < Minitest::Test
     assert_kind_of Quake::Math::Vec3, ti.s_vec
   end
 end
+
+class BspReaderValidationTest < Minitest::Test
+  LUMP_VERTICES = Quake::Bsp::Reader::LUMP_VERTICES
+  LUMP_MARKSURFACES = Quake::Bsp::Reader::LUMP_MARKSURFACES
+
+  def test_rejects_fractional_vertex_lump_like_quake
+    error = assert_raises(RuntimeError) do
+      Quake::Bsp::Reader.new(bsp_with_lump(LUMP_VERTICES, "\0")).parse
+    end
+
+    assert_match(/funny lump size/, error.message)
+  end
+
+  def test_rejects_fractional_marksurface_lump_like_quake
+    error = assert_raises(RuntimeError) do
+      Quake::Bsp::Reader.new(bsp_with_lump(LUMP_MARKSURFACES, "\0")).parse
+    end
+
+    assert_match(/funny lump size/, error.message)
+  end
+
+  private
+
+  def bsp_with_lump(index, bytes)
+    lumps = Array.new(Quake::Bsp::Reader::NUM_LUMPS) { [0, 0] }
+    offset = 4 + Quake::Bsp::Reader::NUM_LUMPS * 8
+    lumps[index] = [offset, bytes.bytesize]
+
+    [Quake::Bsp::Reader::BSP_VERSION].pack("l<") +
+      lumps.flatten.pack("l<*") +
+      bytes
+  end
+end

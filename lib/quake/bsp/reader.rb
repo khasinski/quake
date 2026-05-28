@@ -63,13 +63,16 @@ module Quake
         end
       end
 
-      def lump_data(index)
+      def lump_data(index, record_size: nil)
         offset, length = @lumps[index]
+        if record_size && (length % record_size) != 0
+          raise "MOD_LoadBmodel: funny lump size"
+        end
         @data[offset, length]
       end
 
       def parse_vertices
-        data = lump_data(LUMP_VERTICES)
+        data = lump_data(LUMP_VERTICES, record_size: 12)
         count = data.bytesize / 12
         result = Array.new(count)
         count.times do |i|
@@ -80,7 +83,7 @@ module Quake
       end
 
       def parse_edges
-        data = lump_data(LUMP_EDGES)
+        data = lump_data(LUMP_EDGES, record_size: 4)
         count = data.bytesize / 4
         result = Array.new(count)
         count.times do |i|
@@ -91,7 +94,7 @@ module Quake
       end
 
       def parse_faces
-        data = lump_data(LUMP_FACES)
+        data = lump_data(LUMP_FACES, record_size: 20)
         count = data.bytesize / 20
         result = Array.new(count)
         count.times do |i|
@@ -109,12 +112,12 @@ module Quake
       end
 
       def parse_surfedges
-        data = lump_data(LUMP_SURFEDGES)
+        data = lump_data(LUMP_SURFEDGES, record_size: 4)
         data.unpack("l<*")
       end
 
       def parse_planes
-        data = lump_data(LUMP_PLANES)
+        data = lump_data(LUMP_PLANES, record_size: 20)
         count = data.bytesize / 20
         result = Array.new(count)
         count.times do |i|
@@ -127,7 +130,7 @@ module Quake
       end
 
       def parse_nodes
-        data = lump_data(LUMP_NODES)
+        data = lump_data(LUMP_NODES, record_size: 24)
         count = data.bytesize / 24
         result = Array.new(count)
         count.times do |i|
@@ -147,7 +150,7 @@ module Quake
       end
 
       def parse_leafs
-        data = lump_data(LUMP_LEAFS)
+        data = lump_data(LUMP_LEAFS, record_size: 28)
         count = data.bytesize / 28
         result = Array.new(count)
         count.times do |i|
@@ -168,7 +171,7 @@ module Quake
       end
 
       def parse_clipnodes
-        data = lump_data(LUMP_CLIPNODES)
+        data = lump_data(LUMP_CLIPNODES, record_size: 8)
         count = data.bytesize / 8
         result = Array.new(count)
         count.times do |i|
@@ -179,7 +182,7 @@ module Quake
       end
 
       def parse_texinfo
-        data = lump_data(LUMP_TEXINFO)
+        data = lump_data(LUMP_TEXINFO, record_size: 40)
         count = data.bytesize / 40
         result = Array.new(count)
         count.times do |i|
@@ -198,7 +201,7 @@ module Quake
       end
 
       def parse_models
-        data = lump_data(LUMP_MODELS)
+        data = lump_data(LUMP_MODELS, record_size: 64)
         count = data.bytesize / 64
         result = Array.new(count)
         count.times do |i|
@@ -218,7 +221,7 @@ module Quake
       end
 
       def parse_marksurfaces
-        data = lump_data(LUMP_MARKSURFACES)
+        data = lump_data(LUMP_MARKSURFACES, record_size: 2)
         data.unpack("v*")
       end
 

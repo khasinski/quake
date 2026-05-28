@@ -106,18 +106,28 @@ class WeaponDamageTest < Minitest::Test
 
   def test_explobox_spawn_overrides_authored_health_like_quake
     engine = build_engine
-    large = Quake::Entity.new("classname" => "misc_explobox", "health" => "120")
-    small = Quake::Entity.new("classname" => "misc_explobox2", "health" => "80")
+    large = Quake::Entity.new("classname" => "misc_explobox", "health" => "120", "model" => "maps/stale.bsp")
+    small = Quake::Entity.new("classname" => "misc_explobox2", "health" => "80", "model" => "maps/stale.bsp")
     engine.instance_variable_set(:@entities, [large, small])
 
     engine.send(:setup_misc_entities)
+    engine.send(:setup_misc_entities)
 
+    assert_equal "maps/b_explob.bsp", large["model"]
     assert_equal 20.0, large.health
+    assert_equal Quake::Math::Vec3::ORIGIN, large.instance_variable_get(:@mins)
+    assert_equal Vec3.new(32.0, 32.0, 64.0), large.instance_variable_get(:@maxs)
+    assert_equal Vec3.new(0.0, 0.0, 2.0), large.position
+    assert_equal "maps/b_exbox2.bsp", small["model"]
     assert_equal 20.0, small.health
+    assert_equal Quake::Math::Vec3::ORIGIN, small.instance_variable_get(:@mins)
+    assert_equal Vec3.new(32.0, 32.0, 32.0), small.instance_variable_get(:@maxs)
+    assert_equal Vec3.new(0.0, 0.0, 2.0), small.position
     [large, small].each do |box|
       assert_equal 2, box.instance_variable_get(:@solid)
       assert_equal 0, box.instance_variable_get(:@movetype)
       assert_equal 2, box.instance_variable_get(:@takedamage)
+      assert_equal :barrel_explode, box.instance_variable_get(:@th_die)
     end
   end
 

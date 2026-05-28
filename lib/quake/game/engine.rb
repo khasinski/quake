@@ -1197,10 +1197,19 @@ module Quake
       end
 
       def setup_explobox(ent)
+        height = ent.classname == "misc_explobox2" ? 32.0 : 64.0
+        ent.properties["model"] = ent.classname == "misc_explobox2" ? "maps/b_exbox2.bsp" : "maps/b_explob.bsp"
         ent.health = 20.0
         ent.instance_variable_set(:@solid, 2)
         ent.instance_variable_set(:@movetype, 0)
         ent.instance_variable_set(:@takedamage, 2)
+        ent.instance_variable_set(:@th_die, :barrel_explode)
+        ent.instance_variable_set(:@mins, Math::Vec3::ORIGIN)
+        ent.instance_variable_set(:@maxs, Math::Vec3.new(32.0, 32.0, height))
+        unless ent.instance_variable_get(:@explobox_setup)
+          ent.position += Math::Vec3.new(0.0, 0.0, 2.0)
+          ent.instance_variable_set(:@explobox_setup, true)
+        end
       end
 
       def setup_viewthing(ent)

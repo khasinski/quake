@@ -730,7 +730,7 @@ module Quake
 
       def setup_episode_gate(ent)
         if (@serverflags & ent.spawnflags).zero?
-          remove_entity(ent)
+          setup_inactive_gate(ent)
         else
           setup_static_brush_model(ent)
         end
@@ -738,10 +738,16 @@ module Quake
 
       def setup_boss_gate(ent)
         if (@serverflags & 15) == 15
-          remove_entity(ent)
+          setup_inactive_gate(ent)
         else
           setup_static_brush_model(ent)
         end
+      end
+
+      def setup_inactive_gate(ent)
+        ent.model_index = nil
+        ent.instance_variable_set(:@movetype, 0)
+        ent.instance_variable_set(:@solid, 0)
       end
 
       def setup_static_brush_model(ent)

@@ -3709,10 +3709,11 @@ class BrushEntitiesTest < Minitest::Test
     refute light.instance_variable_get(:@triggered)
   end
 
-  def test_episode_gate_removed_until_matching_quake_serverflag_is_set
+  def test_episode_gate_stays_non_solid_until_matching_quake_serverflag_is_set
     open_gate = entity(
       "classname" => "func_episodegate",
       "model" => "*1",
+      "angles" => "0 45 0",
       "spawnflags" => "2"
     )
     closed_gate = entity(
@@ -3730,18 +3731,24 @@ class BrushEntitiesTest < Minitest::Test
       serverflags: 2
     )
 
-    assert open_gate.removed?
+    refute open_gate.removed?
+    assert_nil open_gate.model_index
+    assert_equal 0, open_gate.instance_variable_get(:@movetype)
+    assert_equal 0, open_gate.instance_variable_get(:@solid)
+    assert_equal Vec3.new(0.0, 45.0, 0.0), open_gate.angles
     refute closed_gate.removed?
+    assert_equal 2, closed_gate.model_index
   end
 
-  def test_boss_gate_removed_when_all_quake_episode_serverflags_are_set
+  def test_boss_gate_stays_non_solid_when_all_quake_episode_serverflags_are_set
     active_gate = entity(
       "classname" => "func_bossgate",
       "model" => "*1"
     )
     removed_gate = entity(
       "classname" => "func_bossgate",
-      "model" => "*2"
+      "model" => "*2",
+      "angles" => "0 90 0"
     )
 
     Quake::Game::BrushEntities.new(
@@ -3754,7 +3761,11 @@ class BrushEntitiesTest < Minitest::Test
     )
 
     refute active_gate.removed?
-    assert removed_gate.removed?
+    refute removed_gate.removed?
+    assert_nil removed_gate.model_index
+    assert_equal 0, removed_gate.instance_variable_get(:@movetype)
+    assert_equal 0, removed_gate.instance_variable_get(:@solid)
+    assert_equal Vec3.new(0.0, 90.0, 0.0), removed_gate.angles
   end
 
   def test_active_quake_gates_clear_angles_on_spawn

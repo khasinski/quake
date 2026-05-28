@@ -17,6 +17,25 @@ class PlayerStateTest < Minitest::Test
     assert_includes @ps.weapons_owned, :shotgun
   end
 
+  def test_current_weapon_model_matches_quake_w_setcurrentammo_table
+    expected = {
+      axe: "progs/v_axe.mdl",
+      shotgun: "progs/v_shot.mdl",
+      super_shotgun: "progs/v_shot2.mdl",
+      nailgun: "progs/v_nail.mdl",
+      super_nailgun: "progs/v_nail2.mdl",
+      grenade_launcher: "progs/v_rock.mdl",
+      rocket_launcher: "progs/v_rock2.mdl",
+      lightning_gun: "progs/v_light.mdl"
+    }
+
+    expected.each do |weapon, model|
+      @ps.current_weapon = weapon
+
+      assert_equal model, @ps.current_weapon_model
+    end
+  end
+
   def test_classname_identifies_player_for_quake_activator_paths
     assert_equal "player", @ps.classname
   end

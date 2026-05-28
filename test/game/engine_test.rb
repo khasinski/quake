@@ -1941,6 +1941,50 @@ class EngineTest < Minitest::Test
     assert_in_delta 3.0, camera.roll, 0.0001
   end
 
+  def test_sync_camera_applies_quake_movement_view_roll
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN, yaw: 0.0)
+    player.velocity = Quake::Math::Vec3.new(0.0, -100.0, 0.0)
+    camera = Quake::Camera.new
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, Quake::Game::PlayerState.new)
+    engine.instance_variable_set(:@camera, camera)
+
+    engine.send(:sync_camera)
+
+    assert_in_delta 1.0, camera.roll, 0.0001
+  end
+
+  def test_quake_movement_view_roll_clamps_at_rollangle
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN, yaw: 0.0)
+    player.velocity = Quake::Math::Vec3.new(0.0, 300.0, 0.0)
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, Quake::Game::PlayerState.new)
+
+    assert_in_delta(-2.0, engine.send(:movement_view_roll), 0.0001)
+  end
+
+  def test_dead_player_view_roll_matches_quake_dead_view_angle
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.health = 0
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN, yaw: 0.0)
+    player.velocity = Quake::Math::Vec3.new(0.0, -300.0, 0.0)
+    player.instance_variable_set(:@roll, 10.0)
+    camera = Quake::Camera.new
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@camera, camera)
+    engine.instance_variable_set(:@damage_kick_time, 0.5)
+    engine.instance_variable_set(:@damage_kick_roll, 6.0)
+    engine.instance_variable_set(:@damage_kick_pitch, 0.0)
+
+    engine.send(:sync_camera)
+
+    assert_equal 80.0, camera.roll
+  end
+
   def test_current_view_blend_includes_quake_damage_cshift
     engine = Quake::Game::Engine.allocate
     engine.game_time = 2.0

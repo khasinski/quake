@@ -1015,9 +1015,32 @@ module Quake
         bob = @viewmodel ? @viewmodel.bob : 0.0
         @camera.position = Math::Vec3.new(eye.x, eye.y, eye.z + bob)
         @camera.yaw = @player.yaw
-        roll, pitch = current_damage_kick_angles
+        damage_roll, pitch = current_damage_kick_angles
         @camera.pitch = @player.pitch + pitch
-        @camera.roll = @player.instance_variable_get(:@roll).to_f + roll
+        @camera.roll = current_view_roll(damage_roll)
+      end
+
+      def current_view_roll(damage_roll = 0.0)
+        return 80.0 if @player_state&.health.to_i <= 0
+
+        @player.instance_variable_get(:@roll).to_f + movement_view_roll + damage_roll.to_f
+      end
+
+      def movement_view_roll
+        quake_calc_roll(@player.velocity, @player.right)
+      end
+
+      def quake_calc_roll(velocity, right)
+        side = velocity.dot(right)
+        sign = side.negative? ? -1.0 : 1.0
+        side = side.abs
+        value = 2.0
+        side = if side < 200.0
+                 side * value / 200.0
+               else
+                 value
+               end
+        side * sign
       end
 
       def apply_player_death_state(inflictor: nil)

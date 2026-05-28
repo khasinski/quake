@@ -375,6 +375,7 @@ module Quake
       ENTITY_HULL_MINS = Math::Vec3.new(-16.0, -16.0, -24.0)
       ENTITY_HULL_MAXS = Math::Vec3.new(16.0, 16.0, 32.0)
       GRAVITY = 800.0
+      STOP_EPSILON = 0.1
       MOVETYPE_NONE = 0
       MOVETYPE_WALK = 3
       MOVETYPE_TOSS = 6
@@ -2385,10 +2386,14 @@ module Quake
       def bounce_velocity(velocity, normal)
         backoff = velocity.dot(normal) * 1.5
         Math::Vec3.new(
-          velocity.x - normal.x * backoff,
-          velocity.y - normal.y * backoff,
-          velocity.z - normal.z * backoff
+          stop_epsilon_component(velocity.x - normal.x * backoff),
+          stop_epsilon_component(velocity.y - normal.y * backoff),
+          stop_epsilon_component(velocity.z - normal.z * backoff)
         )
+      end
+
+      def stop_epsilon_component(value)
+        value > -STOP_EPSILON && value < STOP_EPSILON ? 0.0 : value
       end
 
       def apply_radius_damage(origin, damage, ignore: nil, attacker_player: true, attacker: nil, inflictor: nil,

@@ -2152,6 +2152,14 @@ class WeaponDamageTest < Minitest::Test
     assert_equal Vec3::ORIGIN, bounced.avelocity
   end
 
+  def test_grenade_bounce_zeros_tiny_components_like_quake_clipvelocity
+    engine = build_engine
+
+    velocity = engine.send(:bounce_velocity, Vec3.new(100.0, 0.05, 0.0), Vec3.new(1.0, 0.0, 0.0))
+
+    assert_equal Vec3.new(-50.0, 0.0, 0.0), velocity
+  end
+
   def test_grenade_world_bounce_plays_quake_bounce_sound
     engine = build_engine(level: blocked_level)
     sound_events = FakeSoundEvents.new

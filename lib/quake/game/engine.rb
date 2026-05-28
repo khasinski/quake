@@ -3692,6 +3692,7 @@ module Quake
           return true if @brush_game.damage_brush_entity(ent, amount, activator: damage_activator(attacker))
         end
 
+        amount = quake_damage_amount(amount, attacker, inflictor)
         was_alive = ent.damageable?
         protected = entity_damage_protected?(ent)
         old_armor = ent.armorvalue
@@ -3724,6 +3725,20 @@ module Quake
         ent.dmg_take += (amount.to_f - armor_saved).ceil
         ent.dmg_save += armor_saved
         ent.dmg_inflictor = inflictor
+      end
+
+      def quake_damage_amount(amount, attacker, inflictor)
+        return amount unless attacker_quad_damage_active?(attacker, inflictor)
+
+        amount.to_f * (deathmatch.to_i == 4 ? 8.0 : 4.0)
+      end
+
+      def attacker_quad_damage_active?(attacker, inflictor)
+        return false unless attacker.respond_to?(:super_damage_finished)
+        return false if @game_time.nil?
+        return false if inflictor.respond_to?(:classname) && inflictor.classname == "door"
+
+        attacker.super_damage_finished > @game_time.to_f
       end
 
       def damage_activator(attacker)

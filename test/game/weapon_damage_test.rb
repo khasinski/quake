@@ -742,6 +742,52 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 8, target.items
   end
 
+  def test_quake_entity_attacker_quad_multiplies_damage_by_four
+    engine = build_engine
+    engine.game_time = 5.0
+    target = Quake::Entity.new("classname" => "monster_army", "health" => "100")
+    attacker = Quake::Entity.new(
+      "classname" => "player",
+      "super_damage_finished" => "10"
+    )
+    inflictor = Quake::Entity.new("classname" => "rocket")
+
+    engine.send(:damage_entity, target, 10.0, attacker: attacker, inflictor: inflictor)
+
+    assert_equal 60.0, target.health
+  end
+
+  def test_quake_entity_attacker_quad_multiplies_damage_by_eight_in_deathmatch_four
+    engine = build_engine
+    engine.game_time = 5.0
+    engine.deathmatch = 4
+    target = Quake::Entity.new("classname" => "monster_army", "health" => "100")
+    attacker = Quake::Entity.new(
+      "classname" => "player",
+      "super_damage_finished" => "10"
+    )
+    inflictor = Quake::Entity.new("classname" => "rocket")
+
+    engine.send(:damage_entity, target, 10.0, attacker: attacker, inflictor: inflictor)
+
+    assert_equal 20.0, target.health
+  end
+
+  def test_quake_entity_attacker_quad_does_not_multiply_door_inflictor_damage
+    engine = build_engine
+    engine.game_time = 5.0
+    target = Quake::Entity.new("classname" => "monster_army", "health" => "100")
+    attacker = Quake::Entity.new(
+      "classname" => "player",
+      "super_damage_finished" => "10"
+    )
+    inflictor = Quake::Entity.new("classname" => "door")
+
+    engine.send(:damage_entity, target, 10.0, attacker: attacker, inflictor: inflictor)
+
+    assert_equal 90.0, target.health
+  end
+
   def test_quake_killed_entity_sets_enemy_to_attacker
     engine = build_engine
     target = Quake::Entity.new("classname" => "monster_army", "health" => "20")

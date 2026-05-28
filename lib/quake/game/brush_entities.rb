@@ -710,6 +710,11 @@ module Quake
             ent.think_time = ent.wait
           end
         when STATE_OPEN
+          if ent.instance_variable_get(:@triggered) && !toggle_door?(ent)
+            ent.instance_variable_set(:@triggered, false)
+            ent.instance_variable_set(:@trigger_activator, nil)
+            ent.think_time = ent.wait
+          end
           ent.think_time -= dt
           if ent.think_time <= 0 && ent.wait >= 0 && !toggle_door?(ent)
             ent.health = ent.instance_variable_get(:@max_health) if shootable_door?(ent)

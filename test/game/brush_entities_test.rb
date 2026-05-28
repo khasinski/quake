@@ -477,6 +477,46 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal "Door opened", player.instance_variable_get(:@centerprint)
   end
 
+  def test_open_door_use_resets_quake_top_wait_without_refiring_targets
+    opener = entity("classname" => "trigger_relay", "target" => "door1")
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "targetname" => "door1",
+      "target" => "door_message",
+      "speed" => "56",
+      "wait" => "1"
+    )
+    message = entity(
+      "classname" => "trigger_relay",
+      "targetname" => "door_message",
+      "message" => "Door opened"
+    )
+    player = entity("classname" => "player")
+    brush = Quake::Game::BrushEntities.new(
+      [opener, door, message], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)),
+      target_map([opener, door, message])
+    )
+
+    brush.use_targets(opener, activator: player)
+    brush.update(0.1, Vec3.new(256.0, 256.0, 256.0))
+    brush.update(1.0, Vec3.new(256.0, 256.0, 256.0))
+    assert_equal :open, door.state
+    assert_equal "Door opened", player.instance_variable_get(:@centerprint)
+
+    player.instance_variable_set(:@centerprint, nil)
+    brush.update(0.6, Vec3.new(256.0, 256.0, 256.0))
+    brush.use_targets(opener, activator: player)
+    brush.update(0.3, Vec3.new(256.0, 256.0, 256.0))
+
+    assert_equal :open, door.state
+    assert_nil player.instance_variable_get(:@centerprint)
+
+    brush.update(0.7, Vec3.new(256.0, 256.0, 256.0))
+
+    assert_equal :closing, door.state
+  end
+
   def test_key_door_sets_quake_wait_and_required_key
     door = entity(
       "classname" => "func_door",

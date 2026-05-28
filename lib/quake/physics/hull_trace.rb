@@ -38,7 +38,7 @@ module Quake
           node = clipnodes[node_index]
           plane = planes[node.plane_index]
 
-          dist = point.dot(plane.normal) - plane.dist
+          dist = plane_distance(plane, point)
           node_index = dist >= 0 ? node.children[0] : node.children[1]
         end
         node_index # negative value = content type
@@ -145,8 +145,8 @@ module Quake
         node = clipnodes[node_index]
         plane = planes[node.plane_index]
 
-        d1 = p1.dot(plane.normal) - plane.dist
-        d2 = p2.dot(plane.normal) - plane.dist
+        d1 = plane_distance(plane, p1)
+        d2 = plane_distance(plane, p2)
 
         # Both on same side?
         if d1 >= 0 && d2 >= 0
@@ -197,6 +197,15 @@ module Quake
             result[:plane_normal] = -plane.normal
             result[:plane_dist] = -plane.dist
           end
+        end
+      end
+
+      private_class_method def self.plane_distance(plane, point)
+        case plane.type
+        when 0 then point.x - plane.dist
+        when 1 then point.y - plane.dist
+        when 2 then point.z - plane.dist
+        else point.dot(plane.normal) - plane.dist
         end
       end
     end

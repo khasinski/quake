@@ -27,6 +27,15 @@ class HullTraceTest < Minitest::Test
     assert_equal(-2, result) # CONTENTS_SOLID
   end
 
+  def test_point_contents_uses_plane_type_axis_like_quake
+    planes = [Plane.new(normal: Vec3.new(0.0, 1.0, 0.0), dist: 5.0, type: 0)]
+    clipnodes = [ClipNode.new(plane_index: 0, children: [-1, -2])]
+
+    result = HullTrace.point_contents(clipnodes, planes, 0, Vec3.new(10.0, 0.0, 0.0))
+
+    assert_equal(-1, result)
+  end
+
   def test_point_contents_rejects_bad_node_number_like_quake
     planes = [Plane.new(normal: Vec3.new(1.0, 0.0, 0.0), dist: 0.0, type: 0)]
     clipnodes = [ClipNode.new(plane_index: 0, children: [-1, -2])]
@@ -63,6 +72,17 @@ class HullTraceTest < Minitest::Test
 
     assert result.fraction < 1.0, "should hit the wall"
     assert result.end_pos.x <= 50.0, "should stop at or before wall"
+  end
+
+  def test_trace_uses_plane_type_axis_like_quake
+    planes = [Plane.new(normal: Vec3.new(0.0, 1.0, 0.0), dist: 50.0, type: 0)]
+    clipnodes = [ClipNode.new(plane_index: 0, children: [-2, -1])]
+
+    result = HullTrace.trace(
+      clipnodes, planes, 0, Vec3::ORIGIN, Vec3.new(100.0, 0.0, 0.0)
+    )
+
+    assert result.fraction < 1.0
   end
 
   def test_trace_rejects_bad_node_number_like_quake

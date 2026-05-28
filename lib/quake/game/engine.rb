@@ -1776,11 +1776,12 @@ module Quake
           velocity: Math::Vec3.new(0.0, 0.0, 15.0),
           frame: 0,
           cnt: 0,
-          waterlevel: owner.water_level
+          waterlevel: owner.water_level,
+          touch: nil
         )
       end
 
-      def spawn_bubble(origin:, velocity:, frame:, cnt:, waterlevel: 0)
+      def spawn_bubble(origin:, velocity:, frame:, cnt:, waterlevel: 0, touch: :bubble_remove)
         bubble = Entity.new(
           "classname" => "bubble",
           "origin" => vec3_string(origin),
@@ -1791,7 +1792,7 @@ module Quake
         bubble.velocity = velocity
         bubble.think_time = @game_time.to_f + 0.5
         bubble.instance_variable_set(:@think, :bubble_bob)
-        bubble.instance_variable_set(:@touch, :bubble_remove)
+        bubble.instance_variable_set(:@touch, touch)
         bubble.frame = frame
         bubble.instance_variable_set(:@cnt, cnt)
         bubble.instance_variable_set(:@waterlevel, waterlevel.to_i)

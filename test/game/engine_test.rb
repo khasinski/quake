@@ -4664,7 +4664,7 @@ class EngineTest < Minitest::Test
     assert_equal Quake::Game::Engine::SOLID_NOT, bubble.instance_variable_get(:@solid)
     assert_equal Quake::Math::Vec3.new(0.0, 0.0, 15.0), bubble.velocity
     assert_equal :bubble_bob, bubble.instance_variable_get(:@think)
-    assert_equal :bubble_remove, bubble.instance_variable_get(:@touch)
+    assert_nil bubble.instance_variable_get(:@touch)
     assert_in_delta 1.6, bubble.think_time, 0.001
     assert_equal 0, bubble.frame
     assert_equal 0, bubble.instance_variable_get(:@cnt)
@@ -4704,6 +4704,7 @@ class EngineTest < Minitest::Test
     refute bubble.removed?
     assert_equal 1, bubble.frame
     assert_equal 10, bubble.instance_variable_get(:@cnt)
+    assert_equal :bubble_remove, bubble.instance_variable_get(:@touch)
     assert_equal 1, split.frame
     assert_equal 10, split.instance_variable_get(:@cnt)
     assert_equal Quake::Math::Vec3.new(1.0, 2.0, 3.0), split.position

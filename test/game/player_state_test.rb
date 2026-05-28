@@ -686,6 +686,14 @@ class PlayerStateTest < Minitest::Test
     assert_equal "", @ps.deathtype
   end
 
+  def test_apply_changelevel_parms_raises_living_player_to_quake_minimum_health
+    @ps.health = 12
+
+    @ps.apply_changelevel_parms
+
+    assert_equal 50, @ps.health
+  end
+
   def test_reset_spawn_runtime_fields_matches_quake_putclientinserver
     @ps.health = 77
     @ps.armor = 40

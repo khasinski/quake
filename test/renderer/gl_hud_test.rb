@@ -36,6 +36,48 @@ class GLHudTest < Minitest::Test
     assert_includes hud.pics, [48, 24, "inv2_nailgun"]
   end
 
+  def test_draw_sbar_uses_quake_quad_face
+    hud = TestHud.new
+    player_state = Quake::Game::PlayerState.new
+    player_state.add_powerup(:quad, game_time: 1.0)
+
+    hud.draw_test_sbar(player_state, time: 2.0)
+
+    assert_includes hud.pics, [112, 0, "face_quad"]
+  end
+
+  def test_draw_sbar_uses_quake_invisibility_face
+    hud = TestHud.new
+    player_state = Quake::Game::PlayerState.new
+    player_state.add_powerup(:ring, game_time: 1.0)
+
+    hud.draw_test_sbar(player_state, time: 2.0)
+
+    assert_includes hud.pics, [112, 0, "face_invis"]
+  end
+
+  def test_draw_sbar_uses_quake_invulnerability_face
+    hud = TestHud.new
+    player_state = Quake::Game::PlayerState.new
+    player_state.add_powerup(:pentagram, game_time: 1.0)
+
+    hud.draw_test_sbar(player_state, time: 2.0)
+
+    assert_includes hud.pics, [112, 0, "face_invul2"]
+  end
+
+  def test_draw_sbar_uses_quake_combined_invis_invulnerability_face
+    hud = TestHud.new
+    player_state = Quake::Game::PlayerState.new
+    player_state.add_powerup(:ring, game_time: 1.0)
+    player_state.add_powerup(:pentagram, game_time: 1.0)
+    player_state.add_powerup(:quad, game_time: 1.0)
+
+    hud.draw_test_sbar(player_state, time: 2.0)
+
+    assert_includes hud.pics, [112, 0, "face_inv2"]
+  end
+
   class TestHud < Quake::Renderer::GLHud
     attr_reader :pics
 

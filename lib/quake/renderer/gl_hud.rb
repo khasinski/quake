@@ -116,7 +116,7 @@ module Quake
         end
 
         # Face (x=112)
-        draw_pic(112, sbar_y, health_face(ps.health))
+        draw_pic(112, sbar_y, health_face(ps, time: time))
 
         # Health (x=136, 3 digits)
         draw_num(136, sbar_y, ps.health, 3, ps.health <= 25)
@@ -181,7 +181,16 @@ module Quake
         end
       end
 
-      def health_face(health)
+      def health_face(player_state, time: 0.0)
+        if player_state.powerup_active?(:ring, game_time: time) &&
+           player_state.powerup_active?(:pentagram, game_time: time)
+          return "face_inv2"
+        end
+        return "face_quad" if player_state.powerup_active?(:quad, game_time: time)
+        return "face_invis" if player_state.powerup_active?(:ring, game_time: time)
+        return "face_invul2" if player_state.powerup_active?(:pentagram, game_time: time)
+
+        health = player_state.health
         # Quake face mapping: face1 = best (health 100+), face5 = worst (near death)
         # sb_faces[4] = face1, sb_faces[0] = face5
         # f = health >= 100 ? 4 : health / 20
@@ -214,6 +223,10 @@ module Quake
         # Face graphics
         (1..5).each { |i| upload_wad_pic("face#{i}") }
         (1..5).each { |i| upload_wad_pic("face_p#{i}") }
+        upload_wad_pic("face_invis")
+        upload_wad_pic("face_invul2")
+        upload_wad_pic("face_inv2")
+        upload_wad_pic("face_quad")
 
         # Armor icons
         upload_wad_pic("sb_armor1")

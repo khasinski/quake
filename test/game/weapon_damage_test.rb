@@ -438,6 +438,25 @@ class WeaponDamageTest < Minitest::Test
     assert_empty engine.instance_variable_get(:@projectiles)
   end
 
+  def test_spike_projectile_ignores_quake_solid_trigger_entity
+    engine = build_engine
+    trigger = Quake::Entity.new(
+      "classname" => "trigger_once",
+      "origin" => "40 0 0",
+      "health" => "10"
+    )
+    trigger.instance_variable_set(:@solid, 1)
+    engine.instance_variable_set(:@entities, [trigger])
+
+    engine.send(:fire_spike, spike_event(:nailgun))
+    engine.send(:update_projectiles, 0.01)
+
+    assert_equal 10.0, trigger.health
+    projectile = engine.instance_variable_get(:@projectiles).first
+    assert_equal :spike, projectile.kind
+    assert_in_delta 10.0, projectile.position.x
+  end
+
   def test_spike_projectile_expires_after_quake_lifetime_without_damage
     engine = build_engine
     target = Quake::Entity.new(

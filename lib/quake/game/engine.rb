@@ -1429,7 +1429,10 @@ module Quake
           segment = desired - projectile.position
           distance = segment.length
           dir = distance.zero? ? Math::Vec3::ORIGIN : segment.normalize
-          entity_hit = trace_damageable_entity(projectile.position, dir, distance * trace.fraction)
+          entity_hit = trace_damageable_entity(
+            projectile.position, dir, distance * trace.fraction,
+            ignore_solid_trigger: spike_projectile?(projectile)
+          )
           if entity_hit
             ent, hit_pos = entity_hit
             touch_projectile(projectile, hit_pos, ent)
@@ -1611,13 +1614,14 @@ module Quake
         taken
       end
 
-      def trace_damageable_entity(src, dir, max_dist, ignore: [])
+      def trace_damageable_entity(src, dir, max_dist, ignore: [], ignore_solid_trigger: false)
         best_ent = nil
         best_t = max_dist
 
         @entities.each do |ent|
           next unless ent.damageable?
           next if ignore.include?(ent)
+          next if ignore_solid_trigger && ent.instance_variable_get(:@solid) == 1
 
           mins, maxs = damageable_bounds(ent)
           next unless mins && maxs

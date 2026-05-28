@@ -525,6 +525,9 @@ module Quake
 
         forward = @player.forward_flat
         @player.velocity = forward * 300.0
+        @player.instance_variable_set(:@fixangle, true)
+        @player.instance_variable_set(:@teleport_time, @game_time.to_f + 0.7)
+        @player_state.flags &= ~FL_ONGROUND
         @player.on_ground = false
         @particles&.teleport_splash(old_pos)
         @particles&.teleport_splash(dest_pos + angle_forward(mangle) * 32.0)

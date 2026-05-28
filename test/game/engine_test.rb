@@ -607,6 +607,9 @@ class EngineTest < Minitest::Test
     skip "pak0.pak not found" unless engine
 
     engine.load_map("maps/e1m1.bsp")
+    engine.game_time = 12.0
+    engine.player_state.flags |= 512
+    engine.player.on_ground = true
     trigger = Quake::Entity.new(
       "classname" => "trigger_teleport",
       "target" => "tele_dest"
@@ -627,6 +630,9 @@ class EngineTest < Minitest::Test
     assert_in_delta 90.0, engine.player.yaw
     assert_in_delta 300.0, engine.player.velocity.y
     refute engine.player.on_ground
+    assert engine.player.instance_variable_get(:@fixangle)
+    assert_in_delta 12.7, engine.player.instance_variable_get(:@teleport_time)
+    assert_equal 0, engine.player_state.flags & 512
   ensure
     engine&.shutdown
   end

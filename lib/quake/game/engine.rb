@@ -1917,6 +1917,15 @@ module Quake
         "#{vec.x} #{vec.y} #{vec.z}"
       end
 
+      def vec3_property(ent, key)
+        raw = ent[key]
+        return Math::Vec3::ORIGIN unless raw
+
+        parts = raw.split.first(3).map(&:to_f)
+        parts << 0.0 while parts.length < 3
+        Math::Vec3.new(parts[0], parts[1], parts[2])
+      end
+
       def check_powerup_warnings
         return if @player_state.health <= 0
 
@@ -2355,6 +2364,8 @@ module Quake
             end
           when "light_fluoro"
             setup_toggle_light(ent)
+          when "info_intermission"
+            setup_intermission(ent)
           when "info_teleport_destination"
             setup_teleport_destination(ent)
           when "path_corner"
@@ -2764,6 +2775,10 @@ module Quake
 
         @sound_events&.on_misc_noisemaker(ent)
         ent.think_time = @game_time + 0.5
+      end
+
+      def setup_intermission(ent)
+        ent.angles = vec3_property(ent, "mangle")
       end
 
       def setup_teleport_destination(ent)

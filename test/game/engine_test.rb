@@ -603,6 +603,30 @@ class EngineTest < Minitest::Test
     assert_raises(RuntimeError) { engine.send(:setup_misc_entities) }
   end
 
+  def test_setup_misc_entities_applies_quake_intermission_mangle_to_angles
+    engine = Quake::Game::Engine.allocate
+    intermission = Quake::Entity.new(
+      "classname" => "info_intermission",
+      "angles" => "0 90 0",
+      "mangle" => "10 20 30"
+    )
+    engine.instance_variable_set(:@entities, [intermission])
+
+    engine.send(:setup_misc_entities)
+
+    assert_equal Quake::Math::Vec3.new(10.0, 20.0, 30.0), intermission.angles
+  end
+
+  def test_setup_misc_entities_defaults_quake_intermission_angles_to_zero_mangle
+    engine = Quake::Game::Engine.allocate
+    intermission = Quake::Entity.new("classname" => "info_intermission", "angles" => "0 90 0")
+    engine.instance_variable_set(:@entities, [intermission])
+
+    engine.send(:setup_misc_entities)
+
+    assert_equal Quake::Math::Vec3::ORIGIN, intermission.angles
+  end
+
   def test_setup_misc_entities_applies_quake_path_corner_movetarget_state
     engine = Quake::Game::Engine.allocate
     corner = Quake::Entity.new("classname" => "path_corner", "targetname" => "corner1")

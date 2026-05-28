@@ -2373,6 +2373,26 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal "Delayed message", player.instance_variable_get(:@centerprint)
   end
 
+  def test_delayed_use_message_plays_quake_default_talk_sound_even_when_source_had_noise
+    relay = entity(
+      "classname" => "trigger_relay",
+      "message" => "Delayed message",
+      "delay" => "0.25"
+    )
+    relay.instance_variable_set(:@noise, "misc/secret.wav")
+    player = entity("classname" => "player")
+    sound_events = TriggerSoundEvents.new
+    brush = Quake::Game::BrushEntities.new(
+      [relay], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([relay]), sound_events: sound_events
+    )
+
+    brush.use_targets(relay, activator: player)
+    brush.update(0.25, Vec3::ORIGIN)
+
+    assert_equal ["misc/talk.wav"], sound_events.trigger_sounds
+  end
+
   def test_use_targets_honors_quake_delay_before_firing_targets
     relay = entity(
       "classname" => "trigger_relay",

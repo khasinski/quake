@@ -155,8 +155,7 @@ module Quake
             message: source.message,
             killtarget: source.killtarget,
             target: source.target,
-            activator: activator || source,
-            source_noise: source.instance_variable_get(:@noise)
+            activator: activator || source
           }
           return
         end
@@ -1004,7 +1003,7 @@ module Quake
             delayed_use[:target],
             activator: delayed_use[:activator],
             message: delayed_use[:message],
-            source_noise: delayed_use[:source_noise]
+            source_noise: nil
           )
         end
       end

@@ -1218,9 +1218,13 @@ class BrushEntitiesTest < Minitest::Test
     brush.update(1.0, Vec3::ORIGIN)
 
     assert_equal :open, train.state
-    assert_equal 0.0, train.think_time
+    assert_in_delta 0.1, train.think_time
 
-    brush.update(0.1, Vec3::ORIGIN)
+    brush.update(0.09, Vec3::ORIGIN)
+
+    assert_equal :open, train.state
+
+    brush.update(0.011, Vec3::ORIGIN)
 
     assert_equal :opening, train.state
     assert_vec3 Vec3.new(0.0, 0.0, 0.0), train.instance_variable_get(:@open_pos)

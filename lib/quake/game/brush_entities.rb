@@ -826,7 +826,7 @@ module Quake
         train_blocked(ent, player_pos, player_state)
         if ent.instance_variable_get(:@move_fraction) >= 1.0
           ent.state = STATE_OPEN
-          ent.think_time = ent.wait
+          ent.think_time = ent.wait.positive? ? ent.wait : 0.1
         end
       end
 

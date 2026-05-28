@@ -819,6 +819,7 @@ module Quake
           if @trigger_push_fly_sound_finished.to_f < @game_time
             @trigger_push_fly_sound_finished = @game_time + 1.5
             @sound_events&.on_trigger_push_player
+            @sound_events&.on_trigger_push_player
           end
         end
         trigger.instance_variable_set(:@removed, true) if (trigger.spawnflags & 1) != 0

@@ -1445,6 +1445,7 @@ module Quake
 
         activator.instance_variable_set(:@fly_sound, @time + 1.5)
         @sound_events&.on_trigger_push_player
+        @sound_events&.on_trigger_push_player
       end
 
       def touch_hurt(ent, activator)

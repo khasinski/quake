@@ -3750,7 +3750,7 @@ class BrushEntitiesTest < Minitest::Test
     brush.instance_variable_set(:@time, 2.51)
     assert brush.touch_trigger(trigger, activator: player)
 
-    assert_equal 2, sound_events.trigger_push_players
+    assert_equal 4, sound_events.trigger_push_players
     assert_in_delta 4.01, player.instance_variable_get(:@fly_sound)
   end
 

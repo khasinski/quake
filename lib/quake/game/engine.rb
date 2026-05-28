@@ -342,7 +342,8 @@ module Quake
       ROCKET_LIFETIME = 5.0
       SPIKE_LIFETIME = 6.0
       Projectile = Data.define(
-        :kind, :position, :velocity, :damage, :damage_variance, :radius_damage, :explode_at
+        :kind, :position, :velocity, :damage, :damage_variance, :radius_damage, :explode_at,
+        :model, :movetype, :solid, :avelocity
       )
       WeaponSound = Data.define(:sound)
 
@@ -781,7 +782,11 @@ module Quake
           damage: event.damage,
           damage_variance: event.damage_variance,
           radius_damage: event.radius_damage,
-          explode_at: @game_time + SPIKE_LIFETIME
+          explode_at: @game_time + SPIKE_LIFETIME,
+          model: event.weapon == :super_nailgun ? "progs/s_spike.mdl" : "progs/spike.mdl",
+          movetype: 9,
+          solid: 2,
+          avelocity: Math::Vec3::ORIGIN
         )
       end
 
@@ -794,7 +799,11 @@ module Quake
           damage: event.damage,
           damage_variance: event.damage_variance,
           radius_damage: event.radius_damage,
-          explode_at: @game_time + ROCKET_LIFETIME
+          explode_at: @game_time + ROCKET_LIFETIME,
+          model: "progs/missile.mdl",
+          movetype: 9,
+          solid: 2,
+          avelocity: Math::Vec3::ORIGIN
         )
       end
 
@@ -857,7 +866,11 @@ module Quake
           damage: event.damage,
           damage_variance: event.damage_variance,
           radius_damage: event.radius_damage,
-          explode_at: @game_time + GRENADE_FUSE
+          explode_at: @game_time + GRENADE_FUSE,
+          model: "progs/grenade.mdl",
+          movetype: 10,
+          solid: 2,
+          avelocity: Math::Vec3.new(300.0, 300.0, 300.0)
         )
       end
 
@@ -1171,7 +1184,11 @@ module Quake
           damage: laser ? 15 : (superspike ? 18 : 9),
           damage_variance: nil,
           radius_damage: nil,
-          explode_at: @game_time + SPIKE_LIFETIME
+          explode_at: @game_time + SPIKE_LIFETIME,
+          model: laser ? "progs/laser.mdl" : (superspike ? "progs/s_spike.mdl" : "progs/spike.mdl"),
+          movetype: laser ? 5 : 9,
+          solid: 2,
+          avelocity: Math::Vec3::ORIGIN
         )
       end
 
@@ -1202,7 +1219,11 @@ module Quake
           damage: 20,
           damage_variance: nil,
           radius_damage: nil,
-          explode_at: @game_time + 5.0
+          explode_at: @game_time + 5.0,
+          model: "progs/lavaball.mdl",
+          movetype: 6,
+          solid: 1,
+          avelocity: Math::Vec3::ORIGIN
         )
       end
 
@@ -1309,7 +1330,11 @@ module Quake
             damage: projectile.damage,
             damage_variance: projectile.damage_variance,
             radius_damage: projectile.radius_damage,
-            explode_at: projectile.explode_at
+            explode_at: projectile.explode_at,
+            model: projectile.model,
+            movetype: projectile.movetype,
+            solid: projectile.solid,
+            avelocity: projectile.avelocity
           )
         end
         @projectiles = next_projectiles

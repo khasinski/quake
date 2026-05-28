@@ -355,6 +355,10 @@ class WeaponDamageTest < Minitest::Test
     assert_nil projectile.damage_variance
     assert_nil projectile.radius_damage
     assert_equal 6.0, projectile.explode_at
+    assert_equal "progs/spike.mdl", projectile.model
+    assert_equal 9, projectile.movetype
+    assert_equal 2, projectile.solid
+    assert_equal Vec3::ORIGIN, projectile.avelocity
   end
 
   def test_nailgun_spike_projectile_damages_entity_with_quake_damage
@@ -385,6 +389,9 @@ class WeaponDamageTest < Minitest::Test
     assert_equal Vec3.new(1000.0, 0.0, 0.0), projectile.velocity
     assert_equal 18, projectile.damage
     assert_equal 6.0, projectile.explode_at
+    assert_equal "progs/s_spike.mdl", projectile.model
+    assert_equal 9, projectile.movetype
+    assert_equal 2, projectile.solid
   end
 
   def test_super_nailgun_spike_projectile_damages_entity_with_quake_damage
@@ -505,6 +512,9 @@ class WeaponDamageTest < Minitest::Test
     assert_in_delta 0.0, projectile.velocity.x
     assert_in_delta 600.0, projectile.velocity.y
     assert_equal 15, projectile.damage
+    assert_equal "progs/laser.mdl", projectile.model
+    assert_equal 5, projectile.movetype
+    assert_equal 2, projectile.solid
   end
 
   def test_laser_projectile_damages_entity_with_quake_damage
@@ -522,7 +532,11 @@ class WeaponDamageTest < Minitest::Test
       damage: 15,
       damage_variance: nil,
       radius_damage: nil,
-      explode_at: 5.0
+      explode_at: 5.0,
+      model: "progs/laser.mdl",
+      movetype: 5,
+      solid: 2,
+      avelocity: Vec3::ORIGIN
     )
     engine.instance_variable_set(:@projectiles, [projectile])
 
@@ -549,7 +563,11 @@ class WeaponDamageTest < Minitest::Test
       damage: 15,
       damage_variance: nil,
       radius_damage: nil,
-      explode_at: 5.0
+      explode_at: 5.0,
+      model: "progs/laser.mdl",
+      movetype: 5,
+      solid: 2,
+      avelocity: Vec3::ORIGIN
     )
     engine.instance_variable_set(:@projectiles, [projectile])
 
@@ -571,7 +589,11 @@ class WeaponDamageTest < Minitest::Test
       damage: 15,
       damage_variance: nil,
       radius_damage: nil,
-      explode_at: 5.0
+      explode_at: 5.0,
+      model: "progs/laser.mdl",
+      movetype: 5,
+      solid: 2,
+      avelocity: Vec3::ORIGIN
     )
     engine.instance_variable_set(:@projectiles, [projectile])
 
@@ -736,6 +758,9 @@ class WeaponDamageTest < Minitest::Test
     assert_equal Vec3.new(-25.0, 25.0, 100.0), projectile.velocity
     assert_equal 20, projectile.damage
     assert_equal 5.0, projectile.explode_at
+    assert_equal "progs/lavaball.mdl", projectile.model
+    assert_equal 6, projectile.movetype
+    assert_equal 1, projectile.solid
     assert_in_delta 5.0, emitter.think_time
   end
 
@@ -768,7 +793,11 @@ class WeaponDamageTest < Minitest::Test
       damage: 20,
       damage_variance: nil,
       radius_damage: nil,
-      explode_at: 5.0
+      explode_at: 5.0,
+      model: "progs/lavaball.mdl",
+      movetype: 6,
+      solid: 1,
+      avelocity: Vec3::ORIGIN
     )
     engine.instance_variable_set(:@projectiles, [projectile])
 
@@ -791,6 +820,9 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 20, projectile.damage_variance
     assert_equal 120, projectile.radius_damage
     assert_equal 5.0, projectile.explode_at
+    assert_equal "progs/missile.mdl", projectile.model
+    assert_equal 9, projectile.movetype
+    assert_equal 2, projectile.solid
   end
 
   def test_rocket_projectile_applies_quake_direct_and_radius_damage_on_touch
@@ -1091,6 +1123,10 @@ class WeaponDamageTest < Minitest::Test
     assert_nil projectile.damage_variance
     assert_equal 120, projectile.radius_damage
     assert_equal 2.5, projectile.explode_at
+    assert_equal "progs/grenade.mdl", projectile.model
+    assert_equal 10, projectile.movetype
+    assert_equal 2, projectile.solid
+    assert_equal Vec3.new(300.0, 300.0, 300.0), projectile.avelocity
   end
 
   def test_grenade_explodes_after_quake_fuse_with_radius_damage

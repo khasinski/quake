@@ -3597,6 +3597,9 @@ module Quake
 
         ent.instance_variable_set(:@enemy, attacker)
         @killed_monsters = @killed_monsters.to_i + 1 if (ent.flags & Entity::FL_MONSTER) != 0
+        ent.instance_variable_set(:@takedamage, 0)
+        ent.instance_variable_set(:@touch, nil)
+        ent.effects = 0
         call_entity_die(ent)
       end
 

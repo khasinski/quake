@@ -681,6 +681,25 @@ class WeaponDamageTest < Minitest::Test
     assert_nil target.instance_variable_get(:@enemy)
   end
 
+  def test_quake_killed_entity_clears_runtime_state_before_th_die
+    engine = build_engine
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "health" => "20",
+      "effects" => "128"
+    )
+    target.instance_variable_set(:@touch, :monster_touch)
+    target.instance_variable_set(:@th_die, :monster_die)
+
+    engine.send(:damage_entity, target, 25.0)
+
+    assert target.removed?
+    assert_equal 0, target.instance_variable_get(:@takedamage)
+    assert_nil target.instance_variable_get(:@touch)
+    assert_equal 0, target.effects
+    assert_equal :monster_die, target.instance_variable_get(:@die_function)
+  end
+
   def test_quake_killed_monster_increments_global_counter
     engine = build_engine
     target = Quake::Entity.new("classname" => "monster_army", "health" => "20")
@@ -710,6 +729,29 @@ class WeaponDamageTest < Minitest::Test
 
     assert target.removed?
     assert_nil target.instance_variable_get(:@enemy)
+  end
+
+  def test_quake_killed_movetype_none_returns_before_runtime_cleanup
+    engine = build_engine
+    target = Quake::Entity.new(
+      "classname" => "info_notnull",
+      "health" => "20",
+      "effects" => "128"
+    )
+    target.instance_variable_set(:@takedamage, 2)
+    target.instance_variable_set(:@touch, :custom_touch)
+    target.instance_variable_set(:@movetype, 0)
+    target.instance_variable_set(:@th_die, :custom_die)
+    attacker = Quake::Entity.new("classname" => "monster_ogre", "health" => "200")
+
+    engine.send(:damage_entity, target, 25.0, attacker: attacker)
+
+    assert target.removed?
+    assert_nil target.instance_variable_get(:@enemy)
+    assert_equal 2, target.instance_variable_get(:@takedamage)
+    assert_equal :custom_touch, target.instance_variable_get(:@touch)
+    assert_equal 128, target.effects
+    assert_equal :custom_die, target.instance_variable_get(:@die_function)
   end
 
   def test_axe_blood_effect_uses_quake_backed_off_trace_position

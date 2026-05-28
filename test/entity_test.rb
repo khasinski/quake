@@ -407,7 +407,7 @@ class EntityParserTest < Minitest::Test
     refute ent.damageable?
   end
 
-  def test_damageable_entity_death_clears_quake_killed_runtime_state
+  def test_damageable_entity_death_marks_removed_without_engine_killed_cleanup
     ent = Quake::Entity.new(
       "classname" => "monster_army",
       "health" => "8",
@@ -418,9 +418,10 @@ class EntityParserTest < Minitest::Test
 
     ent.take_damage(8)
 
-    assert_equal 0, ent.instance_variable_get(:@takedamage)
-    assert_nil ent.instance_variable_get(:@touch)
-    assert_equal 0, ent.effects
+    assert ent.removed?
+    assert_equal 2, ent.instance_variable_get(:@takedamage)
+    assert_equal :monster_touch, ent.instance_variable_get(:@touch)
+    assert_equal 128, ent.effects
   end
 
   def test_damageable_entity_respects_quake_takedamage_gate

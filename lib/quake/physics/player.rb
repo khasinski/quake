@@ -15,7 +15,7 @@ module Quake
       STOP_SPEED    = 100.0
       MAX_SPEED     = 320.0
       ACCELERATE    = 10.0
-      AIR_ACCELERATE = 0.7
+      AIR_ACCELERATE = 10.0
       JUMP_SPEED    = 270.0
       STEP_SIZE     = 18.0
       WATER_FRICTION = 4.0

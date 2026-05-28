@@ -22,4 +22,12 @@ class PlayerTest < Minitest::Test
 
     assert_equal Vec3.new(0.0, 0.0, -42.0), player.velocity
   end
+
+  def test_air_accelerate_uses_quake_acceleration_with_thirty_unit_cap
+    player = Quake::Physics::Player.new(position: Vec3::ORIGIN)
+
+    player.send(:air_accelerate, Vec3.new(1.0, 0.0, 0.0), 320.0, 0.1)
+
+    assert_equal Vec3.new(30.0, 0.0, 0.0), player.velocity
+  end
 end

@@ -352,6 +352,11 @@ module Quake
 
         # Hit something. Try stair stepping.
         contact = result.end_pos
+        if !@on_ground && @water_level == 0
+          @position = contact
+          slide_along_wall(result, dt, level)
+          return
+        end
 
         # Step up
         step_up = Math::Vec3.new(contact.x, contact.y, contact.z + STEP_SIZE)

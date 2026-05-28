@@ -182,4 +182,47 @@ class PlayerTest < Minitest::Test
     assert_equal Vec3::ORIGIN, player.velocity
     assert_equal Vec3.new(1.0, 2.0, 3.0), player.position
   end
+
+  def test_walk_move_does_not_step_up_while_airborne_and_dry_like_quake
+    player = Quake::Physics::Player.new(position: Vec3::ORIGIN)
+    player.velocity = Vec3.new(100.0, 0.0, 0.0)
+    player.on_ground = false
+    player.water_level = 0
+    level = Object.new
+    contact = Vec3.new(5.0, 0.0, 0.0)
+    wall_hit = Quake::Physics::TraceResult.new(
+      all_solid: false,
+      start_solid: false,
+      in_open: true,
+      in_water: false,
+      fraction: 0.5,
+      end_pos: contact,
+      plane_normal: Vec3.new(1.0, 0.0, 0.0),
+      plane_dist: nil
+    )
+    clear = Quake::Physics::TraceResult.new(
+      all_solid: false,
+      start_solid: false,
+      in_open: true,
+      in_water: false,
+      fraction: 1.0,
+      end_pos: contact,
+      plane_normal: nil,
+      plane_dist: nil
+    )
+    traces = []
+
+    trace_move = lambda do |_level, from, to, _brush_entities|
+      traces << [from, to]
+      traces.length == 1 ? wall_hit : clear
+    end
+
+    Quake::Physics::HullTrace.stub(:trace_world_and_entities, trace_move) do
+      player.send(:walk_move, 0.1, level)
+    end
+
+    assert_equal 2, traces.length
+    assert_equal contact, player.position
+    assert_equal Vec3::ORIGIN, player.velocity
+  end
 end

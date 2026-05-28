@@ -3259,6 +3259,44 @@ class EngineTest < Minitest::Test
     assert_in_delta 29.02, player_state.powerup_warning_time[:quad]
   end
 
+  def test_deathmatch_four_octapower_expiry_restores_quake_resources
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    engine.deathmatch = 4
+    engine.game_time = 40.01
+    engine.instance_variable_set(:@player_state, player_state)
+    player_state.add_powerup(:quad, game_time: 10.0)
+    player_state.health = 250
+    player_state.armor = 0
+    player_state.armor_type = 0
+    player_state.ammo[:cells] = 0
+
+    engine.send(:update_player_powerups)
+
+    refute player_state.powerup_finished.key?(:quad)
+    assert_equal 100, player_state.health
+    assert_equal 1, player_state.armor
+    assert_equal 3, player_state.armor_type
+    assert_equal 255, player_state.ammo[:cells]
+  end
+
+  def test_deathmatch_four_octapower_expiry_waits_until_after_finish_time_like_quake
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    engine.deathmatch = 4
+    engine.game_time = 40.0
+    engine.instance_variable_set(:@player_state, player_state)
+    player_state.add_powerup(:quad, game_time: 10.0)
+    player_state.health = 250
+    player_state.ammo[:cells] = 0
+
+    engine.send(:update_player_powerups)
+
+    assert_equal 40.0, player_state.powerup_finished[:quad]
+    assert_equal 250, player_state.health
+    assert_equal 0, player_state.ammo[:cells]
+  end
+
   def test_powerup_warning_sounds_use_quake_powerup_specific_events
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new

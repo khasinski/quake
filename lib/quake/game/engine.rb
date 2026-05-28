@@ -229,7 +229,7 @@ module Quake
           check_powerup_warnings
           refresh_biosuit_air
           update_player_powerup_visual_state
-          @player_state.update_powerups(@game_time)
+          update_player_powerups
         end
         update_start_items
         if @item_pickups
@@ -1825,6 +1825,23 @@ module Quake
         else
           @player.instance_variable_set(:@model, "progs/player.mdl")
         end
+      end
+
+      def update_player_powerups
+        apply_deathmatch_four_quad_expiry
+        @player_state.update_powerups(@game_time)
+      end
+
+      def apply_deathmatch_four_quad_expiry
+        return unless deathmatch.to_i == 4
+
+        finished = @player_state.powerup_finished[:quad]
+        return unless finished && finished < @game_time.to_f
+
+        @player_state.ammo[:cells] = 255
+        @player_state.armor = 1
+        @player_state.armor_type = 3
+        @player_state.health = 100
       end
 
       def check_no_ammo_weapon_switch

@@ -582,6 +582,7 @@ module Quake
         damage_player(trigger_hurt_damage(trigger), pain_sound: true)
         trigger.instance_variable_set(:@touch_disabled, true)
         trigger.instance_variable_set(:@solid, 0)
+        trigger.instance_variable_set(:@think, :hurt_on)
         trigger.think_time = 1.0
       end
 

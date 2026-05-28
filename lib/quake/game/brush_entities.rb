@@ -374,6 +374,7 @@ module Quake
 
         ent.instance_variable_set(:@takedamage, 1)
         ent.instance_variable_set(:@solid, 2)
+        ent.instance_variable_set(:@max_health, ent.health)
         ent.instance_variable_set(:@th_die, :multi_killed)
       end
 

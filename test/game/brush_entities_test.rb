@@ -2780,6 +2780,7 @@ class BrushEntitiesTest < Minitest::Test
     refute door.instance_variable_get(:@triggered)
     assert_equal :multi_use, trigger.instance_variable_get(:@use)
     assert_nil trigger.instance_variable_get(:@touch)
+    assert_equal 10.0, trigger.instance_variable_get(:@max_health)
     assert_equal :multi_killed, trigger.instance_variable_get(:@th_die)
   end
 

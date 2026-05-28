@@ -232,18 +232,19 @@ class EngineTest < Minitest::Test
   def test_setup_misc_entities_applies_quake_powerup_sounds
     engine = Quake::Game::Engine.allocate
     powerups = {
-      "item_artifact_super_damage" => ["items/damage.wav", "Quad Damage", 4_194_304, 64],
-      "item_artifact_invulnerability" => ["items/protect.wav", "Pentagram of Protection", 1_048_576, 128],
-      "item_artifact_envirosuit" => ["items/suit.wav", "Biosuit", 2_097_152, nil],
-      "item_artifact_invisibility" => ["items/inv1.wav", "Ring of Shadows", 524_288, nil]
+      "item_artifact_super_damage" => ["progs/quaddama.mdl", "items/damage.wav", "Quad Damage", 4_194_304, 64],
+      "item_artifact_invulnerability" => ["progs/invulner.mdl", "items/protect.wav", "Pentagram of Protection", 1_048_576, 128],
+      "item_artifact_envirosuit" => ["progs/suit.mdl", "items/suit.wav", "Biosuit", 2_097_152, nil],
+      "item_artifact_invisibility" => ["progs/invisibl.mdl", "items/inv1.wav", "Ring of Shadows", 524_288, nil]
     }.map do |classname, fields|
-      [Quake::Entity.new("classname" => classname), fields]
+      [Quake::Entity.new("classname" => classname, "model" => "progs/stale.mdl"), fields]
     end
     engine.instance_variable_set(:@entities, powerups.map(&:first))
 
     engine.send(:setup_misc_entities)
 
-    powerups.each do |ent, (sound, netname, items, effects)|
+    powerups.each do |ent, (model, sound, netname, items, effects)|
+      assert_equal model, ent["model"]
       assert_equal :powerup_touch, ent.instance_variable_get(:@touch)
       assert_equal sound, ent.instance_variable_get(:@noise)
       assert_equal netname, ent.instance_variable_get(:@netname)

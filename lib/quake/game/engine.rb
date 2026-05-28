@@ -1004,6 +1004,7 @@ module Quake
 
       def setup_powerup_item(ent)
         powerup = powerup_spawn_fields(ent.classname)
+        ent.properties["model"] = powerup[:model]
         ent.instance_variable_set(:@touch, :powerup_touch)
         ent.instance_variable_set(:@noise, powerup[:noise])
         ent.instance_variable_set(:@netname, powerup[:netname])
@@ -1037,13 +1038,19 @@ module Quake
       def powerup_spawn_fields(classname)
         case classname
         when "item_artifact_envirosuit"
-          { noise: "items/suit.wav", netname: "Biosuit", items: 2_097_152 }
+          { model: "progs/suit.mdl", noise: "items/suit.wav", netname: "Biosuit", items: 2_097_152 }
         when "item_artifact_invulnerability"
-          { noise: "items/protect.wav", netname: "Pentagram of Protection", items: 1_048_576, effects: 128 }
+          {
+            model: "progs/invulner.mdl",
+            noise: "items/protect.wav",
+            netname: "Pentagram of Protection",
+            items: 1_048_576,
+            effects: 128
+          }
         when "item_artifact_invisibility"
-          { noise: "items/inv1.wav", netname: "Ring of Shadows", items: 524_288 }
+          { model: "progs/invisibl.mdl", noise: "items/inv1.wav", netname: "Ring of Shadows", items: 524_288 }
         when "item_artifact_super_damage"
-          { noise: "items/damage.wav", netname: "Quad Damage", items: 4_194_304, effects: 64 }
+          { model: "progs/quaddama.mdl", noise: "items/damage.wav", netname: "Quad Damage", items: 4_194_304, effects: 64 }
         end
       end
 

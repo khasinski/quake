@@ -358,6 +358,8 @@ module Quake
       ENTITY_HULL_MINS = Math::Vec3.new(-16.0, -16.0, -24.0)
       ENTITY_HULL_MAXS = Math::Vec3.new(16.0, 16.0, 32.0)
       GRAVITY = 800.0
+      MOVETYPE_NONE = 0
+      MOVETYPE_PUSH = 7
       GRENADE_FUSE = 2.5
       ROCKET_LIFETIME = 5.0
       SPIKE_LIFETIME = 6.0
@@ -1780,9 +1782,24 @@ module Quake
 
         was_alive = ent.damageable?
         taken = ent.take_damage(amount)
-        react_to_entity_damage(ent, attacker) if was_alive && taken.positive? && !ent.removed?
+        if was_alive && taken.positive?
+          if ent.removed?
+            killed_entity(ent, attacker)
+          else
+            react_to_entity_damage(ent, attacker)
+          end
+        end
         explode_box(ent) if was_alive && taken.positive? && ent.removed? && explobox?(ent)
         taken
+      end
+
+      def killed_entity(ent, attacker)
+        return unless attacker
+
+        movetype = ent.instance_variable_get(:@movetype)
+        return if movetype == MOVETYPE_PUSH || movetype == MOVETYPE_NONE
+
+        ent.instance_variable_set(:@enemy, attacker)
       end
 
       def react_to_entity_damage(ent, attacker)

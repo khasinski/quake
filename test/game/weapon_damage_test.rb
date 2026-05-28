@@ -416,6 +416,29 @@ class WeaponDamageTest < Minitest::Test
     assert_same attacker, soldier.instance_variable_get(:@enemy)
   end
 
+  def test_quake_killed_entity_sets_enemy_to_attacker
+    engine = build_engine
+    target = Quake::Entity.new("classname" => "monster_army", "health" => "20")
+    attacker = Quake::Entity.new("classname" => "monster_ogre", "health" => "200")
+
+    engine.send(:damage_entity, target, 25.0, attacker: attacker)
+
+    assert target.removed?
+    assert_same attacker, target.instance_variable_get(:@enemy)
+  end
+
+  def test_quake_killed_movetype_none_entity_does_not_set_enemy
+    engine = build_engine
+    target = Quake::Entity.new("classname" => "misc_explobox", "health" => "20")
+    target.instance_variable_set(:@movetype, 0)
+    attacker = Quake::Entity.new("classname" => "monster_ogre", "health" => "200")
+
+    engine.send(:damage_entity, target, 25.0, attacker: attacker)
+
+    assert target.removed?
+    assert_nil target.instance_variable_get(:@enemy)
+  end
+
   def test_axe_blood_effect_uses_quake_backed_off_trace_position
     engine = build_engine
     particles = FakeParticles.new

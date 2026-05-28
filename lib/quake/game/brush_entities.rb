@@ -810,6 +810,7 @@ module Quake
           if ent.instance_variable_get(:@move_fraction) >= 1.0
             ent.state = STATE_OPEN
             ent.think_time = ent.wait
+            play_brush_noise(ent, :@noise1)
           end
         when STATE_OPEN
           if ent.instance_variable_get(:@triggered) && !toggle_door?(ent)
@@ -822,6 +823,7 @@ module Quake
             ent.health = ent.instance_variable_get(:@max_health) if shootable_door?(ent)
             ent.instance_variable_set(:@shot_disabled, false)
             ent.instance_variable_set(:@takedamage, 1) if shootable_door?(ent)
+            play_brush_noise(ent, :@noise2)
             ent.state = STATE_CLOSING
           end
         when STATE_CLOSING
@@ -834,6 +836,7 @@ module Quake
           door_blocked(ent, player_pos, player_state)
           if ent.instance_variable_get(:@move_fraction) >= 1.0
             ent.state = STATE_CLOSED
+            play_brush_noise(ent, :@noise1)
           end
         end
       end
@@ -1157,6 +1160,7 @@ module Quake
         return if ent.wait.negative?
 
         ent.state = ent.state == STATE_CLOSING ? STATE_OPENING : STATE_CLOSING
+        play_brush_noise(ent, :@noise2)
         ent.instance_variable_set(:@move_fraction, 0.0)
       end
 
@@ -1397,6 +1401,17 @@ module Quake
         elsif @sound_events.respond_to?(:on_trigger_secret)
           @sound_events.on_trigger_secret(ent)
         end
+      end
+
+      def play_brush_noise(ent, ivar)
+        sound = ent.instance_variable_get(ivar)
+        return if sound.nil? || sound.empty?
+        return if sound == "misc/null.wav"
+        return unless @sound_events&.respond_to?(:on_trigger)
+
+        event = Object.new
+        event.instance_variable_set(:@noise, sound)
+        @sound_events.on_trigger(event)
       end
 
       def trigger_cooldown_active?(ent)
@@ -1767,6 +1782,7 @@ module Quake
             member.instance_variable_set(:@trigger_activator, nil)
             member.instance_variable_set(:@move_fraction, 0.0)
             member.instance_variable_set(:@activated_at_time, @time)
+            play_brush_noise(member, :@noise2)
             member.state = STATE_CLOSING
           end
           clear_linked_door_messages(owner)
@@ -1785,6 +1801,7 @@ module Quake
 
           member.instance_variable_set(:@move_fraction, 0.0)
           member.instance_variable_set(:@activated_at_time, @time)
+          play_brush_noise(member, :@noise2)
           member.state = STATE_OPENING
 
           use_door_targets(member, activator: activator)
@@ -1837,6 +1854,7 @@ module Quake
           member.instance_variable_set(:@trigger_activator, activator)
           member.instance_variable_set(:@move_fraction, 0.0)
           member.instance_variable_set(:@activated_at_time, @time)
+          play_brush_noise(member, :@noise2)
           member.state = STATE_OPENING
           use_door_targets(member, activator: activator)
         end

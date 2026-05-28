@@ -737,6 +737,35 @@ class BrushEntitiesTest < Minitest::Test
                  [base_chain.instance_variable_get(:@noise1), base_chain.instance_variable_get(:@noise2)]
   end
 
+  def test_door_plays_quake_move_and_stop_noises
+    opener = entity("classname" => "trigger_relay", "target" => "door1")
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "targetname" => "door1",
+      "sounds" => "1",
+      "speed" => "56",
+      "wait" => "0.25"
+    )
+    sound_events = TriggerSoundEvents.new
+    brush = Quake::Game::BrushEntities.new(
+      [opener, door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)),
+      target_map([opener, door]), sound_events: sound_events
+    )
+
+    brush.use_targets(opener, activator: opener)
+    brush.update(1.0, Vec3.new(256.0, 256.0, 256.0))
+    brush.update(0.25, Vec3.new(256.0, 256.0, 256.0))
+    brush.update(1.0, Vec3.new(256.0, 256.0, 256.0))
+
+    assert_equal [
+      "doors/doormv1.wav",
+      "doors/drclos4.wav",
+      "doors/doormv1.wav",
+      "doors/drclos4.wav"
+    ], sound_events.trigger_sounds
+  end
+
   def test_door_uses_quake_worldtype_for_key_try_and_use_noises
     medieval = entity("classname" => "func_door", "model" => "*1")
     metal = entity("classname" => "func_door", "model" => "*1")

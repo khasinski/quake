@@ -69,6 +69,20 @@ class GLParticlesTest < Minitest::Test
     assert_in_delta expected, particle.b
   end
 
+  def test_fire_particles_expire_at_quake_ramp3_limit
+    particles = Quake::Renderer::GLParticles.new(@palette)
+    particle = Quake::Renderer::GLParticles::Particle.new(
+      0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+      0.0, 0.0, 0.0, 1.0,
+      1.0, 5.9, :fire, 0.0
+    )
+    particles.instance_variable_get(:@particles) << particle
+
+    particles.update(0.02)
+
+    assert_equal 0, particles.particle_count
+  end
+
   def test_explosion_particles_use_quake_ramp1_and_time2_rate
     particles = Quake::Renderer::GLParticles.new(@palette)
     particle = Quake::Renderer::GLParticles::Particle.new(

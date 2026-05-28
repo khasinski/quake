@@ -41,7 +41,7 @@ module Quake
             p.ramp += dt * ramp_rate(p.ramp_type)
             idx = p.ramp.to_i
 
-            if idx >= ramp.size
+            if idx >= ramp_expiry_size(p.ramp_type, ramp)
               next true # particle expired
             end
 
@@ -432,6 +432,10 @@ module Quake
         when :explosion2 then 15.0
         else 10.0
         end
+      end
+
+      def ramp_expiry_size(type, ramp)
+        type == :fire ? 6 : ramp.size
       end
 
       def emit(x:, y:, z:, vx:, vy:, vz:, r:, g:, b:, life:,

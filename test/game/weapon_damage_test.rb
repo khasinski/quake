@@ -1830,6 +1830,42 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 0, trail.fetch(:type)
   end
 
+  def test_projectile_trail_type_comes_from_quake_mdl_flags
+    cases = {
+      "progs/gib1.mdl" => [4, 2],
+      "progs/zom_gib.mdl" => [32, 4],
+      "progs/w_spike.mdl" => [16, 3],
+      "progs/lavaball.mdl" => [64, 5],
+      "progs/missile.mdl" => [1, 0],
+      "progs/grenade.mdl" => [2, 1],
+      "progs/v_spike.mdl" => [128, 6]
+    }
+
+    cases.each do |model, (flags, trail_type)|
+      engine = build_engine
+      particles = FakeParticles.new
+      engine.instance_variable_set(:@particles, particles)
+      engine.instance_variable_set(:@mdl_cache, { model => Struct.new(:flags).new(flags) })
+
+      engine.send(:emit_projectile_trail, trail_projectile(kind: :spike, model: model), Vec3.new(8.0, 0.0, 0.0))
+
+      assert_equal trail_type, particles.rocket_trails.first.fetch(:type), model
+    end
+  end
+
+  def test_projectile_trail_flags_follow_quake_branch_priority
+    engine = build_engine
+    particles = FakeParticles.new
+    model = "progs/mixed.mdl"
+    flags = 4 | 32 | 16 | 64 | 1 | 2 | 128
+    engine.instance_variable_set(:@particles, particles)
+    engine.instance_variable_set(:@mdl_cache, { model => Struct.new(:flags).new(flags) })
+
+    engine.send(:emit_projectile_trail, trail_projectile(kind: :rocket, model: model), Vec3.new(8.0, 0.0, 0.0))
+
+    assert_equal 2, particles.rocket_trails.first.fetch(:type)
+  end
+
   def test_rocket_projectile_renders_alias_model_with_quake_vectoangles
     engine = build_engine
     renderer = FakeAliasRenderer.new
@@ -2630,6 +2666,26 @@ class WeaponDamageTest < Minitest::Test
     assert_in_delta expected.x, actual.x, delta
     assert_in_delta expected.y, actual.y, delta
     assert_in_delta expected.z, actual.z, delta
+  end
+
+  def trail_projectile(kind:, model:)
+    Quake::Game::Engine::Projectile.new(
+      kind: kind,
+      position: Vec3::ORIGIN,
+      velocity: Vec3.new(1000.0, 0.0, 0.0),
+      damage: nil,
+      damage_variance: nil,
+      radius_damage: nil,
+      explode_at: 5.0,
+      model: model,
+      movetype: 9,
+      solid: 2,
+      effects: 0,
+      angles: Vec3::ORIGIN,
+      avelocity: Vec3::ORIGIN,
+      voided: false,
+      owner: nil
+    )
   end
 
   def with_rand_sequence(engine, *values)

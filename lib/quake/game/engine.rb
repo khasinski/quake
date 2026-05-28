@@ -390,6 +390,14 @@ module Quake
       ROCKET_LIFETIME = 5.0
       SPIKE_LIFETIME = 6.0
       LASER_LIFETIME = 5.0
+      EF_ROCKET = 1
+      EF_GRENADE = 2
+      EF_GIB = 4
+      EF_ROTATE = 8
+      EF_TRACER = 16
+      EF_ZOMGIB = 32
+      EF_TRACER2 = 64
+      EF_TRACER3 = 128
       PLAYER_WEAPON_ITEM_BITS = {
         shotgun: 1,
         super_shotgun: 2,
@@ -2442,11 +2450,26 @@ module Quake
       end
 
       def emit_projectile_trail(projectile, end_pos)
-        trail_type = case projectile.kind
-                     when :rocket then 0
-                     when :grenade then 1
-                     end
+        trail_type = projectile_trail_type(projectile)
         @particles&.rocket_trail(projectile.position, end_pos, type: trail_type) if trail_type
+      end
+
+      def projectile_trail_type(projectile)
+        flags = @mdl_cache&.[](projectile.model)&.flags
+        if flags
+          return 2 if (flags & EF_GIB) != 0
+          return 4 if (flags & EF_ZOMGIB) != 0
+          return 3 if (flags & EF_TRACER) != 0
+          return 5 if (flags & EF_TRACER2) != 0
+          return 0 if (flags & EF_ROCKET) != 0
+          return 1 if (flags & EF_GRENADE) != 0
+          return 6 if (flags & EF_TRACER3) != 0
+        end
+
+        case projectile.kind
+        when :rocket then 0
+        when :grenade then 1
+        end
       end
 
       def render_projectiles

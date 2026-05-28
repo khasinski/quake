@@ -189,10 +189,7 @@ module Quake
         end
 
         solid_brush = @entities.select(&:brush_entity?)
-        play_jump_sounds
-        @player.update(dt, @level, @keys, brush_entities: solid_brush)
-        apply_fall_damage
-        apply_environment_damage
+        update_player_control(dt, solid_brush)
         @player_state.update_megahealth(@game_time) unless @item_pickups&.owns_megahealth_rot_for?(@player_state)
         check_powerup_warnings
         @player_state.update_powerups(@game_time)
@@ -919,6 +916,47 @@ module Quake
         @player.instance_variable_set(:@movetype, MOVETYPE_TOSS)
         @player_state.deadflag = PlayerState::DEAD_DEAD
         @player.instance_variable_set(:@nextthink, -1)
+      end
+
+      def update_player_control(dt, solid_brush)
+        if @player_state.deadflag >= PlayerState::DEAD_DEAD
+          player_death_think
+          return
+        end
+        return if @player_state.deadflag == PlayerState::DEAD_DYING
+
+        play_jump_sounds
+        @player.update(dt, @level, @keys, brush_entities: solid_brush)
+        apply_fall_damage
+        apply_environment_damage
+      end
+
+      def player_death_think
+        apply_player_death_friction if @player.on_ground
+        if @player_state.deadflag == PlayerState::DEAD_DEAD
+          return if player_death_button_down?
+
+          @player_state.deadflag = PlayerState::DEAD_RESPAWNABLE
+          return
+        end
+
+        return unless player_death_button_down?
+
+        @attack_pressed = false
+        @keys.delete(SDL::SCANCODE_SPACE) if defined?(SDL::SCANCODE_SPACE)
+      end
+
+      def apply_player_death_friction
+        speed = @player.velocity.length - 20.0
+        @player.velocity = if speed <= 0.0
+                             Math::Vec3::ORIGIN
+                           else
+                             @player.velocity.normalize * speed
+                           end
+      end
+
+      def player_death_button_down?
+        @attack_pressed || (@keys || {})[SDL::SCANCODE_SPACE]
       end
 
       def select_player_pain_animation

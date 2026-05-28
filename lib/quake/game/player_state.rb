@@ -293,6 +293,7 @@ module Quake
       DEAD_NO = 0
       DEAD_DYING = 1
       DEAD_DEAD = 2
+      DEAD_RESPAWNABLE = 3
       DEFAULT_VIEW_OFFSET = Math::Vec3.new(0.0, 0.0, 22.0)
       DEATH_VIEW_OFFSET = Math::Vec3.new(0.0, 0.0, -8.0)
       GIB_VIEW_OFFSET = Math::Vec3.new(0.0, 0.0, 8.0)

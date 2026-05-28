@@ -1631,6 +1631,49 @@ class EngineTest < Minitest::Test
     assert_nil player.instance_variable_get(:@nextthink)
   end
 
+  def test_dying_player_skips_quake_normal_movement
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.deadflag = Quake::Game::PlayerState::DEAD_DYING
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player.velocity = Quake::Math::Vec3.new(100.0, 0.0, 0.0)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@keys, { SDL::SCANCODE_W => true })
+
+    engine.send(:update_player_control, 1.0, [])
+
+    assert_equal Quake::Math::Vec3::ORIGIN, player.position
+    assert_equal Quake::Math::Vec3.new(100.0, 0.0, 0.0), player.velocity
+  end
+
+  def test_dead_player_think_applies_quake_friction_and_release_gate
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.deadflag = Quake::Game::PlayerState::DEAD_DEAD
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player.velocity = Quake::Math::Vec3.new(30.0, 40.0, 0.0)
+    player.on_ground = true
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@keys, { SDL::SCANCODE_SPACE => true })
+    engine.attack_pressed = true
+
+    engine.send(:update_player_control, 0.1, [])
+
+    assert_equal Quake::Game::PlayerState::DEAD_DEAD, player_state.deadflag
+    assert_in_delta 18.0, player.velocity.x, 0.001
+    assert_in_delta 24.0, player.velocity.y, 0.001
+
+    engine.attack_pressed = false
+    engine.instance_variable_set(:@keys, {})
+    engine.send(:update_player_control, 0.1, [])
+
+    assert_equal Quake::Game::PlayerState::DEAD_RESPAWNABLE, player_state.deadflag
+    assert_in_delta 6.0, player.velocity.x, 0.001
+    assert_in_delta 8.0, player.velocity.y, 0.001
+  end
+
   def test_killing_trigger_hurt_plays_death_sound_without_pain_sound
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new

@@ -36,10 +36,9 @@ module Quake
           p.z += p.vz * dt
 
           # Color ramp animation
-          if p.ramp_type
+          if p.ramp_type && (ramp = ramp_for_type(p.ramp_type))
             p.ramp += dt * ramp_rate(p.ramp_type)
             idx = p.ramp.to_i
-            ramp = ramp_for_type(p.ramp_type)
 
             if idx >= ramp.size
               next true # particle expired
@@ -132,6 +131,23 @@ module Quake
         end
       end
 
+      # Quake temp entity TE_EXPLOSION2: color-mapped particle explosion.
+      def color_mapped_explosion(pos, color_start:, color_length:)
+        color_mod = 0
+        512.times do
+          color_idx = color_start + (color_mod % color_length)
+          color_mod += 1
+          color = @palette.rgb(color_idx)
+          emit(
+            x: pos.x + rand * 32 - 16, y: pos.y + rand * 32 - 16, z: pos.z + rand * 32 - 16,
+            vx: (rand * 512) - 256, vy: (rand * 512) - 256, vz: (rand * 512) - 256,
+            r: color[0] / 255.0, g: color[1] / 255.0, b: color[2] / 255.0,
+            life: 0.3,
+            ramp_type: :blob
+          )
+        end
+      end
+
       # Blood spurt
       def blood(pos, count: 20)
         count.times do
@@ -174,7 +190,7 @@ module Quake
         case p.ramp_type
         when :fire
           p.vz += grav
-        when :explosion
+        when :explosion, :blob
           p.vx += p.vx * dvel
           p.vy += p.vy * dvel
           p.vz += p.vz * dvel
@@ -194,7 +210,6 @@ module Quake
         when :fire then RAMP3
         when :explosion then RAMP1
         when :explosion2 then RAMP2
-        else RAMP2
         end
       end
 

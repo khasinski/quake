@@ -135,4 +135,33 @@ class GLParticlesTest < Minitest::Test
 
     assert_equal 20, particles.particle_count
   end
+
+  def test_color_mapped_explosion_matches_quake_particle_count_and_colors
+    particles = Quake::Renderer::GLParticles.new(@palette)
+
+    particles.color_mapped_explosion(Vec3::ORIGIN, color_start: 10, color_length: 3)
+    emitted = particles.instance_variable_get(:@particles)
+
+    assert_equal 512, emitted.size
+    assert_equal [:blob], emitted.map(&:ramp_type).uniq
+    assert_equal [10, 11, 12, 10].map { |color| color / 255.0 },
+                 emitted.first(4).map(&:r)
+    assert emitted.all? { |particle| particle.life == 0.3 }
+  end
+
+  def test_blob_particles_expand_velocity_like_quake
+    particles = Quake::Renderer::GLParticles.new(@palette)
+    particle = Quake::Renderer::GLParticles::Particle.new(
+      0.0, 0.0, 0.0, 10.0, -5.0, 20.0,
+      0.0, 0.0, 0.0, 1.0,
+      1.0, 0.0, :blob, 0.0
+    )
+    particles.instance_variable_get(:@particles) << particle
+
+    particles.update(0.25)
+
+    assert_in_delta 20.0, particle.vx
+    assert_in_delta(-10.0, particle.vy)
+    assert_in_delta 30.0, particle.vz
+  end
 end

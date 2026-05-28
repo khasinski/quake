@@ -322,6 +322,23 @@ class EntityParserTest < Minitest::Test
     assert_equal 0.0, ent.armortype
   end
 
+  def test_damageable_entity_godmode_saves_armor_before_quake_return
+    ent = Quake::Entity.new(
+      "classname" => "info_notnull",
+      "health" => "30",
+      "takedamage" => "1",
+      "flags" => "64",
+      "armortype" => "0.6",
+      "armorvalue" => "10"
+    )
+
+    assert_equal 0.0, ent.take_damage(10)
+    assert_equal 30.0, ent.health
+    assert_equal 4.0, ent.armorvalue
+    assert_equal 0.6, ent.armortype
+    refute ent.removed?
+  end
+
   def test_damageable_entity_clamps_overkill_health_to_quake_minimum
     ent = Quake::Entity.new(
       "classname" => "monster_army",

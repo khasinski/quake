@@ -8,6 +8,7 @@ module Quake
     FL_FLY = 1
     FL_SWIM = 2
     FL_MONSTER = 32
+    FL_GODMODE = 64
 
     attr_accessor :properties, :position, :angle, :angles, :classname,
                   :model_index, :think_time, :state, :move_dir,
@@ -90,6 +91,8 @@ module Quake
         @armortype = 0.0
       end
       @armorvalue -= save
+      return 0.0 if (@flags & FL_GODMODE) != 0
+
       taken = (damage - save).ceil
       @health -= taken
       @health = -99.0 if @health < -99.0

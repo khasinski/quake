@@ -61,7 +61,7 @@ module Quake
                   :player, :player_state, :camera,
                   :viewmodel, :hud, :particles, :sound_events,
                   :brush_game, :item_pickups, :dynamic_lights
-      attr_accessor :game_time, :samelevel
+      attr_accessor :game_time, :samelevel, :deathmatch
       attr_writer :attack_pressed
 
       def initialize(pak_path:, window: nil, window_visible: true,
@@ -103,6 +103,7 @@ module Quake
         @pending_changelevel = nil
         @pending_changelevel_time = nil
         @samelevel = 0
+        @deathmatch = 0
         @current_map = nil
         @projectiles = []
         @temporary_dynamic_lights = []
@@ -2188,7 +2189,7 @@ module Quake
             setup_path_corner(ent)
           end
 
-          setup_start_item(ent) if start_item?(ent)
+          setup_start_item(ent) if start_item?(ent) && !ent.removed?
         end
       end
 
@@ -2388,6 +2389,11 @@ module Quake
       end
 
       def setup_ammo_item(ent)
+        if deathmatch.to_i == 4 && ent.classname != "item_weapon"
+          disable_spawned_item(ent)
+          return
+        end
+
         ammo = ammo_spawn_fields(ent)
         if ammo.nil? && ent.classname == "item_weapon"
           ent.instance_variable_set(:@touch, :ammo_touch)
@@ -2431,6 +2437,11 @@ module Quake
       end
 
       def setup_weapon_item(ent)
+        if deathmatch.to_i > 3
+          disable_spawned_item(ent)
+          return
+        end
+
         weapon = weapon_spawn_fields(ent.classname)
         return unless weapon
 
@@ -2438,6 +2449,12 @@ module Quake
         ent.instance_variable_set(:@touch, :weapon_touch)
         ent.instance_variable_set(:@weapon, weapon[:weapon])
         ent.instance_variable_set(:@netname, weapon[:netname])
+      end
+
+      def disable_spawned_item(ent)
+        ent.properties["model"] = ""
+        ent.instance_variable_set(:@solid, 0)
+        ent.instance_variable_set(:@removed, true)
       end
 
       def weapon_spawn_fields(classname)

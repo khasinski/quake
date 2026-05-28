@@ -667,6 +667,25 @@ class EngineTest < Minitest::Test
     end
   end
 
+  def test_setup_misc_entities_disables_quake_ammo_boxes_in_deathmatch_four
+    engine = Quake::Game::Engine.allocate
+    shell = Quake::Entity.new("classname" => "item_shells", "model" => "maps/stale.bsp")
+    cells = Quake::Entity.new("classname" => "item_cells", "spawnflags" => "1", "model" => "maps/stale.bsp")
+    engine.deathmatch = 4
+    engine.instance_variable_set(:@entities, [shell, cells])
+
+    engine.send(:setup_misc_entities)
+
+    [shell, cells].each do |ent|
+      assert_equal "", ent["model"]
+      assert ent.removed?
+      assert_equal 0, ent.instance_variable_get(:@solid)
+      assert_nil ent.instance_variable_get(:@touch)
+      assert_equal 0.0, ent.think_time
+      assert_nil ent.instance_variable_get(:@think)
+    end
+  end
+
   def test_setup_misc_entities_applies_quake_legacy_item_weapon_spawn_fields
     engine = Quake::Game::Engine.allocate
     item = Quake::Entity.new("classname" => "item_weapon", "spawnflags" => "7", "model" => "maps/stale.bsp")
@@ -739,6 +758,27 @@ class EngineTest < Minitest::Test
       assert_equal :weapon_touch, ent.instance_variable_get(:@touch)
       assert_equal weapon, ent.instance_variable_get(:@weapon)
       assert_equal netname, ent.instance_variable_get(:@netname)
+    end
+  end
+
+  def test_setup_misc_entities_disables_quake_weapons_above_deathmatch_three
+    engine = Quake::Game::Engine.allocate
+    shotgun = Quake::Entity.new("classname" => "weapon_supershotgun", "model" => "progs/stale.mdl")
+    lightning = Quake::Entity.new("classname" => "weapon_lightning", "model" => "progs/stale.mdl")
+    engine.deathmatch = 4
+    engine.instance_variable_set(:@entities, [shotgun, lightning])
+
+    engine.send(:setup_misc_entities)
+
+    [shotgun, lightning].each do |ent|
+      assert_equal "", ent["model"]
+      assert ent.removed?
+      assert_equal 0, ent.instance_variable_get(:@solid)
+      assert_nil ent.instance_variable_get(:@touch)
+      assert_nil ent.instance_variable_get(:@weapon)
+      assert_nil ent.instance_variable_get(:@netname)
+      assert_equal 0.0, ent.think_time
+      assert_nil ent.instance_variable_get(:@think)
     end
   end
 

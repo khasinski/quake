@@ -337,18 +337,19 @@ class EngineTest < Minitest::Test
   def test_setup_misc_entities_applies_quake_weapon_spawn_fields
     engine = Quake::Game::Engine.allocate
     weapons = {
-      Quake::Entity.new("classname" => "weapon_supershotgun") => [2, "Double-barrelled Shotgun"],
-      Quake::Entity.new("classname" => "weapon_nailgun") => [4, "nailgun"],
-      Quake::Entity.new("classname" => "weapon_supernailgun") => [8, "Super Nailgun"],
-      Quake::Entity.new("classname" => "weapon_grenadelauncher") => [3, "Grenade Launcher"],
-      Quake::Entity.new("classname" => "weapon_rocketlauncher") => [3, "Rocket Launcher"],
-      Quake::Entity.new("classname" => "weapon_lightning") => [3, "Thunderbolt"]
+      Quake::Entity.new("classname" => "weapon_supershotgun", "model" => "progs/stale.mdl") => ["progs/g_shot.mdl", 2, "Double-barrelled Shotgun"],
+      Quake::Entity.new("classname" => "weapon_nailgun", "model" => "progs/stale.mdl") => ["progs/g_nail.mdl", 4, "nailgun"],
+      Quake::Entity.new("classname" => "weapon_supernailgun", "model" => "progs/stale.mdl") => ["progs/g_nail2.mdl", 8, "Super Nailgun"],
+      Quake::Entity.new("classname" => "weapon_grenadelauncher", "model" => "progs/stale.mdl") => ["progs/g_rock.mdl", 3, "Grenade Launcher"],
+      Quake::Entity.new("classname" => "weapon_rocketlauncher", "model" => "progs/stale.mdl") => ["progs/g_rock2.mdl", 3, "Rocket Launcher"],
+      Quake::Entity.new("classname" => "weapon_lightning", "model" => "progs/stale.mdl") => ["progs/g_light.mdl", 3, "Thunderbolt"]
     }
     engine.instance_variable_set(:@entities, weapons.keys)
 
     engine.send(:setup_misc_entities)
 
-    weapons.each do |ent, (weapon, netname)|
+    weapons.each do |ent, (model, weapon, netname)|
+      assert_equal model, ent["model"]
       assert_equal :weapon_touch, ent.instance_variable_get(:@touch)
       assert_equal weapon, ent.instance_variable_get(:@weapon)
       assert_equal netname, ent.instance_variable_get(:@netname)

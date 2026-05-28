@@ -1144,6 +1144,7 @@ module Quake
         weapon = weapon_spawn_fields(ent.classname)
         return unless weapon
 
+        ent.properties["model"] = weapon[:model]
         ent.instance_variable_set(:@touch, :weapon_touch)
         ent.instance_variable_set(:@weapon, weapon[:weapon])
         ent.instance_variable_set(:@netname, weapon[:netname])
@@ -1152,17 +1153,17 @@ module Quake
       def weapon_spawn_fields(classname)
         case classname
         when "weapon_supershotgun"
-          { weapon: 2, netname: "Double-barrelled Shotgun" }
+          { model: "progs/g_shot.mdl", weapon: 2, netname: "Double-barrelled Shotgun" }
         when "weapon_nailgun"
-          { weapon: 4, netname: "nailgun" }
+          { model: "progs/g_nail.mdl", weapon: 4, netname: "nailgun" }
         when "weapon_supernailgun"
-          { weapon: 8, netname: "Super Nailgun" }
+          { model: "progs/g_nail2.mdl", weapon: 8, netname: "Super Nailgun" }
         when "weapon_grenadelauncher"
-          { weapon: 3, netname: "Grenade Launcher" }
+          { model: "progs/g_rock.mdl", weapon: 3, netname: "Grenade Launcher" }
         when "weapon_rocketlauncher"
-          { weapon: 3, netname: "Rocket Launcher" }
+          { model: "progs/g_rock2.mdl", weapon: 3, netname: "Rocket Launcher" }
         when "weapon_lightning"
-          { weapon: 3, netname: "Thunderbolt" }
+          { model: "progs/g_light.mdl", weapon: 3, netname: "Thunderbolt" }
         end
       end
 

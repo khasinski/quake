@@ -2606,10 +2606,12 @@ module Quake
 
       def killed_entity(ent, attacker)
         call_entity_die(ent)
-        return unless attacker
 
         movetype = ent.instance_variable_get(:@movetype)
         return if movetype == MOVETYPE_PUSH || movetype == MOVETYPE_NONE
+
+        @killed_monsters = @killed_monsters.to_i + 1 if (ent.flags & Entity::FL_MONSTER) != 0
+        return unless attacker
 
         ent.instance_variable_set(:@enemy, attacker)
       end

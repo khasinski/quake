@@ -625,6 +625,25 @@ class WeaponDamageTest < Minitest::Test
     assert_nil target.instance_variable_get(:@enemy)
   end
 
+  def test_quake_killed_monster_increments_global_counter
+    engine = build_engine
+    target = Quake::Entity.new("classname" => "monster_army", "health" => "20")
+    attacker = Quake::Entity.new("classname" => "monster_ogre", "health" => "200")
+
+    engine.send(:damage_entity, target, 25.0, attacker: attacker)
+
+    assert_equal 1, engine.instance_variable_get(:@killed_monsters)
+  end
+
+  def test_quake_killed_monster_counter_does_not_require_attacker
+    engine = build_engine
+    target = Quake::Entity.new("classname" => "monster_army", "health" => "20")
+
+    engine.send(:damage_entity, target, 25.0)
+
+    assert_equal 1, engine.instance_variable_get(:@killed_monsters)
+  end
+
   def test_quake_killed_movetype_none_entity_does_not_set_enemy
     engine = build_engine
     target = Quake::Entity.new("classname" => "misc_explobox", "health" => "20")

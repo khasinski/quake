@@ -114,6 +114,11 @@ class WeaponDamageTest < Minitest::Test
 
     assert_equal 20.0, large.health
     assert_equal 20.0, small.health
+    [large, small].each do |box|
+      assert_equal 2, box.instance_variable_get(:@solid)
+      assert_equal 0, box.instance_variable_get(:@movetype)
+      assert_equal 2, box.instance_variable_get(:@takedamage)
+    end
   end
 
   def test_radius_damage_uses_quake_bbox_center_for_explobox

@@ -1094,6 +1094,9 @@ module Quake
 
       def setup_explobox(ent)
         ent.health = 20.0
+        ent.instance_variable_set(:@solid, 2)
+        ent.instance_variable_set(:@movetype, 0)
+        ent.instance_variable_set(:@takedamage, 2)
       end
 
       def setup_viewthing(ent)

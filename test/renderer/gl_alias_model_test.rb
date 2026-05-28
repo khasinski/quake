@@ -98,7 +98,7 @@ class GLAliasModelTest < Minitest::Test
     ], calls
   end
 
-  def test_alias_render_modulates_texture_env_like_glquake
+  def test_alias_render_uses_glquake_shading_and_texture_env
     renderer = Quake::Renderer::GLAliasModel.allocate
     frame = Quake::Mdl::Frame.new(
       name: "stand",
@@ -142,6 +142,7 @@ class GLAliasModelTest < Minitest::Test
       Rotatef: ->(_angle, _x, _y, _z) {},
       Enable: ->(_cap) {},
       BindTexture: ->(_target, _texture) {},
+      ShadeModel: ->(mode) { calls << [:shade, mode] },
       TexEnvi: ->(_target, _name, param) { calls << [:texenv, param] },
       Begin: ->(_mode) { calls << :begin },
       TexCoord2f: ->(_s, _t) {},
@@ -154,10 +155,12 @@ class GLAliasModelTest < Minitest::Test
 
     assert_equal [
       :push,
+      [:shade, GL::SMOOTH],
       [:texenv, GL::MODULATE],
       :begin,
       :end,
       [:texenv, GL::REPLACE],
+      [:shade, GL::FLAT],
       :pop
     ], calls
   end

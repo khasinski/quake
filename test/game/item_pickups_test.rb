@@ -724,6 +724,20 @@ class ItemPickupsTest < Minitest::Test
     refute pickups.picked_up?(ent)
   end
 
+  def test_key_pickup_applies_quake_cleanup_without_respawn
+    ent = make_entity("item_key1", Vec3.new(0.0, 0.0, 0.0), "model" => "progs/w_s_key.mdl")
+    ent.instance_variable_set(:@solid, 1)
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 12.0)
+
+    assert_equal "item_key1", ent.classname
+    assert_equal "", ent["model"]
+    assert_equal 0, ent.instance_variable_get(:@solid)
+    assert_equal 0.0, ent.think_time
+    assert_nil ent.instance_variable_get(:@think)
+  end
+
   def test_pickup_sigil_adds_low_quake_spawnflag_bits_to_serverflags
     ent = make_entity("item_sigil", Vec3.new(0.0, 0.0, 0.0), "spawnflags" => "4")
     pickups = Quake::Game::ItemPickups.new([ent])

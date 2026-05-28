@@ -1941,6 +1941,19 @@ class EngineTest < Minitest::Test
     assert_in_delta 3.0, camera.roll, 0.0001
   end
 
+  def test_sync_camera_adds_quake_view_origin_nudge
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3.new(10.0, 20.0, 30.0))
+    camera = Quake::Camera.new
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, Quake::Game::PlayerState.new)
+    engine.instance_variable_set(:@camera, camera)
+
+    engine.send(:sync_camera)
+
+    assert_equal Quake::Math::Vec3.new(10.03125, 20.03125, 52.03125), camera.position
+  end
+
   def test_sync_camera_applies_quake_movement_view_roll
     engine = Quake::Game::Engine.allocate
     player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN, yaw: 0.0)
@@ -2061,7 +2074,7 @@ class EngineTest < Minitest::Test
     refute player.on_ground
     assert_equal Quake::Math::Vec3.new(1.0, 2.0, 80.0), player.velocity
     engine.send(:sync_camera)
-    assert_equal Quake::Math::Vec3.new(10.0, 20.0, 22.0), camera.position
+    assert_equal Quake::Math::Vec3.new(10.03125, 20.03125, 22.03125), camera.position
     engine.game_time = 7.099
     engine.send(:update_player_death_animation)
     assert_equal 61, player.instance_variable_get(:@frame)
@@ -3235,7 +3248,7 @@ class EngineTest < Minitest::Test
     assert_in_delta 120.0, avelocity.y, 0.001
     assert_in_delta 0.0, avelocity.z, 0.001
     engine.send(:sync_camera)
-    assert_equal Quake::Math::Vec3.new(10.0, 20.0, 14.0), camera.position
+    assert_equal Quake::Math::Vec3.new(10.03125, 20.03125, 14.03125), camera.position
     gibs = engine.entities
     assert_equal ["progs/gib1.mdl", "progs/gib2.mdl", "progs/gib3.mdl"], gibs.map { |gib| gib["model"] }
     gibs.each do |gib|

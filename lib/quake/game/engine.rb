@@ -447,6 +447,7 @@ module Quake
       ].freeze
       MAX_BEAMS = 24
       VIEW_ENTITY = 1
+      VIEW_ORIGIN_NUDGE = 1.0 / 32.0
       Projectile = Data.define(
         :kind, :position, :velocity, :damage, :damage_variance, :radius_damage, :explode_at,
         :model, :movetype, :solid, :effects, :angles, :avelocity, :voided, :owner
@@ -1013,7 +1014,11 @@ module Quake
       def sync_camera
         eye = player_eye_position
         bob = @viewmodel ? @viewmodel.bob : 0.0
-        @camera.position = Math::Vec3.new(eye.x, eye.y, eye.z + bob)
+        @camera.position = Math::Vec3.new(
+          eye.x + VIEW_ORIGIN_NUDGE,
+          eye.y + VIEW_ORIGIN_NUDGE,
+          eye.z + bob + VIEW_ORIGIN_NUDGE
+        )
         @camera.yaw = @player.yaw
         damage_roll, pitch = current_damage_kick_angles
         @camera.pitch = @player.pitch + pitch

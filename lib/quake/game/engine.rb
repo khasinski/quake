@@ -1602,7 +1602,7 @@ module Quake
 
       def grenade_explodes_on_touch?(ent)
         takedamage = ent.instance_variable_get(:@takedamage)
-        takedamage.nil? || takedamage == 2
+        takedamage == 2
       end
 
       def spike_projectile?(projectile)

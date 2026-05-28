@@ -51,6 +51,7 @@ module Quake
       @frame = quake_int("frame", default_frame)
       @skin = quake_int("skin", default_skin)
       @flags = quake_int("flags", "0")
+      @takedamage = quake_int("takedamage", default_takedamage)
       @effects = quake_int("effects", "0") if @properties.key?("effects")
       @style = quake_int("style", default_style, zero_defaults_for: ["light_fluorospark"])
 
@@ -196,6 +197,16 @@ module Quake
       case @classname
       when "trigger_monsterjump" then "200"
       else "0"
+      end
+    end
+
+    def default_takedamage
+      if @classname.start_with?("monster_") ||
+         @classname == "misc_explobox" ||
+         @classname == "misc_explobox2"
+        "2"
+      else
+        "0"
       end
     end
 

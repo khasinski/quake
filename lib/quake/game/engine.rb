@@ -203,6 +203,7 @@ module Quake
         fire_weapon if @attack_pressed && @game_time >= @attack_finished
         update_triggered_misc_entities
         update_projectiles(dt)
+        update_temporary_entities
         if @pending_changelevel && @game_time + 0.000001 >= @pending_changelevel_time.to_f
           run_pending_changelevel
         end
@@ -830,6 +831,9 @@ module Quake
         @player.instance_variable_set(:@avelocity, Math::Vec3.new(0.0, crandom * 600.0, 0.0))
         @player.velocity = gib_velocity_for_damage(@player_state.health)
         @player.position = @player.position - Math::Vec3.new(0.0, 0.0, 24.0)
+        throw_player_gib("progs/gib1.mdl")
+        throw_player_gib("progs/gib2.mdl")
+        throw_player_gib("progs/gib3.mdl")
       end
 
       def gib_velocity_for_damage(damage)
@@ -842,6 +846,40 @@ module Quake
                   10.0
                 end
         velocity * scale
+      end
+
+      def throw_player_gib(model)
+        return unless @entities && @player_state && @player
+
+        gib = Entity.new("origin" => vec3_string(@player.position), "model" => model)
+        gib.instance_variable_set(:@mins, Math::Vec3::ORIGIN)
+        gib.instance_variable_set(:@maxs, Math::Vec3::ORIGIN)
+        gib.velocity = gib_velocity_for_damage(@player_state.health)
+        gib.instance_variable_set(:@movetype, MOVETYPE_BOUNCE)
+        gib.instance_variable_set(:@solid, SOLID_NOT)
+        gib.instance_variable_set(:@avelocity, Math::Vec3.new(rand * 600.0, rand * 600.0, rand * 600.0))
+        gib.think_time = @game_time.to_f + 10.0 + rand * 10.0
+        gib.frame = 0
+        gib.flags = 0
+        gib.instance_variable_set(:@think, :sub_remove)
+        @entities << gib
+        gib
+      end
+
+      def update_temporary_entities
+        return unless @entities
+
+        @entities.each do |ent|
+          next if ent.removed?
+          next unless ent.instance_variable_get(:@think) == :sub_remove
+          next if ent.think_time > @game_time
+
+          ent.instance_variable_set(:@removed, true)
+        end
+      end
+
+      def vec3_string(vec)
+        "#{vec.x} #{vec.y} #{vec.z}"
       end
 
       def check_powerup_warnings

@@ -1550,11 +1550,13 @@ class EngineTest < Minitest::Test
     player.water_level = 3
     player.velocity = Quake::Math::Vec3.new(1.0, 2.0, 5.0)
     player_state = Quake::Game::PlayerState.new
+    player_state.ammo.each_key { |type| player_state.ammo[type] = 0 }
     sound_events = FakeSoundEvents.new
     engine.instance_variable_set(:@player, player)
     engine.instance_variable_set(:@player_state, player_state)
     camera = Quake::Camera.new
     engine.instance_variable_set(:@camera, camera)
+    engine.instance_variable_set(:@entities, [])
     engine.instance_variable_set(:@sound_events, sound_events)
     engine.game_time = 1.0
 
@@ -1578,6 +1580,30 @@ class EngineTest < Minitest::Test
     assert_in_delta 0.0, avelocity.z, 0.001
     engine.send(:sync_camera)
     assert_equal Quake::Math::Vec3.new(10.0, 20.0, 14.0), camera.position
+    gibs = engine.entities
+    assert_equal ["progs/gib1.mdl", "progs/gib2.mdl", "progs/gib3.mdl"], gibs.map { |gib| gib["model"] }
+    gibs.each do |gib|
+      assert_equal "", gib.classname
+      assert_equal Quake::Math::Vec3.new(10.0, 20.0, 6.0), gib.position
+      assert_equal Quake::Math::Vec3::ORIGIN, gib.instance_variable_get(:@mins)
+      assert_equal Quake::Math::Vec3::ORIGIN, gib.instance_variable_get(:@maxs)
+      assert_in_delta 14.0, gib.velocity.x, 0.001
+      assert_in_delta 14.0, gib.velocity.y, 0.001
+      assert_in_delta 182.0, gib.velocity.z, 0.001
+      assert_equal 10, gib.instance_variable_get(:@movetype)
+      assert_equal 0, gib.instance_variable_get(:@solid)
+      assert_equal Quake::Math::Vec3.new(360.0, 360.0, 360.0), gib.instance_variable_get(:@avelocity)
+      assert_equal :sub_remove, gib.instance_variable_get(:@think)
+      assert_in_delta 17.0, gib.think_time
+      assert_equal 0, gib.frame
+      assert_equal 0, gib.flags
+    end
+    engine.game_time = 16.999
+    engine.send(:update_temporary_entities)
+    assert gibs.none?(&:removed?)
+    engine.game_time = 17.0
+    engine.send(:update_temporary_entities)
+    assert gibs.all?(&:removed?)
     assert_equal [:udeath], sound_events.player_events
   end
 

@@ -746,6 +746,36 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal "Door opened", player.instance_variable_get(:@centerprint)
   end
 
+  def test_door_targets_treat_negative_delay_as_quake_delayed_use
+    opener = entity("classname" => "trigger_relay", "target" => "door1")
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "targetname" => "door1",
+      "target" => "door_message",
+      "delay" => "-0.25"
+    )
+    message = entity(
+      "classname" => "trigger_relay",
+      "targetname" => "door_message",
+      "message" => "Door opened"
+    )
+    player = entity("classname" => "player")
+    brush = Quake::Game::BrushEntities.new(
+      [opener, door, message], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)),
+      target_map([opener, door, message])
+    )
+
+    brush.use_targets(opener, activator: player)
+    brush.update(0.1, Vec3.new(256.0, 256.0, 256.0))
+
+    assert_nil player.instance_variable_get(:@centerprint)
+
+    brush.update(0.0, Vec3.new(256.0, 256.0, 256.0))
+
+    assert_equal "Door opened", player.instance_variable_get(:@centerprint)
+  end
+
   def test_open_door_use_resets_quake_top_wait_without_refiring_targets
     opener = entity("classname" => "trigger_relay", "target" => "door1")
     door = entity(
@@ -3163,6 +3193,31 @@ class BrushEntitiesTest < Minitest::Test
     refute door.instance_variable_get(:@triggered)
 
     brush.update(0.01, Vec3::ORIGIN)
+
+    assert_equal :opening, door.state
+  end
+
+  def test_use_targets_treats_negative_delay_as_quake_delayed_use
+    relay = entity(
+      "classname" => "trigger_relay",
+      "target" => "door1",
+      "delay" => "-0.25"
+    )
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "targetname" => "door1"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [relay, door], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([relay, door])
+    )
+
+    brush.use_targets(relay, activator: relay)
+
+    refute door.instance_variable_get(:@triggered)
+
+    brush.update(0.0, Vec3::ORIGIN)
 
     assert_equal :opening, door.state
   end

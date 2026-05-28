@@ -154,7 +154,7 @@ module Quake
       # The engine owns side effects like changelevel and teleport movement.
       def use_targets(source, activator: nil)
         delay = (source["delay"] || "0").to_f
-        if delay.positive?
+        unless delay.zero?
           @delayed_uses << {
             remaining: delay,
             message: source.message,
@@ -1235,7 +1235,7 @@ module Quake
 
       def use_door_targets(ent, activator:)
         delay = (ent["delay"] || "0").to_f
-        if delay.positive?
+        unless delay.zero?
           @delayed_uses << {
             remaining: delay,
             message: nil,

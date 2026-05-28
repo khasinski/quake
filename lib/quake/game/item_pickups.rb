@@ -165,7 +165,8 @@ module Quake
       end
 
       def update_megahealth_item(ent, game_time, player_state)
-        if player_state && player_state.health > PlayerState::MAX_HEALTH
+        owner = player_state || ent.instance_variable_get(:@owner)
+        if owner && owner.health > PlayerState::MAX_HEALTH
           ent.think_time = game_time.to_f + 1.0
         else
           ent.instance_variable_set(:@think, :sub_regen)
@@ -213,7 +214,9 @@ module Quake
         case defn[:type]
         when :health
           amount, mega = health_pickup_fields(defn, ent)
-          ps.add_health(amount, mega: mega, game_time: game_time)
+          picked = ps.add_health(amount, mega: mega, game_time: game_time)
+          ent.instance_variable_set(:@owner, ps) if picked && mega
+          picked
 
         when :armor
           ps.add_armor(defn[:points], defn[:armor_type])

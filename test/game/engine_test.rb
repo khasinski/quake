@@ -1362,6 +1362,28 @@ class EngineTest < Minitest::Test
     assert_nil engine.instance_variable_get(:@player_in_water)
   end
 
+  def test_negative_health_skips_quake_watermove_environment_effects
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player.water_level = 3
+    player.water_type = Quake::Physics::CONTENTS_SLIME
+    player_state = Quake::Game::PlayerState.new
+    player_state.health = -5
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.instance_variable_set(:@environment_damage_time, 0.0)
+    engine.game_time = 20.0
+
+    engine.send(:apply_environment_damage)
+
+    assert_equal(-5, player_state.health)
+    assert_empty sound_events.player_events
+    assert_equal 0.0, engine.instance_variable_get(:@environment_damage_time)
+    assert_nil engine.instance_variable_get(:@player_in_water)
+  end
+
   def test_player_death_sound_matches_quake_selection
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new

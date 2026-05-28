@@ -528,6 +528,7 @@ module Quake
 
       def apply_environment_damage
         return if @player&.noclip
+        return if @player_state&.health&.negative?
 
         apply_drowning
         if @player.water_level.zero?

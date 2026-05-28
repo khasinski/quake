@@ -1556,8 +1556,10 @@ class EngineTest < Minitest::Test
     player_state = Quake::Game::PlayerState.new
     player_state.health = 100
     sound_events = FakeSoundEvents.new
-    engine.instance_variable_set(:@player, Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN))
     engine.instance_variable_set(:@player_state, player_state)
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player.on_ground = true
+    engine.instance_variable_set(:@player, player)
     engine.instance_variable_set(:@camera, Quake::Camera.new)
     engine.instance_variable_set(:@particles, FakeParticles.new)
     engine.instance_variable_set(:@sound_events, sound_events)
@@ -1582,12 +1584,19 @@ class EngineTest < Minitest::Test
     engine.instance_variable_set(:@entities, [trigger, dest, occupant])
     engine.instance_variable_set(:@target_map, Quake::EntityParser.build_target_map(engine.entities))
 
-    engine.send(:teleport_trigger, trigger)
+    engine.stub(:rand, 0.6) { engine.send(:teleport_trigger, trigger) }
 
     assert_equal(-99, player_state.health)
     assert_equal "teledeath2", player_state.deathtype
     assert_equal Quake::Game::PlayerState::DEAD_DEAD, player_state.deadflag
     assert_equal [:teledeath], sound_events.player_events
+    assert_equal Quake::Math::Vec3.new(100.0, 200.0, 327.0), player.position
+    assert_in_delta 0.0, player.velocity.x, 0.001
+    assert_in_delta 80.0, player.velocity.y, 0.001
+    assert_in_delta 0.0, player.velocity.z, 0.001
+    refute player.instance_variable_get(:@fixangle)
+    assert_nil player.instance_variable_get(:@teleport_time)
+    refute player.on_ground
     refute occupant.removed?
     assert_equal 100.0, occupant.health
     assert_equal 20.0, occupant.invincible_finished

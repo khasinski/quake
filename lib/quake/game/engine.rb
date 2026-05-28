@@ -646,6 +646,16 @@ module Quake
         dest_pos = dest.position
         mangle = dest.instance_variable_get(:@mangle) || dest.angles
         apply_telefrag_damage(dest_pos)
+        if @player_state.health <= 0
+          forward = angle_forward(mangle)
+          velocity = @player.velocity
+          @player.position = dest_pos
+          @player.velocity = forward * velocity.x + forward * velocity.y
+          spawn_teleport_fog(old_pos)
+          spawn_teleport_fog(dest_pos + forward * 32.0)
+          return
+        end
+
         teleport(dest_pos.x, dest_pos.y, dest_pos.z, yaw: mangle.y, pitch: 0.0)
 
         forward = @player.forward_flat

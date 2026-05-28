@@ -158,6 +158,62 @@ class EngineTest < Minitest::Test
     assert_equal 30, player_state.ammo[:nails]
   end
 
+  def test_registered_start_next_level_matches_quake_episode_serverflags
+    cases = [
+      [0, "maps/e1m1.bsp", 1],
+      [1, "maps/e2m1.bsp", 3],
+      [3, "maps/e3m1.bsp", 7],
+      [7, "maps/e4m1.bsp", 0]
+    ]
+
+    cases.each do |serverflags, expected_map, expected_serverflags|
+      engine = Quake::Game::Engine.allocate
+      player_state = Quake::Game::PlayerState.new
+      player_state.add_sigil(serverflags)
+      engine.instance_variable_set(:@player_state, player_state)
+      engine.instance_variable_set(:@current_map, "maps/start.bsp")
+      engine.instance_variable_set(:@registered, true)
+      engine.game_time = 12.0
+
+      engine.send(:next_level)
+
+      assert_equal expected_map, engine.instance_variable_get(:@pending_changelevel)
+      assert_in_delta 12.1, engine.instance_variable_get(:@pending_changelevel_time)
+      assert_equal expected_serverflags, player_state.serverflags
+    end
+  end
+
+  def test_registered_start_next_level_serverflags_are_quake_globals
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.health = 0
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@current_map, "maps/start.bsp")
+    engine.instance_variable_set(:@registered, true)
+    engine.game_time = 2.0
+
+    engine.send(:next_level)
+
+    assert_equal "maps/e1m1.bsp", engine.instance_variable_get(:@pending_changelevel)
+    assert_equal 1, player_state.serverflags
+  end
+
+  def test_unregistered_start_next_level_goes_to_quake_shareware_first_map
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.add_sigil(7)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@current_map, "maps/start.bsp")
+    engine.instance_variable_set(:@registered, false)
+    engine.game_time = 3.0
+
+    engine.send(:next_level)
+
+    assert_equal "maps/e1m1.bsp", engine.instance_variable_get(:@pending_changelevel)
+    assert_in_delta 3.1, engine.instance_variable_get(:@pending_changelevel_time)
+    assert_equal 7, player_state.serverflags
+  end
+
   def test_trigger_changelevel_requires_map_key
     engine = build_engine
     skip "pak0.pak not found" unless engine

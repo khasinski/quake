@@ -66,8 +66,10 @@ module Quake
 
       def initialize(pak_path:, window: nil, window_visible: true,
                      window_width: nil, window_height: nil,
-                     enable_sound: true, enable_render: true)
+                     enable_sound: true, enable_render: true,
+                     registered: false)
         @enable_render = enable_render
+        @registered = registered
 
         # PAK + assets
         @pak = Pak::Reader.new(pak_path)
@@ -186,6 +188,7 @@ module Quake
         @brush_game = BrushEntities.new(
           @entities, @level, @target_map,
           sound_events: @sound_events,
+          registered: @registered,
           serverflags: @player_state.serverflags,
           worldtype: current_worldtype
         )
@@ -600,6 +603,48 @@ module Quake
           @pending_changelevel = normalize_map_name(map)
           @pending_changelevel_time = trigger.think_time
         end
+      end
+
+      def next_level
+        return if @pending_changelevel
+
+        mapname = current_quake_mapname
+        trigger = if mapname == "start"
+                    Entity.new("map" => start_map_next_level)
+                  else
+                    @entities&.find { |ent| ent.classname == "trigger_changelevel" } ||
+                      Entity.new("map" => mapname)
+                  end
+
+        queue_changelevel(trigger)
+      end
+
+      def current_quake_mapname
+        File.basename(@current_map.to_s, ".bsp")
+      end
+
+      def start_map_next_level
+        return "e1m1" unless @registered
+
+        if (@player_state.serverflags & 1).zero?
+          set_serverflags(@player_state.serverflags | 1)
+          "e1m1"
+        elsif (@player_state.serverflags & 2).zero?
+          set_serverflags(@player_state.serverflags | 2)
+          "e2m1"
+        elsif (@player_state.serverflags & 4).zero?
+          set_serverflags(@player_state.serverflags | 4)
+          "e3m1"
+        elsif (@player_state.serverflags & 8).zero?
+          set_serverflags(@player_state.serverflags - 7)
+          "e4m1"
+        else
+          "start"
+        end
+      end
+
+      def set_serverflags(flags)
+        @player_state.instance_variable_set(:@serverflags, flags.to_i)
       end
 
       def process_item_pickup_targets(event)

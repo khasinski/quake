@@ -1708,6 +1708,14 @@ class WeaponDamageTest < Minitest::Test
     assert_nil static_style.instance_variable_get(:@use)
   end
 
+  def test_light_fluorospark_defaults_zero_style_to_quake_ten
+    defaulted = Quake::Entity.new("classname" => "light_fluorospark")
+    explicit_zero = Quake::Entity.new("classname" => "light_fluorospark", "style" => "0")
+
+    assert_equal 10, defaulted.style
+    assert_equal 10, explicit_zero.style
+  end
+
   def test_air_bubbles_removes_itself_on_spawn_like_quake
     engine = build_engine
     bubbles = Quake::Entity.new("classname" => "air_bubbles")

@@ -1230,6 +1230,21 @@ class EngineTest < Minitest::Test
     assert_equal [Quake::Math::Vec3.new(10.0, 20.0, 52.0)], engine.viewmodel.camera_positions
   end
 
+  def test_render_keeps_quake_view_bounds_off_viewmodel_origin
+    engine = render_engine_with_viewmodel
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3.new(10.0, 20.0, 30.0))
+    player_state = Quake::Game::PlayerState.new
+    player_state.view_offset = Quake::Math::Vec3.new(40.0, -40.0, 80.0)
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, player_state)
+
+    engine.send(:sync_camera)
+    engine.render
+
+    assert_equal Quake::Math::Vec3.new(24.0, 6.0, 60.0), engine.camera.position
+    assert_equal [Quake::Math::Vec3.new(50.0, -20.0, 110.0)], engine.viewmodel.camera_positions
+  end
+
   def test_trigger_teleport_moves_player_to_destination_with_quakec_offset_and_velocity
     engine = build_engine
     skip "pak0.pak not found" unless engine
@@ -1966,6 +1981,21 @@ class EngineTest < Minitest::Test
     engine.send(:sync_camera)
 
     assert_equal Quake::Math::Vec3.new(10.03125, 20.03125, 52.03125), camera.position
+  end
+
+  def test_sync_camera_bounds_quake_view_origin_to_player_hull
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3.new(10.0, 20.0, 30.0))
+    player_state = Quake::Game::PlayerState.new
+    player_state.view_offset = Quake::Math::Vec3.new(40.0, -40.0, 80.0)
+    camera = Quake::Camera.new
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@camera, camera)
+
+    engine.send(:sync_camera)
+
+    assert_equal Quake::Math::Vec3.new(24.0, 6.0, 60.0), camera.position
   end
 
   def test_sync_camera_applies_quake_movement_view_roll
@@ -3526,11 +3556,13 @@ class EngineTest < Minitest::Test
 
   class FakeViewmodel
     attr_reader :visible_calls, :camera_pitches, :camera_positions
+    attr_reader :bob
 
     def initialize
       @visible_calls = []
       @camera_pitches = []
       @camera_positions = []
+      @bob = 0.0
     end
 
     def render(camera, _aspect, visible:)

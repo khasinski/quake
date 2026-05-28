@@ -455,6 +455,9 @@ module Quake
         VIEW_ORIGIN_NUDGE,
         VIEW_ORIGIN_NUDGE
       )
+      VIEW_BOUND_XY = 14.0
+      VIEW_BOUND_Z_MIN = -22.0
+      VIEW_BOUND_Z_MAX = 30.0
       WEAPON_PUNCH_DECAY = 10.0
       WEAPON_PUNCH_ANGLES = {
         small: Math::Vec3.new(-2.0, 0.0, 0.0),
@@ -1027,22 +1030,32 @@ module Quake
         eye = player_eye_position
         bob = @viewmodel ? @viewmodel.bob : 0.0
         punch = current_weapon_punch_angle
-        @camera.position = Math::Vec3.new(
+        @viewmodel_base_position = Math::Vec3.new(eye.x, eye.y, eye.z + bob)
+        @camera.position = bound_view_origin(Math::Vec3.new(
           eye.x + VIEW_ORIGIN_NUDGE,
           eye.y + VIEW_ORIGIN_NUDGE,
           eye.z + bob + VIEW_ORIGIN_NUDGE
-        )
+        ))
         @camera.yaw = @player.yaw + punch.y
         damage_roll, pitch = current_damage_kick_angles
         @camera.pitch = @player.pitch + pitch + punch.x
         @camera.roll = current_view_roll(damage_roll) + punch.z
       end
 
+      def bound_view_origin(origin)
+        player_origin = @player.position
+        Math::Vec3.new(
+          origin.x.clamp(player_origin.x - VIEW_BOUND_XY, player_origin.x + VIEW_BOUND_XY),
+          origin.y.clamp(player_origin.y - VIEW_BOUND_XY, player_origin.y + VIEW_BOUND_XY),
+          origin.z.clamp(player_origin.z + VIEW_BOUND_Z_MIN, player_origin.z + VIEW_BOUND_Z_MAX)
+        )
+      end
+
       def viewmodel_camera
         punch = current_weapon_punch_angle
 
         camera = Camera.new(
-          position: @camera.position - VIEW_ORIGIN_NUDGE_VECTOR,
+          position: @viewmodel_base_position || (@camera.position - VIEW_ORIGIN_NUDGE_VECTOR),
           yaw: @camera.yaw - punch.y,
           pitch: @camera.pitch - punch.x,
           fov: @camera.fov,

@@ -885,6 +885,8 @@ module Quake
             setup_noisemaker(ent)
           when "misc_explobox", "misc_explobox2"
             setup_explobox(ent)
+          when "viewthing"
+            setup_viewthing(ent)
           when "item_key1", "item_key2"
             setup_key_item(ent)
           when "item_sigil"
@@ -1087,6 +1089,11 @@ module Quake
 
       def setup_explobox(ent)
         ent.health = 20.0
+      end
+
+      def setup_viewthing(ent)
+        ent.instance_variable_set(:@movetype, 0)
+        ent.instance_variable_set(:@solid, 0)
       end
 
       def current_worldtype

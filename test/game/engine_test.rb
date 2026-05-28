@@ -336,6 +336,18 @@ class EngineTest < Minitest::Test
     assert_nil item.instance_variable_get(:@think)
   end
 
+  def test_setup_misc_entities_applies_quake_viewthing_spawn_state
+    engine = Quake::Game::Engine.allocate
+    viewthing = Quake::Entity.new("classname" => "viewthing")
+    engine.instance_variable_set(:@entities, [viewthing])
+
+    engine.send(:setup_misc_entities)
+
+    assert_equal "progs/player.mdl", viewthing["model"]
+    assert_equal 0, viewthing.instance_variable_get(:@movetype)
+    assert_equal 0, viewthing.instance_variable_get(:@solid)
+  end
+
   def test_trigger_teleport_moves_player_to_destination_with_quakec_offset_and_velocity
     engine = build_engine
     skip "pak0.pak not found" unless engine

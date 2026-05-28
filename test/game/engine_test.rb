@@ -4088,6 +4088,41 @@ class EngineTest < Minitest::Test
     assert_equal 0, player_state.frags
   end
 
+  def test_player_obituary_squish_awards_quake_player_attacker_frag
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    attacker = Quake::Game::PlayerState.new
+    attacker.frags = 4
+    player_state.deathtype = "squish"
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, FakeSoundEvents.new)
+    engine.game_time = 1.0
+
+    engine.stub(:rand, 0.0) { engine.send(:damage_player, 100, attacker: attacker) }
+
+    assert_equal 5, attacker.frags
+    assert_equal 0, player_state.frags
+  end
+
+  def test_player_obituary_squish_penalizes_quake_teammate_for_any_teamplay
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    attacker = Quake::Game::PlayerState.new
+    player_state.instance_variable_set(:@team, "red")
+    attacker.instance_variable_set(:@team, "red")
+    attacker.frags = 4
+    player_state.deathtype = "squish"
+    engine.teamplay = 1
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, FakeSoundEvents.new)
+    engine.game_time = 1.0
+
+    engine.stub(:rand, 0.0) { engine.send(:damage_player, 100, attacker: attacker) }
+
+    assert_equal 3, attacker.frags
+    assert_equal 0, player_state.frags
+  end
+
   def test_player_obituary_matches_quake_telefrag_frag_cases
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new

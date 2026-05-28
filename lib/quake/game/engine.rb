@@ -1076,6 +1076,11 @@ module Quake
           return
         end
 
+        if @player_state.deathtype == "squish"
+          apply_player_squish_obituary_frags(attacker)
+          return
+        end
+
         case attacker_classname(attacker)
         when "teledeath"
           telefrag_owner(attacker)&.frags += 1
@@ -1083,6 +1088,19 @@ module Quake
           @player_state.frags -= 1
         when "player"
           apply_player_attacker_obituary_frags(attacker)
+        else
+          @player_state.frags -= 1
+        end
+      end
+
+      def apply_player_squish_obituary_frags(attacker)
+        if teamplay.to_i.nonzero? &&
+           !quake_info_key(attacker, "team").empty? &&
+           quake_info_key(attacker, "team") == quake_info_key(@player_state, "team") &&
+           !attacker.equal?(@player_state)
+          attacker.frags -= 1 if attacker.respond_to?(:frags=)
+        elsif attacker_classname(attacker) == "player" && !attacker.equal?(@player_state)
+          attacker.frags += 1 if attacker.respond_to?(:frags=)
         else
           @player_state.frags -= 1
         end

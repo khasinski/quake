@@ -422,8 +422,22 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal 1, door.instance_variable_get(:@takedamage)
     assert_equal :fd_secret_use, door.instance_variable_get(:@th_pain)
     assert_equal 2.0, door.instance_variable_get(:@dmg)
+    assert_equal "2", door["dmg"]
     assert_equal Vec3::ORIGIN, door.instance_variable_get(:@oldorigin)
     assert door.instance_variable_get(:@secret_door)
+  end
+
+  def test_secret_door_zero_damage_uses_quake_default_on_spawn
+    door = entity(
+      "classname" => "func_door_secret",
+      "model" => "*1",
+      "dmg" => "0"
+    )
+
+    Quake::Game::BrushEntities.new([door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {})
+
+    assert_equal "2", door["dmg"]
+    assert_equal 2.0, door.instance_variable_get(:@dmg)
   end
 
   def test_secret_door_preserves_quake_mangle_when_clearing_angles

@@ -470,7 +470,8 @@ module Quake
         apply_secret_door_noise(ent)
         ent.speed = 50.0
         ent.wait = 5.0 unless ent["wait"] && ent.wait.nonzero?
-        ent.instance_variable_set(:@dmg, (ent["dmg"] || "2").to_f)
+        ent.properties["dmg"] = "2" if ent["dmg"].nil? || ent["dmg"].to_f.zero?
+        ent.instance_variable_set(:@dmg, ent["dmg"].to_f)
         ent.instance_variable_set(:@oldorigin, ent.position)
         ent.instance_variable_set(:@mangle, ent.angles)
         ent.angles = Math::Vec3::ORIGIN

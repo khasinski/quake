@@ -40,6 +40,11 @@ module Quake
         quad: 30.0
       }.freeze
 
+      EF_DIMLIGHT = 8
+      EF_BLUE = 64
+      EF_RED = 128
+      POWERUP_EFFECT_BITS = EF_DIMLIGHT | EF_BLUE | EF_RED
+
       # QuakeC weapons.qc/player.qc weapon fire parameters.
       WEAPON_FIRE = {
         axe: {
@@ -145,7 +150,7 @@ module Quake
       )
 
       attr_accessor :health, :armor, :armor_type, :current_weapon
-      attr_reader :ammo, :weapons_owned, :keys_owned, :serverflags, :powerup_finished, :megahealth_rot_time
+      attr_reader :ammo, :weapons_owned, :keys_owned, :serverflags, :powerup_finished, :megahealth_rot_time, :effects
 
       def initialize
         @health = 100
@@ -158,6 +163,7 @@ module Quake
         @ammo = { shells: 25, nails: 0, rockets: 0, cells: 0 }
         @powerup_finished = {}
         @megahealth_rot_time = nil
+        @effects = 0
       end
 
       def current_ammo_type
@@ -364,7 +370,22 @@ module Quake
 
       def update_powerups(game_time)
         now = game_time.to_f
+        update_powerup_effects(now)
         @powerup_finished.delete_if { |_powerup, finished| finished < now }
+      end
+
+      def update_powerup_effects(game_time)
+        @effects &= ~POWERUP_EFFECT_BITS
+
+        if powerup_active?(:pentagram, game_time: game_time)
+          @effects |= EF_DIMLIGHT
+          @effects |= EF_RED
+        end
+
+        if powerup_active?(:quad, game_time: game_time)
+          @effects |= EF_DIMLIGHT
+          @effects |= EF_BLUE
+        end
       end
 
       def take_damage(amount, game_time: nil)

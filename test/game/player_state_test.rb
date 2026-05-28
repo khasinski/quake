@@ -516,6 +516,24 @@ class PlayerStateTest < Minitest::Test
     refute @ps.powerup_finished.key?(:quad)
   end
 
+  def test_update_powerups_applies_quake_runtime_effect_bits
+    @ps.add_powerup(:pentagram, game_time: 10.0)
+    @ps.add_powerup(:quad, game_time: 10.0)
+
+    @ps.update_powerups(39.99)
+    assert_equal 200, @ps.effects
+
+    @ps.update_powerups(40.0)
+    assert_equal 0, @ps.effects
+    assert_equal 40.0, @ps.powerup_finished[:pentagram]
+    assert_equal 40.0, @ps.powerup_finished[:quad]
+
+    @ps.update_powerups(40.01)
+    assert_equal 0, @ps.effects
+    refute @ps.powerup_finished.key?(:pentagram)
+    refute @ps.powerup_finished.key?(:quad)
+  end
+
   def test_keys_match_quake_single_pickup_and_consumption
     assert @ps.add_key(:silver)
     refute @ps.add_key(:silver)

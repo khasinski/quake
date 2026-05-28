@@ -1820,7 +1820,7 @@ module Quake
       end
 
       def toggle_frame_bmodel?(ent)
-        ["func_wall", "func_episodegate", "func_bossgate"].include?(ent.classname)
+        ent.instance_variable_get(:@use) == :func_wall_use
       end
 
       def toggle_light?(ent)

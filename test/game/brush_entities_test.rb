@@ -3625,6 +3625,30 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal 0, wall.frame
   end
 
+  def test_use_targets_ignores_inactive_quake_gate_without_use_callback
+    relay = entity(
+      "classname" => "trigger_relay",
+      "target" => "locked_episode"
+    )
+    gate = entity(
+      "classname" => "func_episodegate",
+      "model" => "*1",
+      "targetname" => "locked_episode",
+      "spawnflags" => "2"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [relay, gate], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([relay, gate]),
+      serverflags: 0
+    )
+
+    brush.use_targets(relay, activator: relay)
+
+    assert_equal 0, gate.frame
+    assert_nil gate.instance_variable_get(:@use)
+    refute gate.instance_variable_get(:@triggered)
+  end
+
   def test_static_brush_models_clear_quake_angles_on_spawn
     wall = entity(
       "classname" => "func_wall",

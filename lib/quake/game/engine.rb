@@ -936,6 +936,8 @@ module Quake
             setup_toggle_light(ent)
           when "info_teleport_destination"
             setup_teleport_destination(ent)
+          when "path_corner"
+            setup_path_corner(ent)
           end
 
           setup_start_item(ent) if start_item?(ent)
@@ -1166,6 +1168,15 @@ module Quake
         raise "no targetname" if ent.targetname.nil? || ent.targetname.empty?
 
         ent.instance_variable_set(:@teleport_destination_setup, true)
+      end
+
+      def setup_path_corner(ent)
+        raise "monster_movetarget: no targetname" if ent.targetname.nil? || ent.targetname.empty?
+
+        ent.instance_variable_set(:@solid, 1)
+        ent.instance_variable_set(:@touch, :t_movetarget)
+        ent.instance_variable_set(:@mins, Math::Vec3.new(-8.0, -8.0, -8.0))
+        ent.instance_variable_set(:@maxs, Math::Vec3.new(8.0, 8.0, 8.0))
       end
 
       def setup_ambient_sounds

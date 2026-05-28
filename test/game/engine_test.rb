@@ -131,6 +131,28 @@ class EngineTest < Minitest::Test
     assert_raises(RuntimeError) { engine.send(:setup_misc_entities) }
   end
 
+  def test_setup_misc_entities_applies_quake_path_corner_movetarget_state
+    engine = Quake::Game::Engine.allocate
+    corner = Quake::Entity.new("classname" => "path_corner", "targetname" => "corner1")
+    engine.instance_variable_set(:@entities, [corner])
+
+    engine.send(:setup_misc_entities)
+
+    assert_equal 1, corner.instance_variable_get(:@solid)
+    assert_equal :t_movetarget, corner.instance_variable_get(:@touch)
+    assert_equal Quake::Math::Vec3.new(-8.0, -8.0, -8.0), corner.instance_variable_get(:@mins)
+    assert_equal Quake::Math::Vec3.new(8.0, 8.0, 8.0), corner.instance_variable_get(:@maxs)
+  end
+
+  def test_setup_misc_entities_requires_quake_path_corner_targetname
+    engine = Quake::Game::Engine.allocate
+    corner = Quake::Entity.new("classname" => "path_corner")
+    engine.instance_variable_set(:@entities, [corner])
+
+    error = assert_raises(RuntimeError) { engine.send(:setup_misc_entities) }
+    assert_equal "monster_movetarget: no targetname", error.message
+  end
+
   def test_setup_misc_entities_applies_quake_base_key_models_and_sound
     engine = Quake::Game::Engine.allocate
     world = Quake::Entity.new("classname" => "worldspawn", "worldtype" => "2")

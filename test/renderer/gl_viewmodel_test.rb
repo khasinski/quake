@@ -50,6 +50,19 @@ class GLViewmodelTest < Minitest::Test
     assert_equal 1, renderer.calls.size
   end
 
+  def test_set_weapon_resets_quake_weaponframe_animation
+    viewmodel = Quake::Renderer::GLViewmodel.allocate
+    viewmodel.instance_variable_set(:@current_model_path, "progs/v_shot.mdl")
+    viewmodel.instance_variable_set(:@weapon_renderers, { "progs/v_axe.mdl" => FakeAliasRenderer.new })
+    viewmodel.instance_variable_set(:@animation_frames, [1, 2, 3])
+    viewmodel.instance_variable_set(:@animation_time, 0.2)
+
+    viewmodel.set_weapon("progs/v_axe.mdl")
+
+    assert_empty viewmodel.instance_variable_get(:@animation_frames)
+    assert_equal 0.0, viewmodel.instance_variable_get(:@animation_time)
+  end
+
   class FakeAliasRenderer
     attr_reader :calls
 

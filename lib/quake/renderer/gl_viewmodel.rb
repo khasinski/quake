@@ -32,6 +32,8 @@ module Quake
       def set_weapon(model_path)
         return if model_path == @current_model_path
         @current_model_path = model_path
+        @animation_frames = []
+        @animation_time = 0.0
         load_weapon(model_path) unless @weapon_renderers.key?(model_path)
       end
 

@@ -3675,6 +3675,27 @@ class BrushEntitiesTest < Minitest::Test
     refute trigger.removed?
   end
 
+  def test_trigger_push_once_removes_even_when_quake_touch_does_not_push
+    trigger = entity(
+      "classname" => "trigger_push",
+      "model" => "*1",
+      "angle" => "0",
+      "speed" => "300",
+      "spawnflags" => "1"
+    )
+    corpse = entity("classname" => "monster_army", "health" => "0", "velocity" => "1 2 3")
+    brush = Quake::Game::BrushEntities.new(
+      [trigger, corpse], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger, corpse])
+    )
+
+    refute brush.touch_trigger(trigger, activator: corpse)
+
+    assert_equal Vec3.new(1.0, 2.0, 3.0), corpse.velocity
+    assert trigger.removed?
+    assert trigger.instance_variable_get(:@touch_disabled)
+  end
+
   def test_trigger_hurt_damages_damageable_entity_like_quake
     trigger = entity(
       "classname" => "trigger_hurt",

@@ -95,6 +95,19 @@ class EngineTest < Minitest::Test
     engine&.shutdown
   end
 
+  def test_load_map_clears_quake_inwater_runtime_flag
+    engine = build_engine
+    skip "pak0.pak not found" unless engine
+
+    engine.instance_variable_set(:@player_in_water, true)
+
+    engine.load_map("maps/e1m1.bsp")
+
+    assert_equal false, engine.instance_variable_get(:@player_in_water)
+  ensure
+    engine&.shutdown
+  end
+
   def test_start_map_with_serverflags_resets_quake_new_episode_parms
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new

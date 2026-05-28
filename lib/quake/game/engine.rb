@@ -260,6 +260,7 @@ module Quake
 
           gl_model = @mdl_renderers[model_path]
           next unless gl_model
+          ambient_light, shade_light = alias_entity_lighting(ent.position)
 
           gl_model.render(
             frame_index: ent.frame,
@@ -269,7 +270,9 @@ module Quake
             pitch: -ent.angles.x,
             roll: ent.angles.z,
             skin_index: ent.skin,
-            time: @game_time
+            time: @game_time,
+            ambient_light: ambient_light,
+            shade_light: shade_light
           )
         end
 
@@ -2503,6 +2506,7 @@ module Quake
         @projectiles.each do |projectile|
           gl_model = @mdl_renderers&.[](projectile.model)
           next unless gl_model
+          ambient_light, shade_light = alias_entity_lighting(projectile.position)
 
           gl_model.render(
             frame_index: 0,
@@ -2511,9 +2515,26 @@ module Quake
             yaw: projectile.angles.y,
             pitch: -projectile.angles.x,
             roll: projectile.angles.z,
-            time: @game_time
+            time: @game_time,
+            ambient_light: ambient_light,
+            shade_light: shade_light
           )
         end
+      end
+
+      def alias_entity_lighting(origin, ambient_light: 200.0, shade_light: 200.0)
+        ambient = ambient_light.to_f
+        shade = shade_light.to_f
+        @dynamic_lights&.each do |light|
+          next if light.die < @game_time.to_f
+
+          add = light.radius.to_f - (origin - light.origin).length
+          next unless add.positive?
+
+          ambient += add
+          shade += add
+        end
+        [ambient, shade]
       end
 
       def build_dynamic_lights

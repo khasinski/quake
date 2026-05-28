@@ -923,6 +923,76 @@ class EngineTest < Minitest::Test
     assert_equal [200.0, 200.0], engine.dynamic_lights.map(&:radius)
   end
 
+  def test_alias_entity_lighting_adds_live_quake_dynamic_lights
+    engine = Quake::Game::Engine.allocate
+    engine.game_time = 10.0
+    engine.instance_variable_set(
+      :@dynamic_lights,
+      [
+        Quake::Game::Engine::DynamicLight.new(
+          key: 1,
+          origin: Quake::Math::Vec3.new(10.0, 0.0, 0.0),
+          radius: 64.0,
+          minlight: 0.0,
+          die: 10.0
+        ),
+        Quake::Game::Engine::DynamicLight.new(
+          key: 2,
+          origin: Quake::Math::Vec3::ORIGIN,
+          radius: 500.0,
+          minlight: 0.0,
+          die: 9.999
+        )
+      ]
+    )
+
+    ambient, shade = engine.send(
+      :alias_entity_lighting,
+      Quake::Math::Vec3::ORIGIN,
+      ambient_light: 100.0,
+      shade_light: 50.0
+    )
+
+    assert_equal 154.0, ambient
+    assert_equal 104.0, shade
+  end
+
+  def test_render_alias_entities_passes_quake_dynamic_light_contribution
+    engine = Quake::Game::Engine.allocate
+    renderer = FakeAliasRenderer.new
+    entity = Quake::EntityParser.parse(<<~ENT).first
+      {
+      "classname" "monster_army"
+      "model" "progs/player.mdl"
+      "origin" "0 0 0"
+      }
+    ENT
+    light = Quake::Entity.new(
+      "classname" => "light_source",
+      "origin" => "0 0 0",
+      "effects" => Quake::Game::Engine::ENTITY_EFFECT_DIMLIGHT.to_s
+    )
+    engine.instance_variable_set(:@world_renderer, FakeWorldRenderer.new)
+    engine.instance_variable_set(:@brush_renderer, FakeBrushRenderer.new)
+    engine.instance_variable_set(:@item_pickups, FakeItemPickups.new)
+    engine.instance_variable_set(:@entities, [entity, light])
+    engine.instance_variable_set(:@mdl_renderers, { "progs/player.mdl" => renderer })
+    engine.instance_variable_set(:@camera, Quake::Camera.new)
+    engine.instance_variable_set(:@window, FakeWindow.new)
+    engine.instance_variable_set(:@game_time, 1.0)
+    engine.instance_variable_set(:@projectiles, [])
+    engine.instance_variable_set(:@viewmodel, nil)
+    engine.instance_variable_set(:@hud, nil)
+
+    engine.stub(:rand, 0.0) do
+      engine.render
+    end
+
+    call = renderer.calls.first
+    assert_equal 400.0, call.fetch(:ambient_light)
+    assert_equal 400.0, call.fetch(:shade_light)
+  end
+
   def test_render_hides_viewmodel_while_quake_ring_powerup_is_active
     engine = render_engine_with_viewmodel
     engine.player_state.add_powerup(:ring, game_time: 1.0)

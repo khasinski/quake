@@ -2144,12 +2144,21 @@ class EngineTest < Minitest::Test
     engine.instance_variable_set(:@player, player)
     engine.instance_variable_set(:@player_state, player_state)
     engine.instance_variable_set(:@sound_events, sound_events)
+    engine.instance_variable_set(:@entities, [])
     engine.game_time = 1.0
 
     engine.stub(:rand, 0.6) { engine.send(:hurt_trigger, trigger) }
 
     assert_equal 95, player_state.health
     assert_equal [:drown1], sound_events.player_events
+    spawner = engine.entities.fetch(0)
+    assert_equal Quake::Math::Vec3::ORIGIN, spawner.position
+    assert_equal Quake::Game::Engine::MOVETYPE_NONE, spawner.instance_variable_get(:@movetype)
+    assert_equal Quake::Game::Engine::SOLID_NOT, spawner.instance_variable_get(:@solid)
+    assert_equal :death_bubbles_spawn, spawner.instance_variable_get(:@think)
+    assert_in_delta 1.1, spawner.think_time, 0.001
+    assert_same player, spawner.instance_variable_get(:@owner)
+    assert_equal 1, spawner.instance_variable_get(:@bubble_count)
   end
 
   def test_trigger_hurt_in_lava_uses_quake_burn_pain_without_generic_pain
@@ -2505,19 +2514,103 @@ class EngineTest < Minitest::Test
 
   def test_player_water_death_sound_takes_priority_over_normal_death
     engine = Quake::Game::Engine.allocate
-    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3.new(10.0, 20.0, 30.0))
     player.water_level = 3
     player_state = Quake::Game::PlayerState.new
+    player_state.ammo.each_key { |type| player_state.ammo[type] = 0 }
     sound_events = FakeSoundEvents.new
     engine.instance_variable_set(:@player, player)
     engine.instance_variable_set(:@player_state, player_state)
     engine.instance_variable_set(:@sound_events, sound_events)
+    engine.instance_variable_set(:@entities, [])
     engine.game_time = 1.0
 
     engine.stub(:rand, 0.0) { engine.send(:damage_player, 100) }
 
     assert_equal 0, player_state.health
     assert_equal [:water_death], sound_events.player_events
+    spawner = engine.entities.fetch(0)
+    assert_equal Quake::Math::Vec3.new(10.0, 20.0, 30.0), spawner.position
+    assert_equal Quake::Game::Engine::MOVETYPE_NONE, spawner.instance_variable_get(:@movetype)
+    assert_equal Quake::Game::Engine::SOLID_NOT, spawner.instance_variable_get(:@solid)
+    assert_equal :death_bubbles_spawn, spawner.instance_variable_get(:@think)
+    assert_in_delta 1.1, spawner.think_time, 0.001
+    assert_equal 0, spawner.instance_variable_get(:@air_finished)
+    assert_same player, spawner.instance_variable_get(:@owner)
+    assert_equal 5, spawner.instance_variable_get(:@bubble_count)
+  end
+
+  def test_water_death_bubble_spawner_emits_quake_bubbles
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3.new(10.0, 20.0, 30.0))
+    player.water_level = 3
+    player_state = Quake::Game::PlayerState.new
+    player_state.ammo.each_key { |type| player_state.ammo[type] = 0 }
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, FakeSoundEvents.new)
+    engine.instance_variable_set(:@entities, [])
+    engine.game_time = 1.0
+
+    engine.send(:damage_player, 100)
+    engine.game_time = 1.1
+    engine.send(:update_temporary_entities)
+
+    spawner = engine.entities.find { |ent| ent.instance_variable_get(:@think) == :death_bubbles_spawn }
+    bubble = engine.entities.find { |ent| ent.classname == "bubble" }
+    refute_nil spawner
+    refute_nil bubble
+    assert_equal 1, spawner.instance_variable_get(:@air_finished)
+    assert_in_delta 1.2, spawner.think_time, 0.001
+    assert_equal "progs/s_bubble.spr", bubble["model"]
+    assert_equal Quake::Math::Vec3.new(10.0, 20.0, 54.0), bubble.position
+    assert_equal Quake::Game::Engine::MOVETYPE_NOCLIP, bubble.instance_variable_get(:@movetype)
+    assert_equal Quake::Game::Engine::SOLID_NOT, bubble.instance_variable_get(:@solid)
+    assert_equal Quake::Math::Vec3.new(0.0, 0.0, 15.0), bubble.velocity
+    assert_equal :bubble_bob, bubble.instance_variable_get(:@think)
+    assert_in_delta 1.6, bubble.think_time, 0.001
+    assert_equal 0, bubble.frame
+    assert_equal 0, bubble.instance_variable_get(:@cnt)
+    assert_equal Quake::Math::Vec3.new(-8.0, -8.0, -8.0), bubble.instance_variable_get(:@mins)
+    assert_equal Quake::Math::Vec3.new(8.0, 8.0, 8.0), bubble.instance_variable_get(:@maxs)
+
+    [1.2001, 1.3001, 1.4001, 1.5001, 1.6001].each do |time|
+      engine.game_time = time
+      engine.send(:update_temporary_entities)
+    end
+
+    assert spawner.removed?
+    assert_equal 5, engine.entities.count { |ent| ent.classname == "bubble" }
+  end
+
+  def test_bubble_bob_splits_on_quake_count
+    engine = Quake::Game::Engine.allocate
+    engine.instance_variable_set(:@entities, [])
+    engine.game_time = 2.0
+    bubble = engine.send(
+      :spawn_bubble,
+      origin: Quake::Math::Vec3.new(1.0, 2.0, 3.0),
+      velocity: Quake::Math::Vec3.new(0.0, 0.0, 15.0),
+      frame: 0,
+      cnt: 0
+    )
+
+    [2.5, 3.0, 3.5, 4.0].each do |time|
+      engine.game_time = time
+      engine.stub(:rand, 0.5) { engine.send(:update_temporary_entities) }
+    end
+
+    split = engine.entities.find { |ent| ent.classname == "bubble" && !ent.equal?(bubble) }
+    refute_nil split
+    assert_equal 1, bubble.frame
+    assert_equal 10, bubble.instance_variable_get(:@cnt)
+    assert_equal 1, split.frame
+    assert_equal 10, split.instance_variable_get(:@cnt)
+    assert_equal Quake::Math::Vec3.new(1.0, 2.0, 3.0), split.position
+    assert_equal Quake::Game::Engine::MOVETYPE_NOCLIP, split.instance_variable_get(:@movetype)
+    assert_equal Quake::Game::Engine::SOLID_NOT, split.instance_variable_get(:@solid)
+    assert_equal :bubble_bob, split.instance_variable_get(:@think)
+    assert_in_delta 4.5, split.think_time, 0.001
   end
 
   def test_player_gib_sound_matches_quake_overkill_threshold

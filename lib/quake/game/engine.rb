@@ -379,6 +379,7 @@ module Quake
       MOVETYPE_NONE = 0
       MOVETYPE_WALK = 3
       MOVETYPE_TOSS = 6
+      MOVETYPE_NOCLIP = 8
       MOVETYPE_BOUNCE = 10
       MOVETYPE_PUSH = 7
       SOLID_NOT = 0
@@ -801,6 +802,7 @@ module Quake
         end
 
         if @player&.water_type == Physics::CONTENTS_WATER && @player.water_level == 3
+          spawn_death_bubbles(1)
           @sound_events&.on_player(rand > 0.5 ? :drown1 : :drown2)
           return
         end
@@ -850,6 +852,7 @@ module Quake
         end
 
         if @player&.water_level == 3
+          spawn_death_bubbles(5)
           @sound_events&.on_player(:water_death)
           return
         end
@@ -1299,16 +1302,111 @@ module Quake
         gib
       end
 
+      def spawn_death_bubbles(count)
+        return unless @entities && @player
+
+        spawner = Entity.new("origin" => vec3_string(@player.position))
+        spawner.instance_variable_set(:@movetype, MOVETYPE_NONE)
+        spawner.instance_variable_set(:@solid, SOLID_NOT)
+        spawner.think_time = @game_time.to_f + 0.1
+        spawner.instance_variable_set(:@think, :death_bubbles_spawn)
+        spawner.instance_variable_set(:@air_finished, 0)
+        spawner.instance_variable_set(:@owner, @player)
+        spawner.instance_variable_set(:@bubble_count, count)
+        @entities << spawner
+        spawner
+      end
+
+      def spawn_death_bubble(owner)
+        spawn_bubble(
+          origin: owner.position + Math::Vec3.new(0.0, 0.0, 24.0),
+          velocity: Math::Vec3.new(0.0, 0.0, 15.0),
+          frame: 0,
+          cnt: 0
+        )
+      end
+
+      def spawn_bubble(origin:, velocity:, frame:, cnt:)
+        bubble = Entity.new(
+          "classname" => "bubble",
+          "origin" => vec3_string(origin),
+          "model" => "progs/s_bubble.spr"
+        )
+        bubble.instance_variable_set(:@movetype, MOVETYPE_NOCLIP)
+        bubble.instance_variable_set(:@solid, SOLID_NOT)
+        bubble.velocity = velocity
+        bubble.think_time = @game_time.to_f + 0.5
+        bubble.instance_variable_set(:@think, :bubble_bob)
+        bubble.frame = frame
+        bubble.instance_variable_set(:@cnt, cnt)
+        bubble.instance_variable_set(:@mins, Math::Vec3.new(-8.0, -8.0, -8.0))
+        bubble.instance_variable_set(:@maxs, Math::Vec3.new(8.0, 8.0, 8.0))
+        @entities << bubble
+        bubble
+      end
+
+      def update_death_bubble_spawner(ent)
+        return if ent.think_time > @game_time
+
+        owner = ent.instance_variable_get(:@owner)
+        return unless owner&.water_level == 3
+
+        spawn_death_bubble(owner)
+        ent.think_time = @game_time.to_f + 0.1
+        ent.instance_variable_set(:@think, :death_bubbles_spawn)
+        air_finished = ent.instance_variable_get(:@air_finished).to_i + 1
+        ent.instance_variable_set(:@air_finished, air_finished)
+        if air_finished >= ent.instance_variable_get(:@bubble_count).to_i
+          ent.instance_variable_set(:@removed, true)
+        end
+      end
+
+      def update_bubble_bob(ent)
+        return if ent.think_time > @game_time
+
+        cnt = ent.instance_variable_get(:@cnt).to_i + 1
+        ent.instance_variable_set(:@cnt, cnt)
+        if cnt == 4
+          spawn_bubble(origin: ent.position, velocity: ent.velocity, frame: 1, cnt: 10)
+          ent.frame = 1
+          ent.instance_variable_set(:@cnt, 10)
+        end
+        if cnt >= 20
+          ent.instance_variable_set(:@removed, true)
+          return
+        end
+
+        rnd1 = ent.velocity.x + (-10.0 + rand * 20.0)
+        rnd2 = ent.velocity.y + (-10.0 + rand * 20.0)
+        rnd3 = ent.velocity.z + 10.0 + rand * 10.0
+        rnd1 = 5.0 if rnd1 > 10.0
+        rnd1 = -5.0 if rnd1 < -10.0
+        rnd2 = 5.0 if rnd2 > 10.0
+        rnd2 = -5.0 if rnd2 < -10.0
+        rnd3 = 15.0 if rnd3 < 10.0
+        rnd3 = 25.0 if rnd3 > 30.0
+        ent.velocity = Math::Vec3.new(rnd1, rnd2, rnd3)
+        ent.think_time = @game_time.to_f + 0.5
+        ent.instance_variable_set(:@think, :bubble_bob)
+      end
+
       def update_temporary_entities
         return unless @entities
 
         @entities.each do |ent|
           next if ent.removed?
-          if ent.instance_variable_get(:@think) == :play_teleport
+          case ent.instance_variable_get(:@think)
+          when :play_teleport
             next if ent.think_time > @game_time
 
             @sound_events&.on_teleport_fog(teleport_fog_sound)
             ent.instance_variable_set(:@removed, true)
+            next
+          when :death_bubbles_spawn
+            update_death_bubble_spawner(ent)
+            next
+          when :bubble_bob
+            update_bubble_bob(ent)
             next
           end
 

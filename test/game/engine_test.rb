@@ -1940,12 +1940,13 @@ class EngineTest < Minitest::Test
     player_state = Quake::Game::PlayerState.new
     player_state.health = 100
     sound_events = FakeSoundEvents.new
+    particles = FakeParticles.new
     engine.instance_variable_set(:@player_state, player_state)
     player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
     player.on_ground = true
     engine.instance_variable_set(:@player, player)
     engine.instance_variable_set(:@camera, Quake::Camera.new)
-    engine.instance_variable_set(:@particles, FakeParticles.new)
+    engine.instance_variable_set(:@particles, particles)
     engine.instance_variable_set(:@sound_events, sound_events)
     engine.game_time = 10.0
     trigger = Quake::Entity.new(
@@ -1971,6 +1972,10 @@ class EngineTest < Minitest::Test
     engine.stub(:rand, 0.6) { engine.send(:teleport_trigger, trigger) }
 
     assert_equal(-99, player_state.health)
+    assert_equal [
+      Quake::Math::Vec3::ORIGIN,
+      Quake::Math::Vec3.new(100.0, 232.0, 327.0)
+    ], particles.teleport_splashes
     assert_equal "teledeath2", player_state.deathtype
     assert_equal Quake::Game::PlayerState::DEAD_DEAD, player_state.deadflag
     assert_equal [:teledeath], sound_events.player_events

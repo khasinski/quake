@@ -717,14 +717,14 @@ module Quake
         old_pos = @player.position
         dest_pos = dest.position
         mangle = dest.instance_variable_get(:@mangle) || dest.angles
+        forward = angle_forward(mangle)
+        spawn_teleport_fog(old_pos)
+        spawn_teleport_fog(dest_pos + forward * 32.0)
         apply_telefrag_damage(dest_pos)
         if @player_state.health <= 0
-          forward = angle_forward(mangle)
           velocity = @player.velocity
           @player.position = dest_pos
           @player.velocity = forward * velocity.x + forward * velocity.y
-          spawn_teleport_fog(old_pos)
-          spawn_teleport_fog(dest_pos + forward * 32.0)
           return
         end
 
@@ -736,8 +736,6 @@ module Quake
         @player.instance_variable_set(:@teleport_time, @game_time.to_f + 0.7)
         @player_state.flags &= ~FL_ONGROUND
         @player.on_ground = false
-        spawn_teleport_fog(old_pos)
-        spawn_teleport_fog(dest_pos + angle_forward(mangle) * 32.0)
       end
 
       def spawn_teleport_fog(origin)

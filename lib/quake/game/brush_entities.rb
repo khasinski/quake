@@ -11,6 +11,7 @@ module Quake
       STATE_OPEN     = :open
       STATE_CLOSING  = :closing
       STATE_CLOSED   = :closed
+      PLAT_LOW_TRIGGER = 1
       FL_FLY          = 1
       FL_SWIM         = 2
       FL_MONSTER      = 32
@@ -1014,7 +1015,13 @@ module Quake
       end
 
       def platform_center_trigger_touch?(ent, model, player_pos)
-        return false unless on_top_of?(ent, model, player_pos)
+        top_z = ent.position.z + model.maxs.z
+        return false unless player_pos.z >= top_z - 8.0
+        if (ent.spawnflags & PLAT_LOW_TRIGGER) != 0
+          return false unless player_pos.z <= top_z
+        else
+          return false unless player_pos.z <= top_z + 24.0
+        end
 
         mins = ent.position + model.mins
         maxs = ent.position + model.maxs

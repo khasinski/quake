@@ -1255,6 +1255,34 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal :opening, plat.state
   end
 
+  def test_low_trigger_platform_uses_quake_eight_unit_center_height
+    plat = entity(
+      "classname" => "func_plat",
+      "model" => "*1",
+      "origin" => "0 0 128",
+      "spawnflags" => "1"
+    )
+    brush = Quake::Game::BrushEntities.new([plat], level_with_model(size: Vec3.new(64.0, 64.0, 64.0)), {})
+
+    brush.update(0.1, Vec3.new(32.0, 32.0, 137.0))
+
+    assert_equal :idle, plat.state
+  end
+
+  def test_low_trigger_platform_accepts_quake_low_center_touch
+    plat = entity(
+      "classname" => "func_plat",
+      "model" => "*1",
+      "origin" => "0 0 128",
+      "spawnflags" => "1"
+    )
+    brush = Quake::Game::BrushEntities.new([plat], level_with_model(size: Vec3.new(64.0, 64.0, 64.0)), {})
+
+    brush.update(0.1, Vec3.new(32.0, 32.0, 136.0))
+
+    assert_equal :opening, plat.state
+  end
+
   def test_platform_ignores_authored_wait_and_uses_quake_top_delay
     plat = entity(
       "classname" => "func_plat",

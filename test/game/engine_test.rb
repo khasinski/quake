@@ -4417,6 +4417,38 @@ class EngineTest < Minitest::Test
     assert player.instance_variable_get(:@fixangle)
   end
 
+  def test_respawn_spawns_quake_teleport_fog_before_spawn_teledeath
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.deadflag = Quake::Game::PlayerState::DEAD_RESPAWNABLE
+    player_state.health = -20
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3.new(50.0, 60.0, 70.0))
+    particles = FakeParticles.new
+    victim = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "100 200 328",
+      "health" => "30"
+    )
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@entities, [victim])
+    engine.instance_variable_set(:@particles, particles)
+    engine.instance_variable_set(:@player_start, Quake::Math::Vec3.new(100.0, 200.0, 300.0))
+    engine.instance_variable_set(:@player_yaw, 90.0)
+    engine.instance_variable_set(:@keys, { SDL::SCANCODE_SPACE => true })
+    engine.attack_pressed = true
+    engine.game_time = 9.0
+
+    engine.send(:update_player_control, 0.1, [])
+
+    assert_equal [Quake::Math::Vec3.new(100.0, 220.0, 301.0)], particles.teleport_splashes
+    fog = engine.entities.find { |ent| ent.classname == "teleport_fog" }
+    refute_nil fog
+    assert_equal Quake::Math::Vec3.new(100.0, 220.0, 301.0), fog.position
+    assert_in_delta 9.2, fog.think_time
+    assert victim.removed?
+  end
+
   def test_deathmatch_four_axe_mode_skips_quake_weapon_and_ammo_spawn_grant
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new

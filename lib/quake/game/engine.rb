@@ -1560,6 +1560,7 @@ module Quake
         @jump_flag = 0.0
 
         @player.position = (@player_start || Math::Vec3::ORIGIN) + Math::Vec3.new(0.0, 0.0, 1.0)
+        spawn_teleport_fog(@player.position + angle_forward(Math::Vec3.new(0.0, (@player_yaw || 0.0).to_f, 0.0)) * 20.0)
         apply_spawn_telefrag_damage(@player.position)
         apply_deathmatch_spawn_parms if @player_state.alive?
         @player.velocity = Math::Vec3::ORIGIN

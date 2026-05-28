@@ -926,6 +926,8 @@ module Quake
             setup_powerup_item(ent)
           when "item_health"
             setup_health_item(ent)
+          when "item_armor1", "item_armor2", "item_armorInv"
+            setup_armor_item(ent)
           when "item_shells", "item_spikes", "item_rockets", "item_cells", "item_weapon"
             setup_ammo_item(ent)
           when "weapon_supershotgun", "weapon_nailgun", "weapon_supernailgun",
@@ -1047,6 +1049,10 @@ module Quake
         ent.instance_variable_set(:@noise, health[:noise])
         ent.instance_variable_set(:@healamount, health[:healamount])
         ent.instance_variable_set(:@healtype, health[:healtype])
+      end
+
+      def setup_armor_item(ent)
+        ent.instance_variable_set(:@touch, :armor_touch)
       end
 
       def health_spawn_fields(ent)

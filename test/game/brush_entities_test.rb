@@ -4475,6 +4475,27 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal "There are more to go...", player.instance_variable_get(:@centerprint)
   end
 
+  def test_trigger_counter_remaining_message_for_three_matches_quake
+    counter = entity(
+      "classname" => "trigger_counter",
+      "targetname" => "counter",
+      "count" => "4"
+    )
+    relay = entity(
+      "classname" => "trigger_relay",
+      "target" => "counter"
+    )
+    player = entity("classname" => "player")
+    brush = Quake::Game::BrushEntities.new(
+      [counter, relay], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([counter, relay])
+    )
+
+    brush.use_targets(relay, activator: player)
+
+    assert_equal "Only 3 more to go...", player.instance_variable_get(:@centerprint)
+  end
+
   def test_trigger_counter_nomessage_spawnflag_suppresses_quake_messages
     counter = entity(
       "classname" => "trigger_counter",

@@ -35,6 +35,7 @@ module Quake
         @entities.each { |ent| init_point_trigger(ent) }
         # Initialize movement data for each brush entity
         @brush_entities.each { |ent| init_brush_entity(ent) }
+        link_doors
 
         puts "Initialized #{@brush_entities.size} brush entities"
       end
@@ -328,6 +329,7 @@ module Quake
       end
 
       DOOR_START_OPEN = 1
+      DOOR_DONT_LINK = 4
       DOOR_GOLD_KEY = 8
       DOOR_SILVER_KEY = 16
       DOOR_TOGGLE = 32
@@ -626,6 +628,56 @@ module Quake
         start_train_next(ent) unless ent.targetname
       end
 
+      def link_doors
+        doors = @brush_entities.select { |ent| regular_door?(ent) }
+        doors.each do |door|
+          next if door.instance_variable_get(:@door_group)
+
+          group = collect_linked_door_group(door, doors)
+          group.each_with_index do |member, index|
+            member.instance_variable_set(:@door_group, group)
+            member.instance_variable_set(:@owner, group.first)
+            member.instance_variable_set(:@enemy, group[(index + 1) % group.length])
+          end
+        end
+      end
+
+      def collect_linked_door_group(door, doors)
+        return [door] if (door.spawnflags & DOOR_DONT_LINK) != 0
+
+        group = []
+        queue = [door]
+        until queue.empty?
+          current = queue.shift
+          next if group.include?(current)
+
+          group << current
+          doors.each do |candidate|
+            next if group.include?(candidate) || queue.include?(candidate)
+            next if (candidate.spawnflags & DOOR_DONT_LINK) != 0
+            next unless door_bounds_touch?(current, candidate)
+
+            queue << candidate
+          end
+        end
+        group
+      end
+
+      def door_bounds_touch?(left, right)
+        left_model = @level.models[left.model_index]
+        right_model = @level.models[right.model_index]
+        return false unless left_model && right_model
+
+        left_mins = left.position + left_model.mins
+        left_maxs = left.position + left_model.maxs
+        right_mins = right.position + right_model.mins
+        right_maxs = right.position + right_model.maxs
+
+        left_mins.x <= right_maxs.x && left_maxs.x >= right_mins.x &&
+          left_mins.y <= right_maxs.y && left_maxs.y >= right_mins.y &&
+          left_mins.z <= right_maxs.z && left_maxs.z >= right_mins.z
+      end
+
       def apply_train_noise(ent)
         noise, noise1 = if ent.sounds == 1
                           ["plats/train2.wav", "plats/train1.wav"]
@@ -706,6 +758,7 @@ module Quake
           touch_door_message(ent, player_state) if near_player && touch_allowed
           if triggered || (touch_activated_door?(ent) && near_player && touch_allowed && unlock_door?(ent, player_state))
             activator = ent.instance_variable_get(:@trigger_activator) || player_state || ent
+            trigger_linked_doors(ent, activator: activator)
             ent.state = STATE_OPENING
             use_door_targets(ent, activator: activator)
             ent.message = nil
@@ -1216,11 +1269,23 @@ module Quake
       end
 
       def touch_activated_door?(ent)
-        regular_door?(ent) && !ent.targetname && !shootable_door?(ent)
+        regular_door?(ent) && !linked_door_targetname?(ent) && !linked_door_shootable?(ent)
       end
 
       def regular_door?(ent)
         ent.classname == "func_door" || ent.instance_variable_get(:@regular_door)
+      end
+
+      def linked_door_targetname?(ent)
+        linked_door_group(ent).any? { |door| door.targetname }
+      end
+
+      def linked_door_shootable?(ent)
+        linked_door_group(ent).any? { |door| shootable_door?(door) }
+      end
+
+      def linked_door_group(ent)
+        ent.instance_variable_get(:@door_group) || [ent]
       end
 
       def damage_button(ent, amount, activator: nil)
@@ -1476,10 +1541,16 @@ module Quake
             next
           end
 
-          ent.instance_variable_set(:@triggered, true)
-          ent.instance_variable_set(:@trigger_activator, activator)
+          trigger_linked_doors(ent, activator: activator)
+        end
+      end
+
+      def trigger_linked_doors(ent, activator:)
+        linked_door_group(ent).each do |member|
+          member.instance_variable_set(:@triggered, true)
+          member.instance_variable_set(:@trigger_activator, activator)
           # Reset movement fraction for re-triggering
-          ent.instance_variable_set(:@move_fraction, 0.0)
+          member.instance_variable_set(:@move_fraction, 0.0)
         end
       end
 

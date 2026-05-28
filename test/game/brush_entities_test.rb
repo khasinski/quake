@@ -276,6 +276,60 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal "2", door["dmg"]
   end
 
+  def test_touching_doors_link_and_open_together_like_quake
+    relay = entity("classname" => "trigger_relay", "target" => "pair")
+    named = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "targetname" => "pair",
+      "angle" => "90"
+    )
+    linked = entity(
+      "classname" => "func_door",
+      "model" => "*2",
+      "origin" => "16 0 0",
+      "angle" => "90"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [relay, named, linked], level_with_models(2, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([relay, named, linked])
+    )
+
+    assert_equal [named, linked], named.instance_variable_get(:@door_group)
+    assert_equal named, linked.instance_variable_get(:@owner)
+    assert_equal named, linked.instance_variable_get(:@enemy)
+
+    brush.use_targets(relay, activator: relay)
+    brush.update(0.1, Vec3::ORIGIN)
+
+    assert_equal :opening, named.state
+    assert_equal :opening, linked.state
+  end
+
+  def test_linked_targetname_door_does_not_touch_open_from_unnamed_member
+    named = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "targetname" => "pair",
+      "angle" => "90"
+    )
+    linked = entity(
+      "classname" => "func_door",
+      "model" => "*2",
+      "origin" => "16 0 0",
+      "angle" => "90"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [named, linked], level_with_models(2, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([named, linked])
+    )
+
+    brush.update(0.1, Vec3.new(24.0, 8.0, 8.0))
+
+    assert_equal :idle, named.state
+    assert_equal :idle, linked.state
+  end
+
   def test_shootable_door_sets_quake_damageable_state
     door = entity(
       "classname" => "func_door",

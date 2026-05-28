@@ -195,7 +195,8 @@ module Quake
         # sb_faces[4] = face1, sb_faces[0] = face5
         # f = health >= 100 ? 4 : health / 20
         f = health >= 100 ? 4 : [health / 20, 0].max
-        "face#{5 - f}"
+        prefix = time.to_f <= player_state.face_anim_time.to_f ? "face_p" : "face"
+        "#{prefix}#{5 - f}"
       end
 
       def ammo_type_icon(ammo_type)

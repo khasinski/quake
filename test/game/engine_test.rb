@@ -1959,6 +1959,7 @@ class EngineTest < Minitest::Test
     shift = engine.instance_variable_get(:@damage_cshift)
     assert_equal [200, 100, 100], shift.color
     assert_equal 30.0, shift.percent
+    assert_in_delta 1.2, player_state.face_anim_time, 0.0001
   end
 
   def test_damage_player_applies_quake_damage_view_kick

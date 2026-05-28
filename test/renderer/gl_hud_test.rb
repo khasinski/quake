@@ -78,6 +78,39 @@ class GLHudTest < Minitest::Test
     assert_includes hud.pics, [112, 0, "face_inv2"]
   end
 
+  def test_draw_sbar_uses_quake_pain_face_during_damage_faceanimtime
+    hud = TestHud.new
+    player_state = Quake::Game::PlayerState.new
+    player_state.health = 73
+    player_state.face_anim_time = 3.2
+
+    hud.draw_test_sbar(player_state, time: 3.1)
+
+    assert_includes hud.pics, [112, 0, "face_p2"]
+  end
+
+  def test_draw_sbar_returns_to_normal_face_after_damage_faceanimtime
+    hud = TestHud.new
+    player_state = Quake::Game::PlayerState.new
+    player_state.health = 73
+    player_state.face_anim_time = 3.2
+
+    hud.draw_test_sbar(player_state, time: 3.21)
+
+    assert_includes hud.pics, [112, 0, "face2"]
+  end
+
+  def test_draw_sbar_quake_powerup_face_overrides_pain_face
+    hud = TestHud.new
+    player_state = Quake::Game::PlayerState.new
+    player_state.face_anim_time = 3.2
+    player_state.add_powerup(:quad, game_time: 1.0)
+
+    hud.draw_test_sbar(player_state, time: 3.1)
+
+    assert_includes hud.pics, [112, 0, "face_quad"]
+  end
+
   class TestHud < Quake::Renderer::GLHud
     attr_reader :pics
 

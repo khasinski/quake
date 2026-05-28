@@ -3018,6 +3018,7 @@ module Quake
         blood = result[:take].to_f
         return if armor <= 0.0 && blood <= 0.0
 
+        @player_state.face_anim_time = @game_time.to_f + 0.2 if @player_state
         @damage_cshift = Renderer::GLViewBlend.damage_cshift(
           armor: armor,
           blood: blood,

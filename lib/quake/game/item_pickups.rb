@@ -166,6 +166,8 @@ module Quake
           ent.instance_variable_set(:@mdl, ent["model"]) unless ent.instance_variable_get(:@mdl)
           ent.properties["model"] = ""
           ent.instance_variable_set(:@solid, 0)
+          return if dropped_powerup?(ent, defn)
+
           schedule_regen(ent, defn, game_time)
         end
       end
@@ -314,6 +316,12 @@ module Quake
       def powerup_finish_time(ent)
         cnt = ent.instance_variable_get(:@cnt)
         cnt&.positive? ? cnt : nil
+      end
+
+      def dropped_powerup?(ent, defn)
+        defn[:type] == :powerup &&
+          ent.instance_variable_get(:@think) == :sub_remove &&
+          powerup_finish_time(ent)
       end
 
       def health_pickup_fields(defn, ent)

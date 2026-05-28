@@ -508,6 +508,23 @@ class ItemPickupsTest < Minitest::Test
     assert_equal 18.0, @ps.powerup_finished[:quad]
   end
 
+  def test_recovered_powerup_keeps_quake_sub_remove_instead_of_regen
+    ent = make_entity("item_artifact_invisibility", Vec3.new(0.0, 0.0, 0.0))
+    ent.instance_variable_set(:@cnt, 18.0)
+    ent.instance_variable_set(:@think, :sub_remove)
+    ent.think_time = 18.0
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 12.5)
+
+    assert_equal :sub_remove, ent.instance_variable_get(:@think)
+    assert_equal 18.0, ent.think_time
+
+    pickups.update(18.0, player_state: @ps)
+
+    assert ent.removed?
+  end
+
   def test_powerup_pickup_uses_quake_regen_delays
     quad = make_entity("item_artifact_super_damage", Vec3.new(0.0, 0.0, 0.0))
     ring = make_entity("item_artifact_invisibility", Vec3.new(100.0, 0.0, 0.0))

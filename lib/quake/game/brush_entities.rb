@@ -603,9 +603,11 @@ module Quake
         if ent.classname == "func_illusionary"
           ent.instance_variable_set(:@movetype, 0)
           ent.instance_variable_set(:@solid, 0)
+          ent.instance_variable_set(:@static, true)
         else
           ent.instance_variable_set(:@movetype, 7)
           ent.instance_variable_set(:@solid, 4)
+          ent.instance_variable_set(:@use, :func_wall_use)
         end
       end
 

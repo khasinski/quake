@@ -817,6 +817,7 @@ module Quake
 
       def play_jump_sounds
         return unless @keys[SDL::SCANCODE_SPACE]
+        return if @player_state && (@player_state.flags & PlayerState::FL_WATERJUMP) != 0
 
         if @player.water_level >= 2
           return unless (@swim_sound_finished || 0.0) < @game_time

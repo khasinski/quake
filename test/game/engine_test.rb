@@ -2898,6 +2898,24 @@ class EngineTest < Minitest::Test
     assert_equal [:swim1, :swim2], sound_events.player_events
   end
 
+  def test_quake_waterjump_flag_suppresses_jump_and_swim_sounds
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.flags |= Quake::Game::PlayerState::FL_WATERJUMP
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@keys, { SDL::SCANCODE_SPACE => true })
+    engine.instance_variable_set(:@sound_events, sound_events)
+    player.water_level = 2
+    engine.game_time = 1.0
+
+    engine.send(:play_jump_sounds)
+
+    assert_empty sound_events.player_events
+  end
+
   def test_invulnerability_damage_sound_matches_quake_throttle
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new

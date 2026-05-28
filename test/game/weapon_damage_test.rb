@@ -966,6 +966,7 @@ class WeaponDamageTest < Minitest::Test
 
     assert_equal :super_spike, projectile.kind
     assert_equal 18, projectile.damage
+    assert_equal "progs/spike.mdl", projectile.model
     assert_same shooter, projectile.owner
   end
 

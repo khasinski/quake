@@ -1966,7 +1966,7 @@ module Quake
           damage_variance: nil,
           radius_damage: nil,
           explode_at: @game_time + (laser ? LASER_LIFETIME : SPIKE_LIFETIME),
-          model: laser ? "progs/laser.mdl" : (superspike ? "progs/s_spike.mdl" : "progs/spike.mdl"),
+          model: laser ? "progs/laser.mdl" : "progs/spike.mdl",
           movetype: laser ? 5 : 9,
           solid: 2,
           effects: laser ? 8 : 0,

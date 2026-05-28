@@ -805,6 +805,7 @@ module Quake
         @player_state.flags &= ~FL_ONGROUND
         @player&.instance_variable_set(:@solid, SOLID_NOT)
         @player&.instance_variable_set(:@movetype, MOVETYPE_TOSS)
+        @player&.instance_variable_set(:@takedamage, 0)
         @player.on_ground = false if @player
         return apply_player_gib_state if @player_state.health < -40
         @player&.instance_variable_set(:@pitch, 0.0)
@@ -824,7 +825,6 @@ module Quake
         @player&.instance_variable_set(:@movetype, MOVETYPE_BOUNCE)
         return unless @player
 
-        @player.instance_variable_set(:@takedamage, 0)
         @player.instance_variable_set(:@mins, Math::Vec3.new(-16.0, -16.0, 0.0))
         @player.instance_variable_set(:@maxs, Math::Vec3.new(16.0, 16.0, 56.0))
         @player.instance_variable_set(:@avelocity, Math::Vec3.new(0.0, crandom * 600.0, 0.0))

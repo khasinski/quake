@@ -61,7 +61,7 @@ module Quake
                   :player, :player_state, :camera,
                   :viewmodel, :hud, :particles, :sound_events,
                   :brush_game, :item_pickups, :dynamic_lights
-      attr_accessor :game_time, :samelevel, :deathmatch
+      attr_accessor :game_time, :samelevel, :deathmatch, :teamplay
       attr_writer :attack_pressed
 
       def initialize(pak_path:, window: nil, window_visible: true,
@@ -104,6 +104,7 @@ module Quake
         @pending_changelevel_time = nil
         @samelevel = 0
         @deathmatch = 0
+        @teamplay = 0
         @current_map = nil
         @projectiles = []
         @temporary_dynamic_lights = []
@@ -3702,10 +3703,14 @@ module Quake
         was_alive = ent.damageable?
         protected = entity_damage_protected?(ent)
         old_armor = ent.armorvalue
-        apply_damage_momentum(ent, amount, inflictor) if was_alive
-        taken = ent.take_damage(amount, game_time: @game_time)
+        damage = was_alive ? ent.absorb_damage(amount, game_time: @game_time) : { take: 0.0 }
+        taken = damage[:take].to_f
         armor_saved = old_armor - ent.armorvalue
         record_client_damage(ent, amount, armor_saved, inflictor) if was_alive
+        apply_damage_momentum(ent, amount, inflictor) if was_alive
+        return taken if was_alive && teamplay_damage_avoided?(ent, attacker, inflictor)
+
+        ent.apply_health_damage(taken) if was_alive && taken.positive?
         armor_absorbed_damage = armor_saved.positive?
         if was_alive && (taken.positive? || (armor_absorbed_damage && !protected))
           if ent.removed?
@@ -3731,6 +3736,28 @@ module Quake
         ent.dmg_take += (amount.to_f - armor_saved).ceil
         ent.dmg_save += armor_saved
         ent.dmg_inflictor = inflictor
+      end
+
+      def teamplay_damage_avoided?(ent, attacker, inflictor)
+        return false unless [1, 3].include?(teamplay.to_i)
+        return false unless attacker.respond_to?(:classname) && attacker.classname == "player"
+        return false if inflictor.respond_to?(:classname) && inflictor.classname == "door"
+
+        attacker_team = quake_info_key(attacker, "team")
+        return false if attacker_team.empty?
+        return false unless quake_info_key(ent, "team") == attacker_team
+        return false if teamplay.to_i == 3 && ent.equal?(attacker)
+
+        true
+      end
+
+      def quake_info_key(ent, key)
+        return "" unless ent
+        return ent[key].to_s if ent.respond_to?(:[]) && ent[key]
+        return ent.public_send(key).to_s if ent.respond_to?(key)
+
+        value = ent.instance_variable_get(:"@#{key}") if ent.instance_variable_defined?(:"@#{key}")
+        value.to_s
       end
 
       def quake_damage_amount(amount, attacker, inflictor)

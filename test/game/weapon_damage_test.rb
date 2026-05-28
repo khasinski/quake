@@ -723,6 +723,67 @@ class WeaponDamageTest < Minitest::Test
     assert_same inflictor, target.dmg_inflictor
   end
 
+  def test_quake_teamplay_one_same_team_damage_stops_before_health_and_pain
+    engine = build_engine
+    engine.teamplay = 1
+    target = Quake::Entity.new(
+      "classname" => "player",
+      "flags" => Quake::Entity::FL_CLIENT.to_s,
+      "takedamage" => "1",
+      "team" => "red",
+      "origin" => "48 0 4",
+      "health" => "30",
+      "armortype" => "0.5",
+      "armorvalue" => "10"
+    )
+    target.instance_variable_set(:@movetype, Quake::Game::Engine::MOVETYPE_WALK)
+    target.instance_variable_set(:@th_pain, :player_pain)
+    attacker = Quake::Entity.new("classname" => "player", "team" => "red")
+    inflictor = Quake::Entity.new("classname" => "rocket", "origin" => "0 0 0")
+
+    engine.send(:damage_entity, target, 10.0, attacker: attacker, inflictor: inflictor)
+
+    assert_equal 30.0, target.health
+    assert_equal 5.0, target.armorvalue
+    assert_equal 5.0, target.dmg_take
+    assert_equal 5.0, target.dmg_save
+    assert_same inflictor, target.dmg_inflictor
+    assert_vec3_in_delta Vec3.new(80.0, 0.0, 0.0), target.velocity
+    assert_nil target.instance_variable_get(:@pain_function)
+  end
+
+  def test_quake_teamplay_three_allows_same_team_self_damage
+    engine = build_engine
+    engine.teamplay = 3
+    target = Quake::Entity.new(
+      "classname" => "player",
+      "takedamage" => "1",
+      "team" => "red",
+      "health" => "30"
+    )
+
+    engine.send(:damage_entity, target, 10.0, attacker: target, inflictor: target)
+
+    assert_equal 20.0, target.health
+  end
+
+  def test_quake_teamplay_same_team_door_damage_is_not_avoided
+    engine = build_engine
+    engine.teamplay = 1
+    target = Quake::Entity.new(
+      "classname" => "player",
+      "takedamage" => "1",
+      "team" => "red",
+      "health" => "30"
+    )
+    attacker = Quake::Entity.new("classname" => "player", "team" => "red")
+    inflictor = Quake::Entity.new("classname" => "door")
+
+    engine.send(:damage_entity, target, 10.0, attacker: attacker, inflictor: inflictor)
+
+    assert_equal 20.0, target.health
+  end
+
   def test_quake_armor_depletion_clears_only_armor_item_bits
     engine = build_engine
     target = Quake::Entity.new(

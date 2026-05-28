@@ -97,6 +97,12 @@ module Quake
     def take_damage(amount, game_time: nil)
       return 0.0 unless damageable?
 
+      result = absorb_damage(amount, game_time: game_time)
+      apply_health_damage(result[:take]) if result[:take].positive?
+      result[:take].to_f
+    end
+
+    def absorb_damage(amount, game_time: nil)
       damage = amount.to_f
       save = (@armortype * damage).ceil
       if save >= @armorvalue
@@ -105,16 +111,18 @@ module Quake
         @items -= @items & IT_ARMOR_MASK
       end
       @armorvalue -= save
-      return 0.0 if (@flags & FL_GODMODE) != 0
-      return 0.0 if game_time && @invincible_finished.positive? && @invincible_finished >= game_time.to_f
+      protected = (@flags & FL_GODMODE) != 0 ||
+                  (game_time && @invincible_finished.positive? && @invincible_finished >= game_time.to_f)
+      take = protected ? 0.0 : (damage - save).ceil.to_f
+      { take: take, save: save.to_f, protected: protected }
+    end
 
-      taken = (damage - save).ceil
+    def apply_health_damage(taken)
       @health -= taken
       @health = -99.0 if @health < -99.0
       if @health <= 0
         @removed = true
       end
-      taken.to_f
     end
 
     # Direction vector from the "angle" field (Quake convention)

@@ -4597,6 +4597,37 @@ class EngineTest < Minitest::Test
     refute occupant.removed?
   end
 
+  def test_putclientinserver_spawn_effects_run_quake_teledeath_before_deathmatch_grants
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3.new(100.0, 200.0, 301.0))
+    occupant = Quake::Entity.new(
+      "classname" => "player",
+      "origin" => "100 200 328",
+      "health" => "100",
+      "takedamage" => "2",
+      "invincible_finished" => "20"
+    )
+    engine.deathmatch = 4
+    engine.game_time = 9.0
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_yaw, 90.0)
+    engine.instance_variable_set(:@entities, [occupant])
+    engine.instance_variable_set(:@particles, FakeParticles.new)
+
+    engine.send(:apply_put_client_in_server_spawn_effects)
+
+    fog = engine.entities.find { |ent| ent.classname == "teleport_fog" }
+    refute_nil fog
+    assert_equal Quake::Math::Vec3.new(100.0, 220.0, 301.0), fog.position
+    assert_equal "teledeath2", player_state.deathtype
+    assert_equal Quake::Game::PlayerState::DEAD_DEAD, player_state.deadflag
+    refute player_state.powerup_finished.key?(:pentagram)
+    refute occupant.removed?
+    assert_equal 20.0, occupant.invincible_finished
+  end
+
   def test_deathmatch_five_respawn_applies_quake_spawn_parms
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new

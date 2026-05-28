@@ -192,7 +192,6 @@ module Quake
         @player_state ||= PlayerState.new
         @player_state.reset_spawn_runtime_fields
         apply_start_map_parms
-        apply_deathmatch_spawn_parms
         @item_pickups = ItemPickups.new(@entities, deathmatch: deathmatch)
         @brush_game = BrushEntities.new(
           @entities, @level, @target_map,
@@ -205,6 +204,7 @@ module Quake
         # Player + camera (reset position to start)
         @player = Physics::Player.new(position: @player_start, yaw: @player_yaw)
         set_player_spawn_entity_state
+        apply_put_client_in_server_spawn_effects
         @camera = Camera.new(position: player_eye_position, yaw: @player_yaw)
 
         build_renderers if @enable_render
@@ -1563,9 +1563,7 @@ module Quake
         @jump_flag = 0.0
 
         @player.position = (@player_start || Math::Vec3::ORIGIN) + Math::Vec3.new(0.0, 0.0, 1.0)
-        spawn_teleport_fog(@player.position + angle_forward(Math::Vec3.new(0.0, (@player_yaw || 0.0).to_f, 0.0)) * 20.0)
-        apply_spawn_telefrag_damage(@player.position)
-        apply_deathmatch_spawn_parms if @player_state.alive?
+        apply_put_client_in_server_spawn_effects
         @player.velocity = Math::Vec3::ORIGIN
         @player.on_ground = false
         @player.water_level = 0
@@ -1595,6 +1593,13 @@ module Quake
         @player.instance_variable_set(:@nextthink, nil)
         @player.instance_variable_set(:@death_animation_frames, nil)
         @player.instance_variable_set(:@pain_animation_frames, nil)
+      end
+
+      def apply_put_client_in_server_spawn_effects
+        yaw = (@player_yaw || 0.0).to_f
+        spawn_teleport_fog(@player.position + angle_forward(Math::Vec3.new(0.0, yaw, 0.0)) * 20.0)
+        apply_spawn_telefrag_damage(@player.position)
+        apply_deathmatch_spawn_parms if @player_state.alive?
       end
 
       def apply_deathmatch_spawn_parms

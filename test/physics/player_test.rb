@@ -141,4 +141,27 @@ class PlayerTest < Minitest::Test
     assert_equal Vec3::ORIGIN, player.velocity
     assert_equal Vec3::ORIGIN, player.position
   end
+
+  def test_walk_move_clears_velocity_when_trapped_in_solid_like_quake
+    player = Quake::Physics::Player.new(position: Vec3.new(1.0, 2.0, 3.0))
+    player.velocity = Vec3.new(10.0, 20.0, 30.0)
+    level = Object.new
+    stuck = Quake::Physics::TraceResult.new(
+      all_solid: true,
+      start_solid: true,
+      in_open: false,
+      in_water: false,
+      fraction: 0.0,
+      end_pos: player.position,
+      plane_normal: nil,
+      plane_dist: nil
+    )
+
+    Quake::Physics::HullTrace.stub(:trace_world_and_entities, stuck) do
+      player.send(:walk_move, 0.1, level)
+    end
+
+    assert_equal Vec3::ORIGIN, player.velocity
+    assert_equal Vec3.new(1.0, 2.0, 3.0), player.position
+  end
 end

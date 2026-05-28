@@ -340,7 +340,10 @@ module Quake
         # Trace against world + brush entities
         result = trace_move(level, @position, desired)
 
-        return if result.all_solid # stuck
+        if result.all_solid
+          @velocity = Math::Vec3::ORIGIN
+          return
+        end
 
         if result.fraction == 1.0
           @position = desired

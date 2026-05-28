@@ -122,6 +122,7 @@ module Quake
         @weapon_punch_angle = Math::Vec3::ORIGIN
         @view_oldz = 0.0
         @view_frame_dt = 0.0
+        @view_idle_scale = 0.0
         @jump_flag = 0.0
         @game_time = 0.0
       end
@@ -151,6 +152,7 @@ module Quake
         @weapon_punch_angle = Math::Vec3::ORIGIN
         @view_oldz = 0.0
         @view_frame_dt = 0.0
+        @view_idle_scale = 0.0
         @attack_finished = @game_time
         @jump_flag = 0.0
         setup_misc_entities
@@ -465,6 +467,12 @@ module Quake
       VIEW_BOUND_Z_MAX = 30.0
       STAIR_SMOOTH_SPEED = 80.0
       STAIR_SMOOTH_MAX = 12.0
+      VIEW_IDLE_YAW_CYCLE = 2.0
+      VIEW_IDLE_ROLL_CYCLE = 0.5
+      VIEW_IDLE_PITCH_CYCLE = 1.0
+      VIEW_IDLE_YAW_LEVEL = 0.3
+      VIEW_IDLE_ROLL_LEVEL = 0.1
+      VIEW_IDLE_PITCH_LEVEL = 0.3
       WEAPON_PUNCH_DECAY = 10.0
       WEAPON_PUNCH_ANGLES = {
         small: Math::Vec3.new(-2.0, 0.0, 0.0),
@@ -1044,6 +1052,7 @@ module Quake
           eye.z + bob + VIEW_ORIGIN_NUDGE
         ))
         stair_offset = stair_smooth_offset
+        idle = current_view_idle_angles
         @camera.position = Math::Vec3.new(
           camera_position.x,
           camera_position.y,
@@ -1054,10 +1063,10 @@ module Quake
           @viewmodel_base_position.y,
           @viewmodel_base_position.z + stair_offset
         )
-        @camera.yaw = @player.yaw + punch.y
+        @camera.yaw = @player.yaw + idle.y + punch.y
         damage_roll, pitch = current_damage_kick_angles
-        @camera.pitch = @player.pitch + pitch + punch.x
-        @camera.roll = current_view_roll(damage_roll) + punch.z
+        @camera.pitch = @player.pitch + pitch + idle.x + punch.x
+        @camera.roll = current_view_roll(damage_roll) + idle.z + punch.z
       end
 
       def bound_view_origin(origin)
@@ -1084,18 +1093,31 @@ module Quake
         end
       end
 
+      def current_view_idle_angles
+        scale = @view_idle_scale.to_f
+        return Math::Vec3::ORIGIN if scale.zero?
+
+        time = @game_time.to_f
+        Math::Vec3.new(
+          scale * ::Math.sin(time * VIEW_IDLE_PITCH_CYCLE) * VIEW_IDLE_PITCH_LEVEL,
+          scale * ::Math.sin(time * VIEW_IDLE_YAW_CYCLE) * VIEW_IDLE_YAW_LEVEL,
+          scale * ::Math.sin(time * VIEW_IDLE_ROLL_CYCLE) * VIEW_IDLE_ROLL_LEVEL
+        )
+      end
+
       def viewmodel_camera
         punch = current_weapon_punch_angle
+        idle = current_view_idle_angles
 
         camera = Camera.new(
           position: @viewmodel_base_position || (@camera.position - VIEW_ORIGIN_NUDGE_VECTOR),
-          yaw: @camera.yaw - punch.y,
-          pitch: @camera.pitch - punch.x,
+          yaw: @camera.yaw - punch.y - idle.y,
+          pitch: @camera.pitch - punch.x - idle.x,
           fov: @camera.fov,
           near: @camera.near,
           far: @camera.far
         )
-        camera.roll = @camera.roll - punch.z
+        camera.roll = @camera.roll - punch.z - idle.z
         camera
       end
 

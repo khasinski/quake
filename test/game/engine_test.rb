@@ -1261,6 +1261,24 @@ class EngineTest < Minitest::Test
     assert_equal [Quake::Math::Vec3.new(10.0, 20.0, 30.0)], engine.viewmodel.camera_positions
   end
 
+  def test_render_keeps_quake_idle_sway_off_viewmodel
+    engine = render_engine_with_viewmodel
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN, yaw: 10.0)
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, Quake::Game::PlayerState.new)
+    engine.instance_variable_set(:@view_idle_scale, 1.0)
+    engine.game_time = 1.0
+
+    engine.send(:sync_camera)
+    engine.render
+
+    world_renderer = engine.instance_variable_get(:@world_renderer)
+    assert_in_delta 10.0 + ::Math.sin(2.0) * 0.3, engine.camera.yaw, 0.0001
+    assert_equal [10.0], engine.viewmodel.camera_yaws
+    assert_in_delta ::Math.sin(1.0) * 0.3, world_renderer.camera_pitches.fetch(0), 0.0001
+    assert_equal [0.0], engine.viewmodel.camera_pitches
+  end
+
   def test_trigger_teleport_moves_player_to_destination_with_quakec_offset_and_velocity
     engine = build_engine
     skip "pak0.pak not found" unless engine
@@ -2048,6 +2066,23 @@ class EngineTest < Minitest::Test
     engine.send(:sync_camera)
 
     assert_equal Quake::Math::Vec3.new(10.03125, 20.03125, 110.03125), camera.position
+  end
+
+  def test_sync_camera_applies_quake_idle_sway_when_enabled
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN, yaw: 10.0)
+    camera = Quake::Camera.new
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, Quake::Game::PlayerState.new)
+    engine.instance_variable_set(:@camera, camera)
+    engine.instance_variable_set(:@view_idle_scale, 1.0)
+    engine.game_time = 1.0
+
+    engine.send(:sync_camera)
+
+    assert_in_delta 10.0 + ::Math.sin(2.0) * 0.3, camera.yaw, 0.0001
+    assert_in_delta ::Math.sin(1.0) * 0.3, camera.pitch, 0.0001
+    assert_in_delta ::Math.sin(0.5) * 0.1, camera.roll, 0.0001
   end
 
   def test_sync_camera_applies_quake_movement_view_roll
@@ -3607,13 +3642,14 @@ class EngineTest < Minitest::Test
   end
 
   class FakeViewmodel
-    attr_reader :visible_calls, :camera_pitches, :camera_positions
+    attr_reader :visible_calls, :camera_pitches, :camera_positions, :camera_yaws
     attr_reader :bob
 
     def initialize
       @visible_calls = []
       @camera_pitches = []
       @camera_positions = []
+      @camera_yaws = []
       @bob = 0.0
     end
 
@@ -3621,6 +3657,7 @@ class EngineTest < Minitest::Test
       @visible_calls << visible
       @camera_pitches << camera.pitch
       @camera_positions << camera.position
+      @camera_yaws << camera.yaw
     end
   end
 

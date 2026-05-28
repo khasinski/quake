@@ -186,6 +186,7 @@ module Quake
         @player_state ||= PlayerState.new
         @player_state.reset_spawn_runtime_fields
         apply_start_map_parms
+        apply_deathmatch_spawn_parms
         @item_pickups = ItemPickups.new(@entities, deathmatch: deathmatch)
         @brush_game = BrushEntities.new(
           @entities, @level, @target_map,
@@ -1489,6 +1490,7 @@ module Quake
       def respawn_player
         copy_player_to_body_queue
         @player_state.reset_to_new_parms
+        apply_deathmatch_spawn_parms
         @attack_finished = @game_time
         @air_finished = @game_time + 12.0
         @drown_damage = 2.0
@@ -1524,6 +1526,35 @@ module Quake
         @player.instance_variable_set(:@nextthink, nil)
         @player.instance_variable_set(:@death_animation_frames, nil)
         @player.instance_variable_set(:@pain_animation_frames, nil)
+      end
+
+      def apply_deathmatch_spawn_parms
+        case deathmatch.to_i
+        when 4
+          @player_state.health = 250
+          @player_state.armor = 200
+          @player_state.armor_type = 3
+          @player_state.ammo[:shells] = 255
+          @player_state.ammo[:nails] = 255
+          @player_state.ammo[:rockets] = 255
+          @player_state.ammo[:cells] = 255
+          @player_state.weapons_owned.merge(
+            %i[nailgun super_nailgun super_shotgun rocket_launcher lightning_gun]
+          )
+          @player_state.add_powerup(:pentagram, game_time: @game_time, finish_time: @game_time.to_f + 3.0)
+        when 5
+          @player_state.health = 200
+          @player_state.armor = 200
+          @player_state.armor_type = 3
+          @player_state.ammo[:shells] = 30
+          @player_state.ammo[:nails] = 80
+          @player_state.ammo[:rockets] = 10
+          @player_state.ammo[:cells] = 30
+          @player_state.weapons_owned.merge(
+            %i[nailgun super_nailgun super_shotgun rocket_launcher grenade_launcher lightning_gun]
+          )
+          @player_state.add_powerup(:pentagram, game_time: @game_time, finish_time: @game_time.to_f + 3.0)
+        end
       end
 
       def copy_player_to_body_queue

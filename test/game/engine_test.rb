@@ -4135,6 +4135,55 @@ class EngineTest < Minitest::Test
     refute engine.keys.key?(SDL::SCANCODE_SPACE)
   end
 
+  def test_deathmatch_four_respawn_applies_quake_spawn_parms
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.deadflag = Quake::Game::PlayerState::DEAD_RESPAWNABLE
+    player_state.health = -20
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3.new(50.0, 60.0, 70.0), yaw: 90.0)
+    engine.deathmatch = 4
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@entities, [])
+    engine.instance_variable_set(:@player_start, Quake::Math::Vec3.new(100.0, 200.0, 300.0))
+    engine.instance_variable_set(:@player_yaw, 45.0)
+    engine.instance_variable_set(:@keys, { SDL::SCANCODE_SPACE => true })
+    engine.attack_pressed = true
+    engine.game_time = 9.0
+
+    engine.send(:update_player_control, 0.1, [])
+
+    assert_equal 250, player_state.health
+    assert_equal 200, player_state.armor
+    assert_equal 3, player_state.armor_type
+    assert_equal({ shells: 255, nails: 255, rockets: 255, cells: 255 }, player_state.ammo)
+    %i[nailgun super_nailgun super_shotgun rocket_launcher lightning_gun].each do |weapon|
+      assert_includes player_state.weapons_owned, weapon
+    end
+    refute_includes player_state.weapons_owned, :grenade_launcher
+    assert_equal :shotgun, player_state.current_weapon
+    assert_equal 12.0, player_state.powerup_finished[:pentagram]
+  end
+
+  def test_deathmatch_five_respawn_applies_quake_spawn_parms
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    engine.deathmatch = 5
+    engine.game_time = 4.0
+    engine.instance_variable_set(:@player_state, player_state)
+
+    engine.send(:apply_deathmatch_spawn_parms)
+
+    assert_equal 200, player_state.health
+    assert_equal 200, player_state.armor
+    assert_equal 3, player_state.armor_type
+    assert_equal({ shells: 30, nails: 80, rockets: 10, cells: 30 }, player_state.ammo)
+    %i[nailgun super_nailgun super_shotgun rocket_launcher grenade_launcher lightning_gun].each do |weapon|
+      assert_includes player_state.weapons_owned, weapon
+    end
+    assert_equal 7.0, player_state.powerup_finished[:pentagram]
+  end
+
   def test_killing_trigger_hurt_plays_death_sound_without_pain_sound
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new

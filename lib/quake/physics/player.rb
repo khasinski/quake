@@ -409,14 +409,19 @@ module Quake
 
       def noclip_move(dt, keys)
         wish = Math::Vec3::ORIGIN
-        wish = wish + forward if keys[SDL::SCANCODE_W]
-        wish = wish - forward if keys[SDL::SCANCODE_S]
-        wish = wish + right if keys[SDL::SCANCODE_D]
-        wish = wish - right if keys[SDL::SCANCODE_A]
-        wish = wish + Math::Vec3.new(0.0, 0.0, 1.0) if keys[SDL::SCANCODE_SPACE]
-        wish = wish - Math::Vec3.new(0.0, 0.0, 1.0) if keys[SDL::SCANCODE_C]
+        wish = wish + forward_flat * FORWARD_SPEED if keys[SDL::SCANCODE_W]
+        wish = wish - forward_flat * BACK_SPEED if keys[SDL::SCANCODE_S]
+        wish = wish + right_flat * SIDE_SPEED if keys[SDL::SCANCODE_D]
+        wish = wish - right_flat * SIDE_SPEED if keys[SDL::SCANCODE_A]
+        wish = wish + Math::Vec3.new(0.0, 0.0, UP_SPEED) if keys[SDL::SCANCODE_SPACE]
+        wish = wish - Math::Vec3.new(0.0, 0.0, UP_SPEED) if keys[SDL::SCANCODE_C]
 
-        @position = @position + wish * (MAX_SPEED * dt)
+        wish_len = wish.length
+        if wish_len > MAX_SPEED
+          wish = wish * (MAX_SPEED / wish_len)
+        end
+
+        @position = @position + wish * dt
       end
     end
   end

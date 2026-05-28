@@ -1245,6 +1245,7 @@ module Quake
       def setup_toggle_light(ent)
         return if ent.style < 32
 
+        ent.instance_variable_set(:@use, :light_use)
         ent.lightstyle = (ent.spawnflags & 1) != 0 ? "a" : "m"
       end
 

@@ -2572,12 +2572,14 @@ class BrushEntitiesTest < Minitest::Test
 
     assert_equal 0, light.spawnflags
     assert_equal "m", light.lightstyle
+    assert_equal :light_use, light.instance_variable_get(:@use)
     refute light.instance_variable_get(:@triggered)
 
     brush.use_targets(relay, activator: relay)
 
     assert_equal 1, light.spawnflags
     assert_equal "a", light.lightstyle
+    assert_equal :light_use, light.instance_variable_get(:@use)
   end
 
   def test_targeted_light_below_style_32_does_not_toggle_like_quake

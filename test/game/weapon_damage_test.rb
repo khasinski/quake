@@ -751,7 +751,10 @@ class WeaponDamageTest < Minitest::Test
 
     assert_equal "a", off.lightstyle
     assert_equal "m", on.lightstyle
+    assert_equal :light_use, off.instance_variable_get(:@use)
+    assert_equal :light_use, on.instance_variable_get(:@use)
     assert_nil static_style.lightstyle
+    assert_nil static_style.instance_variable_get(:@use)
   end
 
   def test_air_bubbles_removes_itself_on_spawn_like_quake

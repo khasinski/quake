@@ -146,6 +146,7 @@ module Quake
               type: defn[:type],
               entity: ent,
               sound: pickup_sound(defn, ent),
+              extra_sounds: ent.instance_variable_get(:@extra_pickup_sounds),
               use_targets: !leaves_item
             }
           end
@@ -557,6 +558,7 @@ module Quake
         ps.add_powerup(:pentagram, game_time: game_time, finish_time: finish_time)
         ps.add_powerup(:quad, game_time: game_time, finish_time: finish_time)
         ps.ammo[:cells] = 0
+        ent.instance_variable_set(:@extra_pickup_sounds, ["boss1/sight1.wav"])
         true
       end
 

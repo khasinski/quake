@@ -1295,6 +1295,7 @@ class ItemPickupsTest < Minitest::Test
     refute @ps.powerup_active?(:pentagram, game_time: 37.1)
     refute @ps.powerup_active?(:quad, game_time: 37.1)
     assert_equal 0, @ps.ammo[:cells]
+    assert_equal ["boss1/sight1.wav"], events[0][:extra_sounds]
   end
 
   def test_deathmatch_four_backpack_rejects_invincible_player_like_quake

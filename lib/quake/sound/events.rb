@@ -105,6 +105,7 @@ module Quake
         return unless @mixer&.loaded?
         sound = event[:sound] || PICKUP_SOUNDS[event[:type]]
         @mixer.play(sound) if sound
+        event[:extra_sounds]&.each { |extra| @mixer.play(extra) }
       end
 
       def on_door(action)

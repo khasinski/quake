@@ -350,6 +350,15 @@ class SoundEventsTest < Minitest::Test
     assert_equal ["items/damage.wav"], mixer.played
   end
 
+  def test_pickup_event_plays_quake_extra_sounds_after_primary_sound
+    mixer = FakeMixer.new
+    events = Quake::Sound::Events.new(mixer)
+
+    events.on_pickup({ type: :backpack, sound: "weapons/lock4.wav", extra_sounds: ["boss1/sight1.wav"] })
+
+    assert_equal ["weapons/lock4.wav", "boss1/sight1.wav"], mixer.played
+  end
+
   class FakeMixer
     attr_reader :played
 

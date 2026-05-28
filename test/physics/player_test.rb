@@ -75,4 +75,14 @@ class PlayerTest < Minitest::Test
     assert_equal [Vec3.new(26.0, 20.0, 6.0), Vec3.new(26.0, 20.0, -28.0)], traced
     assert_equal Vec3.new(40.0, 0.0, 10.0), player.velocity
   end
+
+  def test_check_velocity_clamps_and_clears_nan_like_quake
+    player = Quake::Physics::Player.new(position: Vec3.new(Float::NAN, 5.0, 6.0))
+    player.velocity = Vec3.new(2500.0, -2501.0, Float::NAN)
+
+    player.send(:check_velocity)
+
+    assert_equal Vec3.new(0.0, 5.0, 6.0), player.position
+    assert_equal Vec3.new(2000.0, -2000.0, 0.0), player.velocity
+  end
 end

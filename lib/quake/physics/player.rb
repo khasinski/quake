@@ -15,6 +15,7 @@ module Quake
       EDGE_FRICTION = 2.0
       STOP_SPEED    = 100.0
       MAX_SPEED     = 320.0
+      MAX_VELOCITY  = 2000.0
       FORWARD_SPEED = 200.0
       BACK_SPEED    = 200.0
       SIDE_SPEED    = 350.0
@@ -71,6 +72,7 @@ module Quake
         end
 
         @brush_entities = brush_entities
+        check_velocity
         categorize_position(level)
 
         # Calculate wish direction from input
@@ -156,6 +158,29 @@ module Quake
         return [Math::Vec3::ORIGIN, 0.0] if len < 0.001
 
         [wish.normalize, MAX_SPEED]
+      end
+
+      def check_velocity
+        @position = Math::Vec3.new(
+          quake_checked_position_component(@position.x),
+          quake_checked_position_component(@position.y),
+          quake_checked_position_component(@position.z)
+        )
+        @velocity = Math::Vec3.new(
+          quake_checked_velocity_component(@velocity.x),
+          quake_checked_velocity_component(@velocity.y),
+          quake_checked_velocity_component(@velocity.z)
+        )
+      end
+
+      def quake_checked_position_component(value)
+        value.nan? ? 0.0 : value
+      end
+
+      def quake_checked_velocity_component(value)
+        return 0.0 if value.nan?
+
+        value.clamp(-MAX_VELOCITY, MAX_VELOCITY)
       end
 
       def apply_friction(dt, level)

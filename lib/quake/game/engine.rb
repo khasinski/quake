@@ -809,7 +809,7 @@ module Quake
         @attack_finished = @game_time + @player_state.current_weapon_cooldown
         play_lightning_start_sound
         @viewmodel&.play_attack(PlayerState::WEAPON_FIRE.dig(:lightning_gun, :animation_frames))
-        apply_radius_damage(@player.position, 35.0 * cells)
+        apply_radius_damage(@player.position, 35.0 * cells, inflictor: @player)
       end
 
       def play_weapon_fire_sound(event)

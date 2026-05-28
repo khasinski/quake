@@ -1753,6 +1753,8 @@ class WeaponDamageTest < Minitest::Test
     engine.send(:fire_weapon)
 
     assert_equal 0, player_state.ammo[:cells]
+    assert_equal 31, player_state.health
+    assert_in_delta(-552.0, engine.player.velocity.z, 0.001)
     assert_equal 50.0, target.health
     assert_in_delta 0.1, engine.instance_variable_get(:@attack_finished), 0.000001
   end

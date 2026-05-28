@@ -1446,6 +1446,7 @@ module Quake
 
       def damage_secret_door(ent, activator:)
         return false unless secret_door_shootable?(ent)
+        return false if ent.instance_variable_get(:@takedamage).to_i.zero?
 
         use_secret_door(ent, activator: activator || ent)
         true
@@ -1484,7 +1485,11 @@ module Quake
         ent.health = 10_000.0
         ent.message = nil
         use_targets(ent, activator: activator)
-        ent.instance_variable_set(:@shot_disabled, true) unless (ent.spawnflags & SECRET_NO_SHOOT) != 0
+        unless (ent.spawnflags & SECRET_NO_SHOOT) != 0
+          ent.instance_variable_set(:@shot_disabled, true)
+          ent.instance_variable_set(:@takedamage, 0)
+          ent.instance_variable_set(:@th_pain, :sub_null)
+        end
         calculate_secret_door_destinations(ent)
         start_secret_move(ent, :move1, ent.instance_variable_get(:@secret_dest1))
       end

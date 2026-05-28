@@ -78,7 +78,8 @@ module Quake
         8 => :super_nailgun,
         16 => :grenade_launcher,
         32 => :rocket_launcher,
-        64 => :lightning_gun
+        64 => :lightning_gun,
+        4096 => :axe
       }.freeze
       SUB_REGEN_SOUND = "items/itembk2.wav"
 

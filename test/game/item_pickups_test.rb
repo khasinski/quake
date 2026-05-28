@@ -725,6 +725,19 @@ class ItemPickupsTest < Minitest::Test
     assert_equal :super_nailgun, @ps.current_weapon
   end
 
+  def test_pickup_backpack_grants_quake_axe_item_bit
+    @ps.weapons_owned.delete(:axe)
+    ent = make_entity("item_backpack", Vec3.new(0.0, 0.0, 0.0))
+    ent.instance_variable_set(:@items, 4096)
+    ent.instance_variable_set(:@ammo_shells, 1)
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+
+    assert_includes @ps.weapons_owned, :axe
+    assert_equal :shotgun, @ps.current_weapon
+  end
+
   def test_pickup_backpack_caps_ammo_and_grants_quake_weapon_bit
     @ps.add_ammo(:shells, 75)
     ent = make_entity(

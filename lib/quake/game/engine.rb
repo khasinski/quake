@@ -361,7 +361,7 @@ module Quake
       LASER_LIFETIME = 5.0
       Projectile = Data.define(
         :kind, :position, :velocity, :damage, :damage_variance, :radius_damage, :explode_at,
-        :model, :movetype, :solid, :effects, :avelocity
+        :model, :movetype, :solid, :effects, :avelocity, :voided
       )
       WeaponSound = Data.define(:sound)
 
@@ -854,7 +854,8 @@ module Quake
           movetype: 9,
           solid: 2,
           effects: 0,
-          avelocity: Math::Vec3::ORIGIN
+          avelocity: Math::Vec3::ORIGIN,
+          voided: false
         )
       end
 
@@ -872,7 +873,8 @@ module Quake
           movetype: 9,
           solid: 2,
           effects: 0,
-          avelocity: Math::Vec3::ORIGIN
+          avelocity: Math::Vec3::ORIGIN,
+          voided: false
         )
       end
 
@@ -946,7 +948,8 @@ module Quake
           movetype: 10,
           solid: 2,
           effects: 0,
-          avelocity: Math::Vec3.new(300.0, 300.0, 300.0)
+          avelocity: Math::Vec3.new(300.0, 300.0, 300.0),
+          voided: false
         )
       end
 
@@ -1376,7 +1379,8 @@ module Quake
           movetype: laser ? 5 : 9,
           solid: 2,
           effects: laser ? 8 : 0,
-          avelocity: Math::Vec3::ORIGIN
+          avelocity: Math::Vec3::ORIGIN,
+          voided: false
         )
       end
 
@@ -1420,7 +1424,8 @@ module Quake
           movetype: 6,
           solid: 1,
           effects: 0,
-          avelocity: Math::Vec3::ORIGIN
+          avelocity: Math::Vec3::ORIGIN,
+          voided: false
         )
       end
 
@@ -1488,6 +1493,11 @@ module Quake
           velocity = projectile.velocity
           velocity += Math::Vec3.new(0.0, 0.0, -GRAVITY * dt) if toss_projectile?(projectile)
           desired = projectile.position + velocity * dt
+          if projectile.voided
+            next_projectiles << projectile.with(position: desired, velocity: velocity)
+            next
+          end
+
           trace = Physics::HullTrace.trace_world_and_entities(
             @level, projectile.position, desired, solid_brush, hull_num: 0
           )
@@ -1495,11 +1505,15 @@ module Quake
           distance = segment.length
           dir = distance.zero? ? Math::Vec3::ORIGIN : segment.normalize
           entity_hit = trace_damageable_entity(
-            projectile.position, dir, distance * trace.fraction,
-            ignore_solid_trigger: spike_projectile?(projectile)
+            projectile.position, dir, distance * trace.fraction
           )
           if entity_hit
             ent, hit_pos = entity_hit
+            if spike_projectile?(projectile) && ent.instance_variable_get(:@solid) == 1
+              next_projectiles << projectile.with(position: hit_pos, velocity: velocity, voided: true)
+              next
+            end
+
             if projectile.kind == :grenade && !grenade_explodes_on_touch?(ent)
               @sound_events&.on_grenade_bounce
               next_projectiles << projectile.with(position: hit_pos, velocity: velocity)
@@ -1541,7 +1555,8 @@ module Quake
             movetype: projectile.movetype,
             solid: projectile.solid,
             effects: projectile.effects,
-            avelocity: projectile.avelocity
+            avelocity: projectile.avelocity,
+            voided: projectile.voided
           )
         end
         @projectiles = next_projectiles

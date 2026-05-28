@@ -385,6 +385,7 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 9, projectile.movetype
     assert_equal 2, projectile.solid
     assert_equal Vec3::ORIGIN, projectile.avelocity
+    refute projectile.voided
   end
 
   def test_nailgun_spike_projectile_damages_entity_with_quake_damage
@@ -476,6 +477,36 @@ class WeaponDamageTest < Minitest::Test
     projectile = engine.instance_variable_get(:@projectiles).first
     assert_equal :spike, projectile.kind
     assert_in_delta 10.0, projectile.position.x
+  end
+
+  def test_spike_projectile_voids_after_touching_quake_solid_trigger
+    engine = build_engine
+    trigger = Quake::Entity.new(
+      "classname" => "trigger_once",
+      "origin" => "40 0 0",
+      "health" => "10"
+    )
+    trigger.instance_variable_set(:@solid, 1)
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "100 0 0",
+      "health" => "30"
+    )
+    engine.instance_variable_set(:@entities, [trigger, target])
+
+    engine.send(:fire_spike, spike_event(:nailgun))
+    engine.send(:update_projectiles, 0.1)
+
+    assert_equal 10.0, trigger.health
+    assert_equal 30.0, target.health
+    projectile = engine.instance_variable_get(:@projectiles).first
+    assert_equal :spike, projectile.kind
+    assert projectile.voided
+
+    engine.send(:update_projectiles, 0.1)
+
+    assert_equal 30.0, target.health
+    refute_empty engine.instance_variable_get(:@projectiles)
   end
 
   def test_spike_projectile_expires_after_quake_lifetime_without_damage
@@ -627,7 +658,8 @@ class WeaponDamageTest < Minitest::Test
       movetype: 5,
       solid: 2,
       effects: 8,
-      avelocity: Vec3::ORIGIN
+      avelocity: Vec3::ORIGIN,
+      voided: false
     )
     engine.instance_variable_set(:@projectiles, [projectile])
 
@@ -659,7 +691,8 @@ class WeaponDamageTest < Minitest::Test
       movetype: 5,
       solid: 2,
       effects: 8,
-      avelocity: Vec3::ORIGIN
+      avelocity: Vec3::ORIGIN,
+      voided: false
     )
     engine.instance_variable_set(:@projectiles, [projectile])
 
@@ -686,7 +719,8 @@ class WeaponDamageTest < Minitest::Test
       movetype: 5,
       solid: 2,
       effects: 8,
-      avelocity: Vec3::ORIGIN
+      avelocity: Vec3::ORIGIN,
+      voided: false
     )
     engine.instance_variable_set(:@projectiles, [projectile])
 
@@ -922,7 +956,8 @@ class WeaponDamageTest < Minitest::Test
       movetype: 6,
       solid: 1,
       effects: 0,
-      avelocity: Vec3::ORIGIN
+      avelocity: Vec3::ORIGIN,
+      voided: false
     )
     engine.instance_variable_set(:@projectiles, [projectile])
 

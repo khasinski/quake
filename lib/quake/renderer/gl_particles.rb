@@ -35,9 +35,6 @@ module Quake
           p.y += p.vy * dt
           p.z += p.vz * dt
 
-          # Apply gravity
-          p.vz -= GRAVITY * p.gravity_scale * dt
-
           # Color ramp animation
           if p.ramp_type
             p.ramp += dt * ramp_rate(p.ramp_type)
@@ -53,6 +50,8 @@ module Quake
             p.g = color[1] / 255.0
             p.b = color[2] / 255.0
           end
+
+          update_velocity(p, dt)
 
           # Fade alpha
           p.a = (p.life * 2.0).clamp(0.0, 1.0)
@@ -167,6 +166,28 @@ module Quake
       end
 
       private
+
+      def update_velocity(p, dt)
+        grav = GRAVITY * 0.05 * dt
+        dvel = 4.0 * dt
+
+        case p.ramp_type
+        when :fire
+          p.vz += grav
+        when :explosion
+          p.vx += p.vx * dvel
+          p.vy += p.vy * dvel
+          p.vz += p.vz * dvel
+          p.vz -= grav
+        when :explosion2
+          p.vx -= p.vx * dt
+          p.vy -= p.vy * dt
+          p.vz -= p.vz * dt
+          p.vz -= grav
+        else
+          p.vz -= GRAVITY * p.gravity_scale * dt
+        end
+      end
 
       def ramp_for_type(type)
         case type

@@ -86,4 +86,34 @@ class GLParticlesTest < Minitest::Test
     assert_in_delta expected, particle.g
     assert_in_delta expected, particle.b
   end
+
+  def test_explosion_particles_expand_velocity_like_quake
+    particles = Quake::Renderer::GLParticles.new(@palette)
+    particle = Quake::Renderer::GLParticles::Particle.new(
+      0.0, 0.0, 0.0, 10.0, -5.0, 20.0,
+      0.0, 0.0, 0.0, 1.0,
+      1.0, 0.0, :explosion, 0.0
+    )
+    particles.instance_variable_get(:@particles) << particle
+
+    particles.update(0.25)
+
+    assert_in_delta 20.0, particle.vx
+    assert_in_delta(-10.0, particle.vy)
+    assert_in_delta 30.0, particle.vz
+  end
+
+  def test_fire_particles_float_up_like_quake
+    particles = Quake::Renderer::GLParticles.new(@palette)
+    particle = Quake::Renderer::GLParticles::Particle.new(
+      0.0, 0.0, 0.0, 0.0, 0.0, 20.0,
+      0.0, 0.0, 0.0, 1.0,
+      1.0, 0.0, :fire, 0.0
+    )
+    particles.instance_variable_get(:@particles) << particle
+
+    particles.update(0.25)
+
+    assert_in_delta 30.0, particle.vz
+  end
 end

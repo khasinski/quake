@@ -546,6 +546,7 @@ class ItemPickupsTest < Minitest::Test
   def test_recovered_powerup_uses_quake_cnt_finish_time
     ent = make_entity("item_artifact_super_damage", Vec3.new(0.0, 0.0, 0.0))
     ent.instance_variable_set(:@cnt, 18.0)
+    ent.instance_variable_set(:@touch, :q_touch)
     pickups = Quake::Game::ItemPickups.new([ent])
 
     pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 12.5)
@@ -553,9 +554,21 @@ class ItemPickupsTest < Minitest::Test
     assert_equal 18.0, @ps.powerup_finished[:quad]
   end
 
+  def test_normal_powerup_touch_ignores_quake_cnt_field
+    ent = make_entity("item_artifact_super_damage", Vec3.new(0.0, 0.0, 0.0))
+    ent.instance_variable_set(:@cnt, 18.0)
+    ent.instance_variable_set(:@touch, :powerup_touch)
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 12.5)
+
+    assert_equal 42.5, @ps.powerup_finished[:quad]
+  end
+
   def test_recovered_powerup_keeps_quake_sub_remove_instead_of_regen
     ent = make_entity("item_artifact_invisibility", Vec3.new(0.0, 0.0, 0.0))
     ent.instance_variable_set(:@cnt, 18.0)
+    ent.instance_variable_set(:@touch, :r_touch)
     ent.instance_variable_set(:@think, :sub_remove)
     ent.think_time = 18.0
     pickups = Quake::Game::ItemPickups.new([ent])

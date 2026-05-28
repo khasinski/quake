@@ -279,7 +279,7 @@ module Quake
                          game_time: game_time)
 
         when :powerup
-          ps.add_powerup(powerup_type(defn, ent), game_time: game_time, finish_time: powerup_finish_time(ent))
+          ps.add_powerup(powerup_type(defn, ent), game_time: game_time, finish_time: recovered_powerup_finish_time(ent))
 
         when :key
           ps.add_key(key_type(defn, ent))
@@ -347,10 +347,19 @@ module Quake
         cnt&.positive? ? cnt : nil
       end
 
+      def recovered_powerup_finish_time(ent)
+        dropped_powerup_touch?(ent) ? powerup_finish_time(ent) : nil
+      end
+
       def dropped_powerup?(ent, defn)
         defn[:type] == :powerup &&
+          dropped_powerup_touch?(ent) &&
           ent.instance_variable_get(:@think) == :sub_remove &&
           powerup_finish_time(ent)
+      end
+
+      def dropped_powerup_touch?(ent)
+        %i[q_touch r_touch].include?(ent.instance_variable_get(:@touch))
       end
 
       def health_pickup_fields(defn, ent)

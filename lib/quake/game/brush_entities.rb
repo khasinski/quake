@@ -611,16 +611,8 @@ module Quake
         apply_train_noise(ent)
         ent.instance_variable_set(:@train_mins, model.mins)
         ent.classname = "train"
-
-        first = @target_map[ent.target]&.first
-        unless first
-          start_train_next(ent) unless ent.targetname
-          return
-        end
-
-        ent.position = first.position - model.mins
-        ent.target = first.target
-        start_train_next(ent) unless ent.targetname
+        ent.think_time = 0.1
+        ent.instance_variable_set(:@think, :func_train_find)
       end
 
       def setup_teleport_train(ent)
@@ -635,16 +627,9 @@ module Quake
         ent.instance_variable_set(:@noise1, "misc/null.wav")
         ent.instance_variable_set(:@avelocity, Math::Vec3.new(100.0, 200.0, 300.0))
         ent.properties["model"] = "progs/teleport.mdl"
-
-        first = @target_map[ent.target]&.first
-        unless first
-          start_train_next(ent) unless ent.targetname
-          return
-        end
-
-        ent.position = first.position
-        ent.target = first.target
-        start_train_next(ent) unless ent.targetname
+        ent.instance_variable_set(:@train_mins, Math::Vec3::ORIGIN)
+        ent.think_time = 0.1
+        ent.instance_variable_set(:@think, :func_train_find)
       end
 
       def link_doors
@@ -971,6 +956,8 @@ module Quake
         cooldown = ent.instance_variable_get(:@blocked_cooldown).to_f
         ent.instance_variable_set(:@blocked_cooldown, [cooldown - dt, 0.0].max) if cooldown.positive?
 
+        return if update_train_start_think(ent, dt)
+
         if ent.state == STATE_IDLE && ent.instance_variable_get(:@triggered)
           ent.instance_variable_set(:@triggered, false)
           start_train_next(ent)
@@ -1006,8 +993,43 @@ module Quake
         mins = ent.instance_variable_get(:@train_mins) || Math::Vec3::ORIGIN
         ent.instance_variable_set(:@open_pos, target.position - mins)
         ent.instance_variable_set(:@move_fraction, 0.0)
+        ent.instance_variable_set(:@think, nil)
+        ent.think_time = 0.0
         play_brush_noise(ent, :@noise1)
         ent.state = STATE_OPENING
+      end
+
+      def update_train_start_think(ent, dt)
+        think = ent.instance_variable_get(:@think)
+        return false unless %i[func_train_find train_next].include?(think)
+        return false if think == :func_train_find && ent.instance_variable_get(:@train_found)
+
+        ent.think_time -= dt
+        return true if ent.think_time.positive?
+
+        if think == :func_train_find
+          train_find(ent)
+        else
+          start_train_next(ent)
+        end
+        true
+      end
+
+      def train_find(ent)
+        target = @target_map[ent.target]&.first
+        if target
+          mins = ent.instance_variable_get(:@train_mins) || Math::Vec3::ORIGIN
+          ent.position = target.position - mins
+          ent.target = target.target
+        else
+          ent.target = nil
+        end
+        ent.instance_variable_set(:@train_found, true)
+
+        return if ent.targetname
+
+        ent.think_time = 0.1
+        ent.instance_variable_set(:@think, :train_next)
       end
 
       def move_toward(ent, target, dt)

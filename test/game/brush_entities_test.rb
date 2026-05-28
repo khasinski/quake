@@ -2008,7 +2008,7 @@ class BrushEntitiesTest < Minitest::Test
     assert_vec3 Vec3.new(0.0, 0.0, 72.0), plat.position
   end
 
-  def test_train_spawns_at_first_path_corner_and_starts_if_untargeted
+  def test_train_uses_quake_delayed_find_before_starting_if_untargeted
     train = entity(
       "classname" => "func_train",
       "model" => "*1",
@@ -2027,12 +2027,12 @@ class BrushEntitiesTest < Minitest::Test
       "origin" => "200 0 0"
     )
 
-    Quake::Game::BrushEntities.new(
+    brush = Quake::Game::BrushEntities.new(
       [train, corner1, corner2], level_with_model(size: Vec3.new(16.0, 16.0, 16.0)),
       target_map([train, corner1, corner2])
     )
 
-    assert_vec3 Vec3.new(100.0, 0.0, 0.0), train.position
+    assert_vec3 Vec3::ORIGIN, train.position
     assert_equal "train", train.classname
     assert_equal 4, train.instance_variable_get(:@solid)
     assert_equal 7, train.instance_variable_get(:@movetype)
@@ -2040,6 +2040,20 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal :train_blocked, train.instance_variable_get(:@blocked)
     assert_equal :train_use, train.instance_variable_get(:@use)
     assert_equal "corner1", train.target
+    assert_equal :idle, train.state
+    assert_equal :func_train_find, train.instance_variable_get(:@think)
+    assert_in_delta 0.1, train.think_time
+
+    brush.update(0.1, Vec3::ORIGIN)
+
+    assert_vec3 Vec3.new(100.0, 0.0, 0.0), train.position
+    assert_equal "corner2", train.target
+    assert_equal :idle, train.state
+    assert_equal :train_next, train.instance_variable_get(:@think)
+    assert_in_delta 0.1, train.think_time
+
+    brush.update(0.1, Vec3::ORIGIN)
+
     assert_equal :opening, train.state
     assert_vec3 Vec3.new(200.0, 0.0, 0.0), train.instance_variable_get(:@open_pos)
   end
@@ -2100,6 +2114,7 @@ class BrushEntitiesTest < Minitest::Test
       target_map([relay, train, corner1, corner2]), sound_events: sound_events
     )
 
+    brush.update(0.1, Vec3::ORIGIN)
     brush.use_targets(relay, activator: relay)
     brush.update(1.0, Vec3::ORIGIN)
     brush.update(2.0, Vec3::ORIGIN)
@@ -2166,12 +2181,13 @@ class BrushEntitiesTest < Minitest::Test
       "origin" => "100 0 0"
     )
 
-    error = assert_raises(RuntimeError) do
-      Quake::Game::BrushEntities.new(
-        [train, corner1], level_with_model(size: Vec3.new(16.0, 16.0, 16.0)),
-        target_map([train, corner1])
-      )
-    end
+    brush = Quake::Game::BrushEntities.new(
+      [train, corner1], level_with_model(size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([train, corner1])
+    )
+
+    brush.update(0.1, Vec3::ORIGIN)
+    error = assert_raises(RuntimeError) { brush.update(0.1, Vec3::ORIGIN) }
 
     assert_equal "train_next: no next target", error.message
   end
@@ -2183,11 +2199,12 @@ class BrushEntitiesTest < Minitest::Test
       "target" => "missing_corner"
     )
 
-    error = assert_raises(RuntimeError) do
-      Quake::Game::BrushEntities.new(
-        [train], level_with_model(size: Vec3.new(16.0, 16.0, 16.0)), {}
-      )
-    end
+    brush = Quake::Game::BrushEntities.new(
+      [train], level_with_model(size: Vec3.new(16.0, 16.0, 16.0)), {}
+    )
+
+    brush.update(0.1, Vec3::ORIGIN)
+    error = assert_raises(RuntimeError) { brush.update(0.1, Vec3::ORIGIN) }
 
     assert_equal "train_next: no next target", error.message
   end
@@ -2198,11 +2215,12 @@ class BrushEntitiesTest < Minitest::Test
       "target" => "missing_corner"
     )
 
-    error = assert_raises(RuntimeError) do
-      Quake::Game::BrushEntities.new(
-        [train], level_with_model(size: Vec3.new(16.0, 16.0, 16.0)), {}
-      )
-    end
+    brush = Quake::Game::BrushEntities.new(
+      [train], level_with_model(size: Vec3.new(16.0, 16.0, 16.0)), {}
+    )
+
+    brush.update(0.1, Vec3::ORIGIN)
+    error = assert_raises(RuntimeError) { brush.update(0.1, Vec3::ORIGIN) }
 
     assert_equal "train_next: no next target", error.message
   end
@@ -2233,6 +2251,7 @@ class BrushEntitiesTest < Minitest::Test
 
     brush.update(0.1, Vec3::ORIGIN)
     assert_equal :idle, train.state
+    assert_vec3 Vec3.new(100.0, 0.0, 0.0), train.position
 
     train.instance_variable_set(:@triggered, true)
     brush.update(0.1, Vec3::ORIGIN)
@@ -2241,7 +2260,7 @@ class BrushEntitiesTest < Minitest::Test
     assert_vec3 Vec3.new(200.0, 0.0, 0.0), train.instance_variable_get(:@open_pos)
   end
 
-  def test_targeted_train_use_starts_immediately_like_quake_train_use
+  def test_targeted_train_use_before_find_moves_to_first_corner_like_quake_train_use
     relay = entity("classname" => "trigger_relay", "target" => "train1")
     train = entity(
       "classname" => "func_train",
@@ -2270,7 +2289,7 @@ class BrushEntitiesTest < Minitest::Test
 
     assert_equal :opening, train.state
     refute train.instance_variable_get(:@triggered)
-    assert_vec3 Vec3.new(200.0, 0.0, 0.0), train.instance_variable_get(:@open_pos)
+    assert_vec3 Vec3.new(100.0, 0.0, 0.0), train.instance_variable_get(:@open_pos)
   end
 
   def test_moving_train_repeated_use_is_ignored_like_quake_train_use
@@ -2299,6 +2318,7 @@ class BrushEntitiesTest < Minitest::Test
       target_map([relay, train, corner1, corner2])
     )
 
+    brush.update(0.1, Vec3::ORIGIN)
     brush.use_targets(relay, activator: relay)
     brush.update(0.25, Vec3::ORIGIN)
     assert_vec3 Vec3.new(25.0, 0.0, 0.0), train.position
@@ -2338,6 +2358,8 @@ class BrushEntitiesTest < Minitest::Test
       target_map([train, corner1, corner2])
     )
 
+    brush.update(0.1, Vec3::ORIGIN)
+    brush.update(0.1, Vec3::ORIGIN)
     brush.update(1.0, Vec3::ORIGIN)
 
     assert_equal :open, train.state
@@ -2368,6 +2390,8 @@ class BrushEntitiesTest < Minitest::Test
       target_map([train, corner1, corner2])
     )
 
+    brush.update(0.1, Vec3::ORIGIN)
+    brush.update(0.1, Vec3::ORIGIN)
     brush.update(1.0, Vec3::ORIGIN)
 
     assert_equal :open, train.state
@@ -2408,6 +2432,8 @@ class BrushEntitiesTest < Minitest::Test
       target_map([train, corner1, corner2])
     )
 
+    brush.update(0.1, Vec3::ORIGIN)
+    brush.update(0.1, Vec3::ORIGIN)
     brush.update(1.0, Vec3::ORIGIN)
 
     assert_equal :open, train.state
@@ -2445,6 +2471,8 @@ class BrushEntitiesTest < Minitest::Test
       target_map([train, corner1, corner2])
     )
 
+    brush.update(0.1, Vec3::ORIGIN)
+    brush.update(0.1, Vec3::ORIGIN)
     brush.update(0.1, Vec3.new(32.0, 32.0, 32.0), player_state: player_state)
 
     assert_equal 98, player_state.health
@@ -2475,19 +2503,25 @@ class BrushEntitiesTest < Minitest::Test
       target_map([train, corner1, corner2])
     )
 
-    assert_vec3 Vec3.new(100.0, 0.0, 0.0), train.position
+    assert_vec3 Vec3::ORIGIN, train.position
     assert_equal 0, train.instance_variable_get(:@solid)
     assert_equal 7, train.instance_variable_get(:@movetype)
     assert_equal 1, train.instance_variable_get(:@cnt)
     assert_equal :train_blocked, train.instance_variable_get(:@blocked)
     assert_equal :train_use, train.instance_variable_get(:@use)
-    assert_equal :opening, train.state
-    assert_vec3 Vec3.new(200.0, 0.0, 0.0), train.instance_variable_get(:@open_pos)
+    assert_equal :idle, train.state
+    assert_equal :func_train_find, train.instance_variable_get(:@think)
     assert_vec3 Vec3.new(100.0, 200.0, 300.0), train.instance_variable_get(:@avelocity)
     assert_equal "progs/teleport.mdl", train["model"]
     assert_equal ["misc/null.wav", "misc/null.wav"],
                  [train.instance_variable_get(:@noise), train.instance_variable_get(:@noise1)]
 
+    brush.update(0.1, Vec3::ORIGIN)
+
+    assert_vec3 Vec3.new(100.0, 0.0, 0.0), train.position
+    assert_equal :train_next, train.instance_variable_get(:@think)
+
+    brush.update(0.1, Vec3::ORIGIN)
     brush.update(1.0, Vec3::ORIGIN)
 
     assert_vec3 Vec3.new(200.0, 0.0, 0.0), train.position
@@ -2531,6 +2565,7 @@ class BrushEntitiesTest < Minitest::Test
 
     brush.update(0.1, Vec3::ORIGIN)
     assert_equal :idle, train.state
+    assert_vec3 Vec3.new(100.0, 0.0, 0.0), train.position
 
     train.instance_variable_set(:@triggered, true)
     brush.update(0.1, Vec3::ORIGIN)

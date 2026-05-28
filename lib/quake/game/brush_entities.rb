@@ -1683,8 +1683,12 @@ module Quake
             next
           end
 
-          trigger_linked_doors(ent, activator: activator)
+          trigger_linked_doors(ent, activator: activator) if target_activated_brush?(ent)
         end
+      end
+
+      def target_activated_brush?(ent)
+        regular_door?(ent) || secret_door?(ent) || ent.classname == "plat" || ent.classname == "func_plat"
       end
 
       def train_entity?(ent)

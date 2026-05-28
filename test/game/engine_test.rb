@@ -175,19 +175,19 @@ class EngineTest < Minitest::Test
     engine = Quake::Game::Engine.allocate
     item = Quake::Entity.new(
       "classname" => "item_health",
-      "target" => "relay"
+      "target" => "counter"
     )
-    target = Quake::Entity.new(
-      "classname" => "info_notnull",
-      "targetname" => "relay"
+    counter = Quake::Entity.new(
+      "classname" => "trigger_counter",
+      "targetname" => "counter"
     )
-    entities = [item, target]
+    entities = [item, counter]
     brush_game = Quake::Game::BrushEntities.new(entities, nil, Quake::EntityParser.build_target_map(entities))
     engine.instance_variable_set(:@brush_game, brush_game)
 
     engine.send(:process_item_pickup_targets, { entity: item })
 
-    assert target.instance_variable_get(:@triggered)
+    assert_equal 1, counter.count
   end
 
   def test_backpack_pickup_does_not_fire_targets_like_quake

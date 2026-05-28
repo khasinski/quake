@@ -968,13 +968,13 @@ class BrushEntitiesTest < Minitest::Test
       "target" => "relay",
       "message" => "You found a secret"
     )
-    target = entity(
-      "classname" => "info_notnull",
+    counter = entity(
+      "classname" => "trigger_counter",
       "targetname" => "relay"
     )
     brush = Quake::Game::BrushEntities.new(
-      [door, target], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)),
-      target_map([door, target])
+      [door, counter], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)),
+      target_map([door, counter])
     )
 
     door.instance_variable_set(:@triggered, true)
@@ -982,7 +982,7 @@ class BrushEntitiesTest < Minitest::Test
 
     assert_nil door.message
     assert_equal :opening, door.state
-    assert target.instance_variable_get(:@triggered)
+    assert_equal 1, counter.count
   end
 
   def test_secret_door_touch_prints_quake_message_without_opening
@@ -3218,6 +3218,26 @@ class BrushEntitiesTest < Minitest::Test
     refute trigger.removed?
   end
 
+  def test_use_targets_ignores_target_without_quake_use_function
+    trigger = entity(
+      "classname" => "trigger_relay",
+      "target" => "inert"
+    )
+    inert = entity(
+      "classname" => "info_notnull",
+      "targetname" => "inert"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [trigger, inert], level_with_models(1, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger, inert])
+    )
+
+    brush.use_targets(trigger, activator: trigger)
+
+    refute inert.instance_variable_get(:@triggered)
+    refute inert.removed?
+  end
+
   def test_trigger_relay_records_quake_sub_use_targets_callback
     relay = entity(
       "classname" => "trigger_relay",
@@ -3559,7 +3579,7 @@ class BrushEntitiesTest < Minitest::Test
 
     assert_equal 0, light.spawnflags
     assert_nil light.lightstyle
-    assert light.instance_variable_get(:@triggered)
+    refute light.instance_variable_get(:@triggered)
   end
 
   def test_episode_gate_removed_until_matching_quake_serverflag_is_set

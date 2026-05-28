@@ -11,6 +11,7 @@ module Quake
 
       # Quake constants
       GRAVITY       = 800.0    # units/sec^2
+      STOP_EPSILON  = 0.1
       FRICTION      = 4.0
       EDGE_FRICTION = 2.0
       STOP_SPEED    = 100.0
@@ -381,17 +382,25 @@ module Quake
         normal = trace_result.plane_normal
         return unless normal
 
-        backoff = @velocity.dot(normal)
-        @velocity = Math::Vec3.new(
-          @velocity.x - normal.x * backoff,
-          @velocity.y - normal.y * backoff,
-          @velocity.z - normal.z * backoff
-        )
+        @velocity = clip_velocity(@velocity, normal)
 
         remaining = @velocity * (dt * (1.0 - trace_result.fraction))
         desired = @position + remaining
         result = trace_move(level, @position, desired)
         @position = result.end_pos
+      end
+
+      def clip_velocity(velocity, normal)
+        backoff = velocity.dot(normal)
+        Math::Vec3.new(
+          stop_epsilon_component(velocity.x - normal.x * backoff),
+          stop_epsilon_component(velocity.y - normal.y * backoff),
+          stop_epsilon_component(velocity.z - normal.z * backoff)
+        )
+      end
+
+      def stop_epsilon_component(value)
+        value > -STOP_EPSILON && value < STOP_EPSILON ? 0.0 : value
       end
 
       def noclip_move(dt, keys)

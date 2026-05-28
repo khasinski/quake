@@ -85,4 +85,37 @@ class PlayerTest < Minitest::Test
     assert_equal Vec3.new(0.0, 5.0, 6.0), player.position
     assert_equal Vec3.new(2000.0, -2000.0, 0.0), player.velocity
   end
+
+  def test_wall_slide_zeros_tiny_components_like_quake_clipvelocity
+    player = Quake::Physics::Player.new(position: Vec3::ORIGIN)
+    player.velocity = Vec3.new(100.0, 0.05, 0.0)
+    level = Object.new
+    hit = Quake::Physics::TraceResult.new(
+      all_solid: false,
+      start_solid: false,
+      in_open: true,
+      in_water: false,
+      fraction: 0.5,
+      end_pos: Vec3::ORIGIN,
+      plane_normal: Vec3.new(1.0, 0.0, 0.0),
+      plane_dist: nil
+    )
+    clear = Quake::Physics::TraceResult.new(
+      all_solid: false,
+      start_solid: false,
+      in_open: true,
+      in_water: false,
+      fraction: 1.0,
+      end_pos: Vec3::ORIGIN,
+      plane_normal: nil,
+      plane_dist: nil
+    )
+
+    Quake::Physics::HullTrace.stub(:trace_world_and_entities, clear) do
+      player.send(:slide_along_wall, hit, 0.1, level)
+    end
+
+    assert_equal Vec3::ORIGIN, player.velocity
+    assert_equal Vec3::ORIGIN, player.position
+  end
 end

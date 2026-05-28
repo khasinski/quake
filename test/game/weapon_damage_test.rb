@@ -1059,6 +1059,24 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 20.0, target.health
   end
 
+  def test_lightning_blood_effect_matches_quake_temp_entity_count
+    engine = build_engine
+    particles = FakeParticles.new
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "100 0 0",
+      "health" => "50"
+    )
+    engine.instance_variable_set(:@particles, particles)
+    engine.instance_variable_set(:@entities, [target])
+
+    engine.send(:fire_lightning, lightning_event)
+
+    assert_equal 1, particles.bloods.size
+    assert_vec3_in_delta Vec3.new(84.0, 0.0, 2.225), particles.bloods.first.fetch(:position), 0.001
+    assert_equal 1, particles.bloods.first.fetch(:count)
+  end
+
   def test_lightning_side_trace_damages_entity
     engine = build_engine
     engine.player.instance_variable_set(:@yaw, 90.0)

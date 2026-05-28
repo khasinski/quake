@@ -860,7 +860,7 @@ module Quake
           ent, hit_pos = hit
           damage_entity(ent, player_damage(damage))
           hit_entities << ent
-          @particles&.blood(hit_pos, count: damage)
+          @particles&.blood(hit_pos, count: 1)
         end
       end
 

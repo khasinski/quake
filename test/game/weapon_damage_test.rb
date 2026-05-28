@@ -238,6 +238,52 @@ class WeaponDamageTest < Minitest::Test
     end
   end
 
+  def test_explobox_spawn_drops_to_floor_like_quake
+    engine = build_engine
+    box = Quake::Entity.new("classname" => "misc_explobox", "origin" => "10 20 64")
+    engine.instance_variable_set(:@entities, [box])
+    trace = Quake::Physics::TraceResult.new(
+      all_solid: false,
+      start_solid: false,
+      in_open: true,
+      in_water: false,
+      fraction: 0.25,
+      end_pos: Vec3.new(10.0, 20.0, 12.0),
+      plane_normal: nil,
+      plane_dist: nil
+    )
+
+    Quake::Physics::HullTrace.stub(:trace_world_and_entities, trace) do
+      engine.send(:setup_misc_entities)
+    end
+
+    assert_equal Vec3.new(10.0, 20.0, 12.0), box.position
+    assert_equal Quake::Game::Engine::FL_ONGROUND, box.flags & Quake::Game::Engine::FL_ONGROUND
+    refute box.removed?
+  end
+
+  def test_explobox_spawn_removes_when_quake_floor_drop_exceeds_limit
+    engine = build_engine
+    box = Quake::Entity.new("classname" => "misc_explobox", "origin" => "10 20 300")
+    engine.instance_variable_set(:@entities, [box])
+    trace = Quake::Physics::TraceResult.new(
+      all_solid: false,
+      start_solid: false,
+      in_open: true,
+      in_water: false,
+      fraction: 0.99,
+      end_pos: Vec3.new(10.0, 20.0, 50.0),
+      plane_normal: nil,
+      plane_dist: nil
+    )
+
+    Quake::Physics::HullTrace.stub(:trace_world_and_entities, trace) do
+      engine.send(:setup_misc_entities)
+    end
+
+    assert box.removed?
+  end
+
   def test_radius_damage_uses_quake_bbox_center_for_explobox
     engine = build_engine
     box = Quake::Entity.new(

@@ -1612,17 +1612,24 @@ module Quake
       def drop_item_to_floor(ent)
         return true unless @level
 
-        start_pos = ent.position
-        end_pos = start_pos + Math::Vec3.new(0.0, 0.0, -256.0)
-        trace = Physics::HullTrace.trace_world_and_entities(@level, start_pos, end_pos, @entities)
-        if trace.fraction == 1.0 || trace.all_solid
+        floor = trace_entity_floor(ent)
+        unless floor
           ent.instance_variable_set(:@removed, true)
           return false
         end
 
-        ent.position = trace.end_pos
+        ent.position = floor
         ent.flags |= FL_ONGROUND
         true
+      end
+
+      def trace_entity_floor(ent)
+        start_pos = ent.position
+        end_pos = start_pos + Math::Vec3.new(0.0, 0.0, -256.0)
+        trace = Physics::HullTrace.trace_world_and_entities(@level, start_pos, end_pos, @entities)
+        return nil if trace.fraction == 1.0 || trace.all_solid
+
+        trace.end_pos
       end
 
       def setup_key_item(ent)
@@ -1828,8 +1835,20 @@ module Quake
         ent.instance_variable_set(:@maxs, Math::Vec3.new(32.0, 32.0, height))
         unless ent.instance_variable_get(:@explobox_setup)
           ent.position += Math::Vec3.new(0.0, 0.0, 2.0)
+          drop_explobox_to_floor(ent)
           ent.instance_variable_set(:@explobox_setup, true)
         end
+      end
+
+      def drop_explobox_to_floor(ent)
+        return unless @level
+
+        old_z = ent.position.z
+        if (floor = trace_entity_floor(ent))
+          ent.position = floor
+          ent.flags |= FL_ONGROUND
+        end
+        ent.instance_variable_set(:@removed, true) if old_z - ent.position.z > 250.0
       end
 
       def setup_viewthing(ent)

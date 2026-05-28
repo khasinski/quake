@@ -1536,8 +1536,9 @@ class EngineTest < Minitest::Test
 
   def test_player_gib_sound_matches_quake_overkill_threshold
     engine = Quake::Game::Engine.allocate
-    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3.new(10.0, 20.0, 30.0))
     player.water_level = 3
+    player.velocity = Quake::Math::Vec3.new(1.0, 2.0, 5.0)
     player_state = Quake::Game::PlayerState.new
     sound_events = FakeSoundEvents.new
     engine.instance_variable_set(:@player, player)
@@ -1552,6 +1553,17 @@ class EngineTest < Minitest::Test
     assert_equal Quake::Game::PlayerState::GIB_VIEW_OFFSET, player_state.view_offset
     assert_equal 0, player.instance_variable_get(:@solid)
     assert_equal 10, player.instance_variable_get(:@movetype)
+    assert_equal 0, player.instance_variable_get(:@takedamage)
+    assert_equal Quake::Math::Vec3.new(-16.0, -16.0, 0.0), player.instance_variable_get(:@mins)
+    assert_equal Quake::Math::Vec3.new(16.0, 16.0, 56.0), player.instance_variable_get(:@maxs)
+    assert_equal Quake::Math::Vec3.new(10.0, 20.0, 6.0), player.position
+    assert_in_delta 14.0, player.velocity.x, 0.001
+    assert_in_delta 14.0, player.velocity.y, 0.001
+    assert_in_delta 182.0, player.velocity.z, 0.001
+    avelocity = player.instance_variable_get(:@avelocity)
+    assert_in_delta 0.0, avelocity.x, 0.001
+    assert_in_delta 120.0, avelocity.y, 0.001
+    assert_in_delta 0.0, avelocity.z, 0.001
     assert_equal [:udeath], sound_events.player_events
   end
 

@@ -799,7 +799,7 @@ module Quake
         @player&.instance_variable_set(:@solid, SOLID_NOT)
         @player&.instance_variable_set(:@movetype, MOVETYPE_TOSS)
         @player.on_ground = false if @player
-        apply_player_gib_state if @player_state.health < -40
+        return apply_player_gib_state if @player_state.health < -40
         return unless @player && @player.velocity.z < 10.0
 
         @player.velocity = Math::Vec3.new(
@@ -813,6 +813,26 @@ module Quake
         @player_state.view_offset = PlayerState::GIB_VIEW_OFFSET
         @player_state.deadflag = PlayerState::DEAD_DEAD
         @player&.instance_variable_set(:@movetype, MOVETYPE_BOUNCE)
+        return unless @player
+
+        @player.instance_variable_set(:@takedamage, 0)
+        @player.instance_variable_set(:@mins, Math::Vec3.new(-16.0, -16.0, 0.0))
+        @player.instance_variable_set(:@maxs, Math::Vec3.new(16.0, 16.0, 56.0))
+        @player.instance_variable_set(:@avelocity, Math::Vec3.new(0.0, crandom * 600.0, 0.0))
+        @player.velocity = gib_velocity_for_damage(@player_state.health)
+        @player.position = @player.position - Math::Vec3.new(0.0, 0.0, 24.0)
+      end
+
+      def gib_velocity_for_damage(damage)
+        velocity = Math::Vec3.new(100.0 * crandom, 100.0 * crandom, 200.0 + 100.0 * rand)
+        scale = if damage > -50
+                  0.7
+                elsif damage > -200
+                  2.0
+                else
+                  10.0
+                end
+        velocity * scale
       end
 
       def check_powerup_warnings

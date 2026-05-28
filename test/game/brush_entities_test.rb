@@ -1042,6 +1042,48 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal 1, counter.count
   end
 
+  def test_secret_door_use_starts_immediately_like_quake
+    opener = entity("classname" => "trigger_relay", "target" => "secret")
+    door = entity(
+      "classname" => "func_door_secret",
+      "model" => "*1",
+      "targetname" => "secret"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [opener, door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)),
+      target_map([opener, door])
+    )
+
+    brush.use_targets(opener, activator: opener)
+
+    assert_equal :opening, door.state
+    refute door.instance_variable_get(:@triggered)
+  end
+
+  def test_secret_door_targets_keep_quake_activator_from_use
+    opener = entity("classname" => "trigger_relay", "target" => "secret")
+    door = entity(
+      "classname" => "func_door_secret",
+      "model" => "*1",
+      "targetname" => "secret",
+      "target" => "secret_message"
+    )
+    message = entity(
+      "classname" => "trigger_relay",
+      "targetname" => "secret_message",
+      "message" => "Secret opened"
+    )
+    player = entity("classname" => "player")
+    brush = Quake::Game::BrushEntities.new(
+      [opener, door, message], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)),
+      target_map([opener, door, message])
+    )
+
+    brush.use_targets(opener, activator: player)
+
+    assert_equal "Secret opened", player.instance_variable_get(:@centerprint)
+  end
+
   def test_secret_door_touch_prints_quake_message_without_opening
     door = entity(
       "classname" => "func_door_secret",

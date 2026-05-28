@@ -1688,6 +1688,11 @@ module Quake
             next
           end
 
+          if secret_door?(ent)
+            use_secret_door(ent, activator: activator)
+            next
+          end
+
           if train_entity?(ent)
             use_train(ent)
             next
@@ -1698,7 +1703,7 @@ module Quake
       end
 
       def target_activated_brush?(ent)
-        secret_door?(ent) || ent.classname == "plat" || ent.classname == "func_plat"
+        ent.classname == "plat" || ent.classname == "func_plat"
       end
 
       def use_door(ent, activator:)

@@ -405,12 +405,31 @@ module Quake
         normal = trace_result.plane_normal
         return unless normal
 
+        primal_velocity = @velocity
         @velocity = clip_velocity(@velocity, normal)
 
-        remaining = @velocity * (dt * (1.0 - trace_result.fraction))
-        desired = @position + remaining
-        result = trace_move(level, @position, desired)
-        @position = result.end_pos
+        time_left = dt * (1.0 - trace_result.fraction)
+        3.times do
+          break if @velocity == Math::Vec3::ORIGIN
+
+          desired = @position + @velocity * time_left
+          result = trace_move(level, @position, desired)
+
+          if result.all_solid
+            @velocity = Math::Vec3::ORIGIN
+            return
+          end
+
+          @position = result.end_pos if result.fraction.positive?
+          break if result.fraction == 1.0 || !result.plane_normal
+
+          time_left -= time_left * result.fraction
+          @velocity = clip_velocity(@velocity, result.plane_normal)
+          if @velocity.dot(primal_velocity) <= 0
+            @velocity = Math::Vec3::ORIGIN
+            return
+          end
+        end
       end
 
       def clip_velocity(velocity, normal)

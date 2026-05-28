@@ -184,6 +184,39 @@ class PlayerTest < Minitest::Test
     assert_equal Vec3::ORIGIN, player.position
   end
 
+  def test_wall_slide_clips_velocity_again_on_later_bump_like_quake_flymove
+    player = Quake::Physics::Player.new(position: Vec3::ORIGIN)
+    player.velocity = Vec3.new(100.0, 100.0, 0.0)
+    level = Object.new
+    first_hit = Quake::Physics::TraceResult.new(
+      all_solid: false,
+      start_solid: false,
+      in_open: true,
+      in_water: false,
+      fraction: 0.5,
+      end_pos: Vec3.new(5.0, 0.0, 0.0),
+      plane_normal: Vec3.new(1.0, 0.0, 0.0),
+      plane_dist: nil
+    )
+    second_hit = Quake::Physics::TraceResult.new(
+      all_solid: false,
+      start_solid: false,
+      in_open: true,
+      in_water: false,
+      fraction: 0.5,
+      end_pos: Vec3.new(5.0, 2.5, 0.0),
+      plane_normal: Vec3.new(0.0, 1.0, 0.0),
+      plane_dist: nil
+    )
+
+    Quake::Physics::HullTrace.stub(:trace_world_and_entities, second_hit) do
+      player.send(:slide_along_wall, first_hit, 0.1, level)
+    end
+
+    assert_equal Vec3.new(5.0, 2.5, 0.0), player.position
+    assert_equal Vec3::ORIGIN, player.velocity
+  end
+
   def test_walk_move_clears_velocity_when_trapped_in_solid_like_quake
     player = Quake::Physics::Player.new(position: Vec3.new(1.0, 2.0, 3.0))
     player.velocity = Vec3.new(10.0, 20.0, 30.0)
@@ -245,7 +278,7 @@ class PlayerTest < Minitest::Test
       player.send(:walk_move, 0.1, level)
     end
 
-    assert_equal 2, traces.length
+    assert_equal 1, traces.length
     assert_equal contact, player.position
     assert_equal Vec3::ORIGIN, player.velocity
   end

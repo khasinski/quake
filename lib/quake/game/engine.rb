@@ -2389,6 +2389,10 @@ module Quake
 
       def setup_ammo_item(ent)
         ammo = ammo_spawn_fields(ent)
+        if ammo.nil? && ent.classname == "item_weapon"
+          ent.instance_variable_set(:@touch, :ammo_touch)
+          return
+        end
         return unless ammo
 
         ent.properties["model"] = ammo[:model]

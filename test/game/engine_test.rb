@@ -706,6 +706,20 @@ class EngineTest < Minitest::Test
     assert_equal "rockets", shell_rocket_big.instance_variable_get(:@netname)
   end
 
+  def test_setup_misc_entities_keeps_unflagged_quake_legacy_item_weapon_touch
+    engine = Quake::Game::Engine.allocate
+    item = Quake::Entity.new("classname" => "item_weapon", "model" => "maps/stale.bsp")
+    engine.instance_variable_set(:@entities, [item])
+
+    engine.send(:setup_misc_entities)
+
+    assert_equal "maps/stale.bsp", item["model"]
+    assert_equal :ammo_touch, item.instance_variable_get(:@touch)
+    assert_nil item.instance_variable_get(:@weapon)
+    assert_nil item.instance_variable_get(:@aflag)
+    assert_nil item.instance_variable_get(:@netname)
+  end
+
   def test_setup_misc_entities_applies_quake_weapon_spawn_fields
     engine = Quake::Game::Engine.allocate
     weapons = {

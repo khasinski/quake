@@ -269,7 +269,9 @@ module Quake
 
         when :legacy_weapon_ammo
           ammo = legacy_weapon_ammo(ent)
-          ammo && ps.add_ammo(ammo[:type], ammo[:amount], auto_switch: true, water_level: water_level)
+          return true unless ammo
+
+          ps.add_ammo(ammo[:type], ammo[:amount], auto_switch: true, water_level: water_level)
 
         when :weapon
           ps.give_weapon(defn[:weapon],

@@ -425,6 +425,21 @@ class ItemPickupsTest < Minitest::Test
     assert_equal 25, @ps.ammo[:shells]
   end
 
+  def test_unflagged_legacy_item_weapon_picks_up_without_ammo_like_quake
+    ent = make_entity("item_weapon", Vec3.new(0.0, 0.0, 0.0))
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+
+    assert_equal 1, events.size
+    assert_equal :legacy_weapon_ammo, events[0][:type]
+    assert_equal "weapons/lock4.wav", events[0][:sound]
+    assert_equal({ shells: 25, nails: 0, rockets: 0, cells: 0 }, @ps.ammo)
+    assert pickups.picked_up?(ent)
+    assert_equal "", ent["model"]
+    assert_equal 0, ent.instance_variable_get(:@solid)
+  end
+
   def test_pickup_weapon
     ent = make_entity("weapon_nailgun", Vec3.new(0.0, 0.0, 0.0))
     pickups = Quake::Game::ItemPickups.new([ent])

@@ -607,6 +607,7 @@ class WeaponDamageTest < Minitest::Test
 
     assert_equal 21.0, target.health
     assert_same engine.player_state, target.instance_variable_get(:@enemy)
+    assert_equal "nail", target.instance_variable_get(:@deathtype)
     assert_equal 1, particles.bloods.first.fetch(:count)
     refute target.removed?
     assert_empty engine.instance_variable_get(:@projectiles)
@@ -677,6 +678,7 @@ class WeaponDamageTest < Minitest::Test
     engine.send(:update_projectiles, 0.1)
 
     assert_equal 12.0, target.health
+    assert_equal "supernail", target.instance_variable_get(:@deathtype)
     assert_equal 1, particles.bloods.first.fetch(:count)
     refute target.removed?
     assert_empty engine.instance_variable_get(:@projectiles)
@@ -992,6 +994,7 @@ class WeaponDamageTest < Minitest::Test
     engine.send(:update_projectiles, 0.2)
 
     assert_equal 15.0, target.health
+    assert_equal "laser", target.instance_variable_get(:@deathtype)
     assert_empty engine.instance_variable_get(:@projectiles)
   end
 
@@ -1405,6 +1408,8 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 58.0, splash.health
     assert_same engine.player_state, direct.instance_variable_get(:@enemy)
     assert_same engine.player_state, splash.instance_variable_get(:@enemy)
+    assert_equal "rocket", direct.instance_variable_get(:@deathtype)
+    assert_equal "rocket", splash.instance_variable_get(:@deathtype)
     assert_empty engine.instance_variable_get(:@projectiles)
   end
 
@@ -1822,6 +1827,7 @@ class WeaponDamageTest < Minitest::Test
 
     assert_equal 70.0, target.health
     assert_same engine.player_state, target.instance_variable_get(:@enemy)
+    assert_equal "grenade", target.instance_variable_get(:@deathtype)
     assert_empty engine.instance_variable_get(:@projectiles)
   end
 

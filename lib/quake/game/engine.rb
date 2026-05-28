@@ -1611,6 +1611,7 @@ module Quake
           explode_projectile(projectile, position, direct_hit: ent)
         elsif spike_projectile?(projectile)
           if ent.damageable?
+            ent.instance_variable_set(:@deathtype, projectile_deathtype(projectile))
             damage_entity(
               ent,
               projectile_owner_damage(projectile, projectile.damage),
@@ -1624,6 +1625,7 @@ module Quake
         elsif laser_projectile?(projectile)
           impact = laser_impact_position(projectile, position)
           if ent.health.positive?
+            ent.instance_variable_set(:@deathtype, "laser")
             damage_entity(
               ent,
               projectile_owner_damage(projectile, projectile.damage),
@@ -1671,6 +1673,7 @@ module Quake
         explosion_inflictor = projectile.with(position: position)
         if direct_hit && projectile.kind == :rocket
           direct_damage = projectile.damage + rand * projectile.damage_variance.to_f
+          direct_hit.instance_variable_set(:@deathtype, "rocket")
           damage_entity(
             direct_hit,
             projectile_owner_damage(projectile, direct_damage),
@@ -1686,7 +1689,8 @@ module Quake
           ignore: radius_ignore,
           attacker: projectile.owner,
           attacker_player: player_attacker?(projectile.owner),
-          inflictor: explosion_inflictor
+          inflictor: explosion_inflictor,
+          deathtype: projectile_radius_deathtype(projectile)
         )
         @particles&.explosion(explosion_effect_position(projectile, position))
       end
@@ -1706,7 +1710,8 @@ module Quake
         )
       end
 
-      def apply_radius_damage(origin, damage, ignore: nil, attacker_player: true, attacker: nil, inflictor: nil)
+      def apply_radius_damage(origin, damage, ignore: nil, attacker_player: true, attacker: nil, inflictor: nil,
+                              deathtype: nil)
         radius_attacker = attacker || (attacker_player ? @player_state : nil)
         radius = damage + 40.0
         if @player && @player_state&.alive?
@@ -1726,6 +1731,7 @@ module Quake
           damage_pos = damageable_position(ent)
           points = radius_damage_points(origin, radius_damage_center(ent), damage, radius)
           if points.positive? && can_radius_damage_entity?(ent, damage_pos, origin)
+            ent.instance_variable_set(:@deathtype, deathtype) if deathtype
             damage_entity(
               ent,
               radius_attacker_damage(points, attacker_player),
@@ -1784,6 +1790,17 @@ module Quake
 
       def projectile_owner_damage(projectile, amount)
         player_attacker?(projectile.owner) ? player_damage(amount) : amount
+      end
+
+      def projectile_deathtype(projectile)
+        projectile.kind == :super_spike ? "supernail" : "nail"
+      end
+
+      def projectile_radius_deathtype(projectile)
+        case projectile.kind
+        when :rocket then "rocket"
+        when :grenade then "grenade"
+        end
       end
 
       def spike_lateral_offset(weapon)

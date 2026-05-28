@@ -1657,6 +1657,23 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal "You found a secret area!", trigger.message
     assert_equal 1, trigger.sounds
     assert_equal "misc/secret.wav", trigger.instance_variable_get(:@noise)
+    assert_equal :multi_use, trigger.instance_variable_get(:@use)
+    assert_equal :multi_touch, trigger.instance_variable_get(:@touch)
+  end
+
+  def test_trigger_once_sets_quake_multi_use_and_touch_callbacks
+    trigger = entity(
+      "classname" => "trigger_once",
+      "model" => "*1"
+    )
+
+    Quake::Game::BrushEntities.new(
+      [trigger], level_with_model(size: Vec3.new(16.0, 16.0, 16.0)), {}
+    )
+
+    assert_equal(-1.0, trigger.wait)
+    assert_equal :multi_use, trigger.instance_variable_get(:@use)
+    assert_equal :multi_touch, trigger.instance_variable_get(:@touch)
   end
 
   def test_trigger_secret_touch_counts_found_fires_targets_and_removes
@@ -2080,6 +2097,9 @@ class BrushEntitiesTest < Minitest::Test
 
     assert_empty touched
     refute door.instance_variable_get(:@triggered)
+    assert_equal :multi_use, trigger.instance_variable_get(:@use)
+    assert_nil trigger.instance_variable_get(:@touch)
+    assert_equal :multi_killed, trigger.instance_variable_get(:@th_die)
   end
 
   def test_health_notouch_trigger_multiple_raises_quake_spawn_error

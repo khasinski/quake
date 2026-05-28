@@ -322,6 +322,7 @@ module Quake
 
       def setup_multi_trigger(ent)
         setup_init_trigger(ent)
+        ent.instance_variable_set(:@use, :multi_use)
         if ent.health.positive? && (ent.spawnflags & 1) != 0
           raise "health and notouch don't make sense"
         end
@@ -335,10 +336,14 @@ module Quake
           ent.instance_variable_set(:@noise, "misc/trigger1.wav")
         end
 
-        return unless ent.health.positive?
+        unless ent.health.positive?
+          ent.instance_variable_set(:@touch, :multi_touch) if (ent.spawnflags & 1).zero?
+          return
+        end
 
         ent.instance_variable_set(:@takedamage, 1)
         ent.instance_variable_set(:@solid, 2)
+        ent.instance_variable_set(:@th_die, :multi_killed)
       end
 
       def setup_push_trigger(ent)

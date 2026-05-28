@@ -756,6 +756,39 @@ class EngineTest < Minitest::Test
     end
   end
 
+  def test_render_alias_entities_uses_quake_angles_field
+    engine = Quake::Game::Engine.allocate
+    renderer = FakeAliasRenderer.new
+    entity = Quake::EntityParser.parse(<<~ENT).first
+      {
+      "classname" "viewthing"
+      "model" "progs/player.mdl"
+      "origin" "1 2 3"
+      "angles" "15 90 5"
+      }
+    ENT
+    engine.instance_variable_set(:@world_renderer, FakeWorldRenderer.new)
+    engine.instance_variable_set(:@brush_renderer, FakeBrushRenderer.new)
+    engine.instance_variable_set(:@item_pickups, FakeItemPickups.new)
+    engine.instance_variable_set(:@entities, [entity])
+    engine.instance_variable_set(:@mdl_renderers, { "progs/player.mdl" => renderer })
+    engine.instance_variable_set(:@camera, Quake::Camera.new)
+    engine.instance_variable_set(:@window, FakeWindow.new)
+    engine.instance_variable_set(:@game_time, 0.25)
+    engine.instance_variable_set(:@projectiles, [])
+    engine.instance_variable_set(:@viewmodel, nil)
+    engine.instance_variable_set(:@hud, nil)
+
+    engine.render
+
+    assert_equal 1, renderer.calls.size
+    call = renderer.calls.first
+    assert_equal Quake::Math::Vec3.new(1.0, 2.0, 3.0), call.fetch(:position)
+    assert_equal 90.0, call.fetch(:yaw)
+    assert_equal(-15.0, call.fetch(:pitch))
+    assert_equal 5.0, call.fetch(:roll)
+  end
+
   def test_trigger_teleport_moves_player_to_destination_with_quakec_offset_and_velocity
     engine = build_engine
     skip "pak0.pak not found" unless engine
@@ -2742,6 +2775,30 @@ class EngineTest < Minitest::Test
     end
 
     def aspect_ratio = @width.to_f / @height
+  end
+
+  class FakeWorldRenderer
+    def render(_camera, _aspect_ratio); end
+  end
+
+  class FakeBrushRenderer
+    def render(_entities); end
+  end
+
+  class FakeItemPickups
+    def picked_up?(_entity) = false
+  end
+
+  class FakeAliasRenderer
+    attr_reader :calls
+
+    def initialize
+      @calls = []
+    end
+
+    def render(**kwargs)
+      @calls << kwargs
+    end
   end
 
   class FakeSoundEvents

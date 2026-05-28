@@ -268,7 +268,9 @@ module Quake
             frame_index: frame,
             lerp: lerp,
             position: ent.position,
-            yaw: ent.angle,
+            yaw: alias_entity_yaw(ent),
+            pitch: -ent.angles.x,
+            roll: ent.angles.z,
             skin_index: ent.skin
           )
         end
@@ -2471,6 +2473,10 @@ module Quake
       def projectile_angles_from_velocity(velocity)
         pitch, yaw = quake_vectoangles(velocity)
         Math::Vec3.new(pitch, yaw, 0.0)
+      end
+
+      def alias_entity_yaw(ent)
+        ent.angles == Math::Vec3::ORIGIN ? ent.angle : ent.angles.y
       end
 
       def quake_vectoangles(vec)

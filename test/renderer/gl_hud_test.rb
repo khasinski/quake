@@ -136,6 +136,18 @@ class GLHudTest < Minitest::Test
     refute_includes hud.pics, [0, 0, "disc"]
   end
 
+  def test_draw_sbar_uses_quake_scorebar_when_dead
+    hud = TestHud.new
+    player_state = Quake::Game::PlayerState.new
+    player_state.health = 0
+
+    hud.draw_test_sbar(player_state, time: 2.0)
+
+    assert_includes hud.pics, [0, 0, "scorebar"]
+    refute_includes hud.pics, [0, 0, "sbar"]
+    assert_empty hud.nums
+  end
+
   def test_draw_sbar_uses_quake_invisibility_face
     hud = TestHud.new
     player_state = Quake::Game::PlayerState.new

@@ -109,6 +109,11 @@ module Quake
         # Sbar sits at the very bottom of the screen
         sbar_y = 0
 
+        if ps.health <= 0
+          draw_pic(0, sbar_y, "scorebar")
+          return
+        end
+
         # Status bar background (320x24)
         draw_pic(0, sbar_y, "sbar")
 
@@ -296,6 +301,7 @@ module Quake
 
         # Status bar background
         upload_wad_pic("sbar")
+        upload_wad_pic("scorebar")
 
         # Big numbers (0-9) and alternate (red) numbers
         10.times do |i|

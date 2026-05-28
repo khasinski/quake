@@ -254,10 +254,10 @@ module Quake
         ptr = str.length > digits ? str[str.length - digits..] : str
 
         ptr.each_char do |ch|
+          prefix = red ? "anum_" : "num_"
           if ch == "-"
-            draw_pic(x, y, "num_minus")
+            draw_pic(x, y, "#{prefix}minus")
           else
-            prefix = red ? "anum_" : "num_"
             draw_pic(x, y, "#{prefix}#{ch}")
           end
           x += DIGIT_WIDTH
@@ -303,6 +303,7 @@ module Quake
           upload_wad_pic("anum_#{i}")
         end
         upload_wad_pic("num_minus")
+        upload_wad_pic("anum_minus")
         upload_wad_pic("num_colon")
         upload_wad_pic("num_slash")
 

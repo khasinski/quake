@@ -201,6 +201,22 @@ class GLHudTest < Minitest::Test
     assert_includes hud.pics, [112, 0, "face_quad"]
   end
 
+  def test_draw_num_uses_quake_normal_minus_frame
+    hud = NumHud.new
+
+    hud.draw_test_num(24, 0, -7, 3, false)
+
+    assert_equal [[48, 0, "num_minus"], [72, 0, "num_7"]], hud.pics
+  end
+
+  def test_draw_num_uses_quake_red_minus_frame
+    hud = NumHud.new
+
+    hud.draw_test_num(24, 0, -7, 3, true)
+
+    assert_equal [[48, 0, "anum_minus"], [72, 0, "anum_7"]], hud.pics
+  end
+
   class TestHud < Quake::Renderer::GLHud
     attr_reader :pics, :chars, :nums
 
@@ -227,6 +243,25 @@ class GLHudTest < Minitest::Test
 
     def draw_num(x, y, value, digits, red = false)
       @nums << [x, y, value, digits, red]
+    end
+  end
+
+  class NumHud < Quake::Renderer::GLHud
+    attr_reader :pics
+
+    def initialize
+      @pics = []
+      @textures = Hash.new(true)
+    end
+
+    def draw_test_num(x, y, value, digits, red)
+      draw_num(x, y, value, digits, red)
+    end
+
+    private
+
+    def draw_pic(x, y, name)
+      @pics << [x, y, name]
     end
   end
 end

@@ -253,7 +253,7 @@ module Quake
                          water_level: water_level)
 
         when :powerup
-          ps.add_powerup(powerup_type(defn, ent), game_time: game_time)
+          ps.add_powerup(powerup_type(defn, ent), game_time: game_time, finish_time: powerup_finish_time(ent))
 
         when :key
           ps.add_key(key_type(defn, ent))
@@ -309,6 +309,11 @@ module Quake
         when 4_194_304 then :quad
         else defn[:powerup]
         end
+      end
+
+      def powerup_finish_time(ent)
+        cnt = ent.instance_variable_get(:@cnt)
+        cnt&.positive? ? cnt : nil
       end
 
       def health_pickup_fields(defn, ent)

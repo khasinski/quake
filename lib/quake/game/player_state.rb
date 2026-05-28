@@ -344,11 +344,11 @@ module Quake
         true
       end
 
-      def add_powerup(powerup, game_time:)
+      def add_powerup(powerup, game_time:, finish_time: nil)
         return false unless alive?
 
         duration = POWERUP_DURATIONS.fetch(powerup)
-        @powerup_finished[powerup] = game_time.to_f + duration
+        @powerup_finished[powerup] = finish_time&.to_f || game_time.to_f + duration
         true
       end
 

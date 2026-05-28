@@ -498,6 +498,16 @@ class ItemPickupsTest < Minitest::Test
     refute @ps.powerup_active?(:quad, game_time: 42.5)
   end
 
+  def test_recovered_powerup_uses_quake_cnt_finish_time
+    ent = make_entity("item_artifact_super_damage", Vec3.new(0.0, 0.0, 0.0))
+    ent.instance_variable_set(:@cnt, 18.0)
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 12.5)
+
+    assert_equal 18.0, @ps.powerup_finished[:quad]
+  end
+
   def test_powerup_pickup_uses_quake_regen_delays
     quad = make_entity("item_artifact_super_damage", Vec3.new(0.0, 0.0, 0.0))
     ring = make_entity("item_artifact_invisibility", Vec3.new(100.0, 0.0, 0.0))

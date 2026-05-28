@@ -786,7 +786,7 @@ module Quake
         if result[:take].positive?
           select_player_pain_animation
           if pain_sound
-            play_player_pain_sound
+            play_player_pain_sound(inflictor: inflictor)
           else
             play_environment_pain_sound
           end
@@ -794,7 +794,12 @@ module Quake
         result
       end
 
-      def play_player_pain_sound
+      def play_player_pain_sound(inflictor: nil)
+        if inflictor&.classname == "teledeath"
+          @sound_events&.on_player(:teledeath)
+          return
+        end
+
         if @player&.water_type == Physics::CONTENTS_WATER && @player.water_level == 3
           @sound_events&.on_player(rand > 0.5 ? :drown1 : :drown2)
           return

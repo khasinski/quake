@@ -2034,6 +2034,25 @@ class EngineTest < Minitest::Test
     assert_equal [:pain1, :pain6], sound_events.player_events
   end
 
+  def test_teledeath_player_pain_sound_matches_quake
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    teledeath = Quake::Entity.new("classname" => "teledeath")
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.game_time = 1.0
+
+    engine.stub(:rand, 0.0) do
+      engine.send(:damage_player, 5.0, pain_sound: true, inflictor: teledeath)
+    end
+
+    assert_equal 95, player_state.health
+    assert_equal [:teledeath], sound_events.player_events
+  end
+
   def test_player_pain_animation_advances_quake_frames
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new

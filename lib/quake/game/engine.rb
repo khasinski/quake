@@ -358,7 +358,7 @@ module Quake
       SPIKE_LIFETIME = 6.0
       Projectile = Data.define(
         :kind, :position, :velocity, :damage, :damage_variance, :radius_damage, :explode_at,
-        :model, :movetype, :solid, :avelocity
+        :model, :movetype, :solid, :effects, :avelocity
       )
       WeaponSound = Data.define(:sound)
 
@@ -801,6 +801,7 @@ module Quake
           model: event.weapon == :super_nailgun ? "progs/s_spike.mdl" : "progs/spike.mdl",
           movetype: 9,
           solid: 2,
+          effects: 0,
           avelocity: Math::Vec3::ORIGIN
         )
       end
@@ -818,6 +819,7 @@ module Quake
           model: "progs/missile.mdl",
           movetype: 9,
           solid: 2,
+          effects: 0,
           avelocity: Math::Vec3::ORIGIN
         )
       end
@@ -885,6 +887,7 @@ module Quake
           model: "progs/grenade.mdl",
           movetype: 10,
           solid: 2,
+          effects: 0,
           avelocity: Math::Vec3.new(300.0, 300.0, 300.0)
         )
       end
@@ -1308,6 +1311,7 @@ module Quake
           model: laser ? "progs/laser.mdl" : (superspike ? "progs/s_spike.mdl" : "progs/spike.mdl"),
           movetype: laser ? 5 : 9,
           solid: 2,
+          effects: laser ? 8 : 0,
           avelocity: Math::Vec3::ORIGIN
         )
       end
@@ -1343,6 +1347,7 @@ module Quake
           model: "progs/lavaball.mdl",
           movetype: 6,
           solid: 1,
+          effects: 0,
           avelocity: Math::Vec3::ORIGIN
         )
       end
@@ -1454,6 +1459,7 @@ module Quake
             model: projectile.model,
             movetype: projectile.movetype,
             solid: projectile.solid,
+            effects: projectile.effects,
             avelocity: projectile.avelocity
           )
         end

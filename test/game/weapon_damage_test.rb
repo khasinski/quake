@@ -562,6 +562,7 @@ class WeaponDamageTest < Minitest::Test
     assert_equal "progs/laser.mdl", projectile.model
     assert_equal 5, projectile.movetype
     assert_equal 2, projectile.solid
+    assert_equal 8, projectile.effects
   end
 
   def test_laser_projectile_damages_entity_with_quake_damage
@@ -583,6 +584,7 @@ class WeaponDamageTest < Minitest::Test
       model: "progs/laser.mdl",
       movetype: 5,
       solid: 2,
+      effects: 8,
       avelocity: Vec3::ORIGIN
     )
     engine.instance_variable_set(:@projectiles, [projectile])
@@ -614,6 +616,7 @@ class WeaponDamageTest < Minitest::Test
       model: "progs/laser.mdl",
       movetype: 5,
       solid: 2,
+      effects: 8,
       avelocity: Vec3::ORIGIN
     )
     engine.instance_variable_set(:@projectiles, [projectile])
@@ -640,6 +643,7 @@ class WeaponDamageTest < Minitest::Test
       model: "progs/laser.mdl",
       movetype: 5,
       solid: 2,
+      effects: 8,
       avelocity: Vec3::ORIGIN
     )
     engine.instance_variable_set(:@projectiles, [projectile])
@@ -846,6 +850,7 @@ class WeaponDamageTest < Minitest::Test
       model: "progs/lavaball.mdl",
       movetype: 6,
       solid: 1,
+      effects: 0,
       avelocity: Vec3::ORIGIN
     )
     engine.instance_variable_set(:@projectiles, [projectile])

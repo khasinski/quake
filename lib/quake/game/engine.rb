@@ -1291,6 +1291,7 @@ module Quake
         return if ent.think_time > @game_time
 
         fire_spikeshooter(ent)
+        @projectiles[-1] = trap_shooter_projectile_with_quake_think_velocity(@projectiles[-1], ent)
         ent.think_time = @game_time + ent.wait
         ent.instance_variable_set(:@think, :shooter_think)
       end
@@ -1320,6 +1321,12 @@ module Quake
           effects: laser ? 8 : 0,
           avelocity: Math::Vec3::ORIGIN
         )
+      end
+
+      def trap_shooter_projectile_with_quake_think_velocity(projectile, ent)
+        return projectile unless projectile
+
+        projectile.with(velocity: ent.move_dir * 500.0)
       end
 
       def setup_fireball_emitter(ent)

@@ -709,6 +709,26 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 2, engine.instance_variable_get(:@projectiles).size
   end
 
+  def test_trap_shooter_laser_uses_quake_shooter_think_velocity_override
+    engine = build_engine
+    shooter = Quake::Entity.new(
+      "classname" => "trap_shooter",
+      "angle" => "90",
+      "spawnflags" => "2"
+    )
+    engine.instance_variable_set(:@entities, [shooter])
+    engine.send(:setup_misc_entities)
+
+    engine.game_time = 1.0
+    engine.send(:update_triggered_misc_entities)
+    projectile = engine.instance_variable_get(:@projectiles).first
+
+    assert_equal :laser, projectile.kind
+    assert_in_delta 500.0, projectile.velocity.y
+    assert_equal 15, projectile.damage
+    assert_equal 6.0, projectile.explode_at
+  end
+
   def test_misc_fireball_sets_quake_emitter_state_and_initial_think
     engine = build_engine
     emitter = Quake::Entity.new("classname" => "misc_fireball")

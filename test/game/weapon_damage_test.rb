@@ -2085,7 +2085,7 @@ class WeaponDamageTest < Minitest::Test
     assert_in_delta 390.408, target.velocity.z, 0.001
   end
 
-  def test_lightning_blood_effect_matches_quake_temp_entity_count
+  def test_lightning_blood_effect_matches_quake_temp_entity
     engine = build_engine
     particles = FakeParticles.new
     target = Quake::Entity.new(
@@ -2098,9 +2098,9 @@ class WeaponDamageTest < Minitest::Test
 
     engine.send(:fire_lightning, lightning_event)
 
-    assert_equal 1, particles.bloods.size
-    assert_vec3_in_delta Vec3.new(84.0, 0.0, 2.225), particles.bloods.first.fetch(:position), 0.001
-    assert_equal 1, particles.bloods.first.fetch(:count)
+    assert_empty particles.bloods
+    assert_equal 1, particles.lightning_bloods.size
+    assert_vec3_in_delta Vec3.new(84.0, 0.0, 2.225), particles.lightning_bloods.first, 0.001
   end
 
   def test_lightning_is_blocked_by_solid_non_damageable_entity_like_quake
@@ -2546,12 +2546,13 @@ class WeaponDamageTest < Minitest::Test
   end
 
   class FakeParticles
-    attr_reader :explosions, :bloods, :gunshots
+    attr_reader :explosions, :bloods, :gunshots, :lightning_bloods
 
     def initialize
       @explosions = []
       @bloods = []
       @gunshots = []
+      @lightning_bloods = []
     end
 
     def explosion(position)
@@ -2560,6 +2561,10 @@ class WeaponDamageTest < Minitest::Test
 
     def blood(position, count:)
       @bloods << { position: position, count: count }
+    end
+
+    def lightning_blood(position)
+      @lightning_bloods << position
     end
 
     def gunshot(position, count:)

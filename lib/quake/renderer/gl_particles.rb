@@ -206,6 +206,11 @@ module Quake
         run_particle_effect(pos, color: 73, count: count)
       end
 
+      # QuakeWorld TE_LIGHTNINGBLOOD.
+      def lightning_blood(pos)
+        run_particle_effect(pos, color: 225, count: 50)
+      end
+
       # Quake R_RunParticleEffect: used by gunshots and spike impact puffs.
       def run_particle_effect(pos, color:, count:, dir: nil)
         color_base = color & ~7

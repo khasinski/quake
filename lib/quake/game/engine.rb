@@ -1669,7 +1669,7 @@ module Quake
 
           damage_entity(ent, player_damage(damage), attacker: @player_state, inflictor: @player)
           apply_direct_lightning_player_kick(ent) if index.zero?
-          @particles&.blood(hit_pos, count: 1)
+          @particles&.lightning_blood(hit_pos)
         end
       end
 

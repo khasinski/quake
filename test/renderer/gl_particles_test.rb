@@ -155,6 +155,21 @@ class GLParticlesTest < Minitest::Test
     assert emitted.all? { |particle| particle.gravity_scale == 1.0 }
   end
 
+  def test_lightning_blood_matches_quake_temp_entity_particle_effect
+    particles = Quake::Renderer::GLParticles.new(@palette)
+
+    particles.lightning_blood(Vec3::ORIGIN)
+    emitted = particles.instance_variable_get(:@particles)
+
+    assert_equal 50, emitted.size
+    assert emitted.all? { |particle| (224.0 / 255.0..231.0 / 255.0).cover?(particle.r) }
+    assert emitted.all? { |particle| (0.0..0.4).cover?(particle.life) }
+    assert emitted.all? { |particle| particle.vx.zero? }
+    assert emitted.all? { |particle| particle.vy.zero? }
+    assert emitted.all? { |particle| particle.vz.zero? }
+    assert emitted.all? { |particle| particle.gravity_scale == 1.0 }
+  end
+
   def test_run_particle_effect_matches_quake_color_life_offset_and_velocity
     particles = Quake::Renderer::GLParticles.new(@palette)
     dir = Vec3.new(1.0, -2.0, 3.0)

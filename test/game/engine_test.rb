@@ -1342,7 +1342,7 @@ class EngineTest < Minitest::Test
     engine.send(:fire_weapon)
     engine.game_time = 2.0
     engine.send(:fire_weapon)
-    engine.game_time = 2.01
+    engine.game_time = 2.51
     engine.send(:fire_weapon)
 
     assert_equal [:quad_attack, :quad_attack], sound_events.player_events
@@ -1422,6 +1422,31 @@ class EngineTest < Minitest::Test
     assert_equal 25, player_state.ammo[:shells]
     assert_equal 0.0, engine.instance_variable_get(:@attack_finished)
     assert_empty sound_events.player_events
+  end
+
+  def test_fire_weapon_respects_quake_weaponframe_attack_finished_gate
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player_state = Quake::Game::PlayerState.new
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.instance_variable_set(:@attack_finished, 10.0)
+    engine.game_time = 9.99
+
+    engine.send(:fire_weapon)
+
+    assert_equal 25, player_state.ammo[:shells]
+    assert_equal 10.0, engine.instance_variable_get(:@attack_finished)
+    assert_empty sound_events.weapon_sounds
+
+    engine.game_time = 10.0
+    engine.send(:fire_weapon)
+
+    assert_equal 24, player_state.ammo[:shells]
+    assert_in_delta 10.5, engine.instance_variable_get(:@attack_finished)
+    assert_equal ["weapons/guncock.wav"], sound_events.weapon_sounds
   end
 
   def test_powerup_warning_sounds_match_quake_three_second_window
@@ -2086,13 +2111,15 @@ class EngineTest < Minitest::Test
   end
 
   class FakeSoundEvents
-    attr_reader :ambient_entities, :trigger_push_players, :player_events, :teleport_fog_sounds
+    attr_reader :ambient_entities, :trigger_push_players, :player_events, :teleport_fog_sounds,
+                :weapon_sounds
 
     def initialize
       @ambient_entities = []
       @trigger_push_players = 0
       @player_events = []
       @teleport_fog_sounds = []
+      @weapon_sounds = []
     end
 
     def on_ambient_entity(entity)
@@ -2111,7 +2138,9 @@ class EngineTest < Minitest::Test
       @teleport_fog_sounds << sound
     end
 
-    def on_weapon_fire(_event); end
+    def on_weapon_fire(event)
+      @weapon_sounds << event.sound
+    end
   end
 
   class FakeParticles

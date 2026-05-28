@@ -1249,6 +1249,7 @@ module Quake
 
       def fire_weapon
         return unless @player_state.alive?
+        return if @game_time.to_f < @attack_finished.to_f
 
         play_quad_attack_sound
 

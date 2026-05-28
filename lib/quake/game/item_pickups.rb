@@ -161,7 +161,7 @@ module Quake
           ps.add_powerup(defn[:powerup], game_time: game_time)
 
         when :key
-          ps.add_key(defn[:key])
+          ps.add_key(key_type(defn, ent))
 
         when :sigil
           picked = ps.add_sigil(ent.spawnflags)
@@ -195,6 +195,14 @@ module Quake
         when 3 then :rockets
         when 4 then :cells
         else defn[:ammo_type]
+        end
+      end
+
+      def key_type(defn, ent)
+        case ent.instance_variable_get(:@items)
+        when 131_072 then :silver
+        when 262_144 then :gold
+        else defn[:key]
         end
       end
 

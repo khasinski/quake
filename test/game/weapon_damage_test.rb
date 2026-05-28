@@ -579,6 +579,7 @@ class WeaponDamageTest < Minitest::Test
     assert_in_delta 0.0, projectile.velocity.x
     assert_in_delta 600.0, projectile.velocity.y
     assert_equal 15, projectile.damage
+    assert_equal 5.0, projectile.explode_at
     assert_equal "progs/laser.mdl", projectile.model
     assert_equal 5, projectile.movetype
     assert_equal 2, projectile.solid

@@ -356,6 +356,7 @@ module Quake
       GRENADE_FUSE = 2.5
       ROCKET_LIFETIME = 5.0
       SPIKE_LIFETIME = 6.0
+      LASER_LIFETIME = 5.0
       Projectile = Data.define(
         :kind, :position, :velocity, :damage, :damage_variance, :radius_damage, :explode_at,
         :model, :movetype, :solid, :effects, :avelocity
@@ -1312,7 +1313,7 @@ module Quake
           damage: laser ? 15 : (superspike ? 18 : 9),
           damage_variance: nil,
           radius_damage: nil,
-          explode_at: @game_time + SPIKE_LIFETIME,
+          explode_at: @game_time + (laser ? LASER_LIFETIME : SPIKE_LIFETIME),
           model: laser ? "progs/laser.mdl" : (superspike ? "progs/s_spike.mdl" : "progs/spike.mdl"),
           movetype: laser ? 5 : 9,
           solid: 2,

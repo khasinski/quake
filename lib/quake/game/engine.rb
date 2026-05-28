@@ -1838,7 +1838,23 @@ module Quake
       end
 
       def setup_static_light_model(ent)
+        light = static_light_spawn_fields(ent.classname)
+        ent.properties["model"] = light[:model]
+        ent.frame = light.fetch(:frame, 0)
         ent.instance_variable_set(:@static, true)
+      end
+
+      def static_light_spawn_fields(classname)
+        case classname
+        when "light_globe"
+          { model: "progs/s_light.spr" }
+        when "light_torch_small_walltorch"
+          { model: "progs/flame.mdl" }
+        when "light_flame_large_yellow"
+          { model: "progs/flame2.mdl", frame: 1 }
+        when "light_flame_small_yellow", "light_flame_small_white"
+          { model: "progs/flame2.mdl" }
+        end
       end
 
       def current_worldtype

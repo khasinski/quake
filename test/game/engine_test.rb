@@ -715,18 +715,27 @@ class EngineTest < Minitest::Test
 
   def test_setup_misc_entities_marks_quake_light_models_static
     engine = Quake::Game::Engine.allocate
-    lights = %w[
-      light_globe
-      light_torch_small_walltorch
-      light_flame_large_yellow
-      light_flame_small_yellow
-      light_flame_small_white
-    ].map { |classname| Quake::Entity.new("classname" => classname) }
-    engine.instance_variable_set(:@entities, lights)
+    lights = {
+      Quake::Entity.new("classname" => "light_globe", "model" => "stale.mdl", "frame" => "7") =>
+        ["progs/s_light.spr", 0],
+      Quake::Entity.new("classname" => "light_torch_small_walltorch", "model" => "stale.mdl", "frame" => "7") =>
+        ["progs/flame.mdl", 0],
+      Quake::Entity.new("classname" => "light_flame_large_yellow", "model" => "stale.mdl", "frame" => "7") =>
+        ["progs/flame2.mdl", 1],
+      Quake::Entity.new("classname" => "light_flame_small_yellow", "model" => "stale.mdl", "frame" => "7") =>
+        ["progs/flame2.mdl", 0],
+      Quake::Entity.new("classname" => "light_flame_small_white", "model" => "stale.mdl", "frame" => "7") =>
+        ["progs/flame2.mdl", 0]
+    }
+    engine.instance_variable_set(:@entities, lights.keys)
 
     engine.send(:setup_misc_entities)
 
-    assert lights.all? { |light| light.instance_variable_get(:@static) }
+    lights.each do |light, (model, frame)|
+      assert light.instance_variable_get(:@static)
+      assert_equal model, light["model"]
+      assert_equal frame, light.frame
+    end
   end
 
   def test_trigger_teleport_moves_player_to_destination_with_quakec_offset_and_velocity

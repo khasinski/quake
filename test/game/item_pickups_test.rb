@@ -914,15 +914,15 @@ class ItemPickupsTest < Minitest::Test
     assert_equal :sub_regen, ring.instance_variable_get(:@think)
   end
 
-  def test_powerup_pickup_uses_spawned_quake_items_field
+  def test_normal_powerup_pickup_uses_quake_classname_for_timed_effect
     ent = make_entity("item_artifact_super_damage", Vec3.new(0.0, 0.0, 0.0))
     ent.instance_variable_set(:@items, 524_288)
     pickups = Quake::Game::ItemPickups.new([ent])
 
     pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 9.0)
 
-    assert_nil @ps.powerup_finished[:quad]
-    assert_equal 39.0, @ps.powerup_finished[:ring]
+    assert_equal 39.0, @ps.powerup_finished[:quad]
+    assert_nil @ps.powerup_finished[:ring]
   end
 
   def test_all_powerup_pickups_use_quake_30_second_duration

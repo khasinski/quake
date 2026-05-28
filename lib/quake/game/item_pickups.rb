@@ -399,13 +399,10 @@ module Quake
       end
 
       def powerup_type(defn, ent)
-        case ent.instance_variable_get(:@items)
-        when 524_288 then :ring
-        when 1_048_576 then :pentagram
-        when 2_097_152 then :biosuit
-        when 4_194_304 then :quad
-        else defn[:powerup]
-        end
+        return :quad if ent.instance_variable_get(:@touch) == :q_touch
+        return :ring if ent.instance_variable_get(:@touch) == :r_touch
+
+        defn[:powerup]
       end
 
       def powerup_finish_time(ent)

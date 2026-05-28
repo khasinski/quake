@@ -123,7 +123,7 @@ module Quake
       def check_triggers(player_pos, player_radius: 16.0, player_forward: nil)
         @entities.each do |ent|
           next unless ent.classname.start_with?("trigger_")
-          next unless ent.brush_entity?
+          next unless trigger_model_index(ent)
           next if ent.instance_variable_get(:@removed)
           next if ent.instance_variable_get(:@touch_disabled)
           next if notouch_trigger?(ent)
@@ -131,7 +131,7 @@ module Quake
           next unless trigger_facing_allowed?(ent, player_forward)
           next if trigger_cooldown_active?(ent)
 
-          model = @level.models[ent.model_index]
+          model = @level.models[trigger_model_index(ent)]
           next unless model
 
           # Simple AABB check against player
@@ -258,6 +258,7 @@ module Quake
         return unless model
 
         init_moving_entity(ent, model.mins)
+        ent.instance_variable_set(:@trigger_model_index, ent.model_index) if init_trigger_class?(ent)
         ent.instance_variable_set(:@max_health, ent.health) if health_trigger?(ent)
 
         case ent.classname
@@ -402,6 +403,7 @@ module Quake
         ent.instance_variable_set(:@solid, 1)
         ent.instance_variable_set(:@movetype, 0)
         ent.properties["model"] = ""
+        ent.model_index = nil
       end
 
       def setup_door(ent, model)
@@ -1746,6 +1748,14 @@ module Quake
 
       def trigger_movedir(ent)
         ent.move_dir == Math::Vec3::ORIGIN ? ent.forward_vector : ent.move_dir
+      end
+
+      def trigger_model_index(ent)
+        ent.instance_variable_get(:@trigger_model_index)
+      end
+
+      def init_trigger_class?(ent)
+        ent.classname.start_with?("trigger_")
       end
 
       def counter_remaining_message(count)

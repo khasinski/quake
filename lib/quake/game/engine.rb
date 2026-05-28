@@ -2495,7 +2495,7 @@ module Quake
       end
 
       def damage_entity(ent, amount, attacker: nil, inflictor: nil)
-        if ent.brush_entity? && @brush_game
+        if damageable_brush_runtime_entity?(ent) && @brush_game
           return true if @brush_game.damage_brush_entity(ent, amount, activator: damage_activator(attacker))
         end
 
@@ -2661,10 +2661,10 @@ module Quake
       end
 
       def damageable_bounds(ent)
-        if ent.brush_entity?
+        if damageable_brush_runtime_entity?(ent)
           return nil unless damageable_brush_entity?(ent)
 
-          model = @level.models[ent.model_index]
+          model = damageable_brush_model(ent)
           return nil unless model
 
           [ent.position + model.mins, ent.position + model.maxs]
@@ -2677,8 +2677,8 @@ module Quake
       end
 
       def damageable_position(ent)
-        if ent.brush_entity? && damageable_brush_entity?(ent)
-          model = @level.models[ent.model_index]
+        if damageable_brush_runtime_entity?(ent) && damageable_brush_entity?(ent)
+          model = damageable_brush_model(ent)
           return ent.position + (model.mins + model.maxs) * 0.5 if model
         end
 
@@ -2698,6 +2698,15 @@ module Quake
           ent.classname == "func_door" ||
           ent.instance_variable_get(:@regular_door) ||
           ent.instance_variable_get(:@secret_door)
+      end
+
+      def damageable_brush_runtime_entity?(ent)
+        ent.brush_entity? || !ent.instance_variable_get(:@trigger_model_index).nil?
+      end
+
+      def damageable_brush_model(ent)
+        model_index = ent.model_index || ent.instance_variable_get(:@trigger_model_index)
+        @level.models[model_index] if model_index && @level
       end
 
       def explobox?(ent)

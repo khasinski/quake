@@ -2332,6 +2332,8 @@ class BrushEntitiesTest < Minitest::Test
       assert_equal 1, trigger.instance_variable_get(:@solid)
       assert_equal 0, trigger.instance_variable_get(:@movetype)
       assert_equal "", trigger["model"]
+      assert_nil trigger.model_index
+      refute trigger.brush_entity?
     end
 
     assert_equal :teleport_touch, triggers[3].instance_variable_get(:@touch)
@@ -2355,6 +2357,7 @@ class BrushEntitiesTest < Minitest::Test
 
     assert_vec3 Vec3.new(0.0, 1.0, 0.0), trigger.move_dir
     assert_equal Vec3::ORIGIN, trigger.angles
+    assert_nil trigger.model_index
   end
 
   def test_trigger_setskill_removes_itself_on_spawn_like_quake

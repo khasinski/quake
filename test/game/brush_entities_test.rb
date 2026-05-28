@@ -1945,7 +1945,8 @@ class BrushEntitiesTest < Minitest::Test
     brush.update(0.01, Vec3::ORIGIN)
 
     refute trigger.instance_variable_get(:@touch_disabled)
-    assert_equal 0.0, trigger.think_time
+    assert_equal 1, trigger.instance_variable_get(:@solid)
+    assert_equal(-1.0, trigger.think_time)
   end
 
   def test_trigger_hurt_zero_damage_uses_quake_default_on_spawn

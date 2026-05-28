@@ -894,7 +894,11 @@ module Quake
         ent.think_time = 0.0 if ent.think_time <= 0.000001
         return unless previous.positive? && ent.think_time.zero?
 
-        ent.instance_variable_set(:@touch_disabled, false) if ent.classname == "trigger_hurt"
+        if ent.classname == "trigger_hurt"
+          ent.instance_variable_set(:@touch_disabled, false)
+          ent.instance_variable_set(:@solid, 1)
+          ent.think_time = -1.0
+        end
         restore_health_trigger(ent)
       end
 

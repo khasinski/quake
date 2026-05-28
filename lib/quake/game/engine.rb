@@ -472,6 +472,7 @@ module Quake
       def hurt_trigger(trigger)
         damage_player(trigger_hurt_damage(trigger), pain_sound: true)
         trigger.instance_variable_set(:@touch_disabled, true)
+        trigger.instance_variable_set(:@solid, 0)
         trigger.think_time = 1.0
       end
 
@@ -482,7 +483,7 @@ module Quake
 
       def push_trigger(trigger)
         if @player_state.alive?
-          @player.velocity = trigger.forward_vector * trigger.speed * 10.0
+          @player.velocity = trigger_movedir(trigger) * trigger.speed * 10.0
           @player.on_ground = false
           if @trigger_push_fly_sound_finished.to_f < @game_time
             @trigger_push_fly_sound_finished = @game_time + 1.5
@@ -490,6 +491,10 @@ module Quake
           end
         end
         trigger.instance_variable_set(:@removed, true) if (trigger.spawnflags & 1) != 0
+      end
+
+      def trigger_movedir(trigger)
+        trigger.move_dir == Math::Vec3::ORIGIN ? trigger.forward_vector : trigger.move_dir
       end
 
       def apply_environment_damage

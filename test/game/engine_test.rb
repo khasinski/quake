@@ -683,6 +683,7 @@ class EngineTest < Minitest::Test
 
     assert_equal 95, engine.player_state.health
     assert_equal 1.0, trigger.think_time
+    assert_equal 0, trigger.instance_variable_get(:@solid)
     assert trigger.instance_variable_get(:@touch_disabled)
   ensure
     engine&.shutdown
@@ -754,6 +755,27 @@ class EngineTest < Minitest::Test
     assert_in_delta 10_000.0, engine.player.velocity.y
     assert_in_delta 0.0, engine.player.velocity.z
     refute engine.player.on_ground
+  ensure
+    engine&.shutdown
+  end
+
+  def test_trigger_push_uses_quake_inittrigger_movedir
+    engine = build_engine
+    skip "pak0.pak not found" unless engine
+
+    engine.load_map("maps/e1m1.bsp")
+    trigger = Quake::Entity.new(
+      "classname" => "trigger_push",
+      "angles" => "0 90 0"
+    )
+    trigger.move_dir = Quake::Math::Vec3.new(0.0, 1.0, 0.0)
+    trigger.angles = Quake::Math::Vec3::ORIGIN
+
+    engine.send(:handle_trigger, trigger)
+
+    assert_in_delta 0.0, engine.player.velocity.x
+    assert_in_delta 10_000.0, engine.player.velocity.y
+    assert_in_delta 0.0, engine.player.velocity.z
   ensure
     engine&.shutdown
   end

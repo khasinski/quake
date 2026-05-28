@@ -4182,6 +4182,24 @@ class EngineTest < Minitest::Test
     assert_equal 12.0, player_state.powerup_finished[:pentagram]
   end
 
+  def test_deathmatch_four_axe_mode_skips_quake_weapon_and_ammo_spawn_grant
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    engine.deathmatch = 4
+    engine.axe = 1
+    engine.game_time = 4.0
+    engine.instance_variable_set(:@player_state, player_state)
+
+    engine.send(:apply_deathmatch_spawn_parms)
+
+    assert_equal 250, player_state.health
+    assert_equal 200, player_state.armor
+    assert_equal 3, player_state.armor_type
+    assert_equal({ shells: 0, nails: 0, rockets: 0, cells: 0 }, player_state.ammo)
+    assert_equal Set[:axe, :shotgun], player_state.weapons_owned
+    assert_equal 7.0, player_state.powerup_finished[:pentagram]
+  end
+
   def test_respawn_applies_quake_spawn_telefrag_damage
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new

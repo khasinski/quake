@@ -61,7 +61,7 @@ module Quake
                   :player, :player_state, :camera,
                   :viewmodel, :hud, :particles, :sound_events,
                   :brush_game, :item_pickups, :dynamic_lights
-      attr_accessor :game_time, :samelevel, :deathmatch, :teamplay, :rj
+      attr_accessor :game_time, :samelevel, :deathmatch, :teamplay, :rj, :axe
       attr_writer :attack_pressed
 
       def initialize(pak_path:, window: nil, window_visible: true,
@@ -106,6 +106,7 @@ module Quake
         @deathmatch = 0
         @teamplay = 0
         @rj = 1.0
+        @axe = 0
         @current_map = nil
         @projectiles = []
         @temporary_dynamic_lights = []
@@ -1539,13 +1540,16 @@ module Quake
           @player_state.health = 250
           @player_state.armor = 200
           @player_state.armor_type = 3
-          @player_state.ammo[:shells] = 255
-          @player_state.ammo[:nails] = 255
-          @player_state.ammo[:rockets] = 255
-          @player_state.ammo[:cells] = 255
-          @player_state.weapons_owned.merge(
-            %i[nailgun super_nailgun super_shotgun rocket_launcher lightning_gun]
-          )
+          @player_state.ammo[:shells] = 0
+          if axe.to_f.zero?
+            @player_state.ammo[:shells] = 255
+            @player_state.ammo[:nails] = 255
+            @player_state.ammo[:rockets] = 255
+            @player_state.ammo[:cells] = 255
+            @player_state.weapons_owned.merge(
+              %i[nailgun super_nailgun super_shotgun rocket_launcher lightning_gun]
+            )
+          end
           @player_state.add_powerup(:pentagram, game_time: @game_time, finish_time: @game_time.to_f + 3.0)
         when 5
           @player_state.health = 200

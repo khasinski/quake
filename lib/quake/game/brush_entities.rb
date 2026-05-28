@@ -385,6 +385,7 @@ module Quake
         end
         ent.instance_variable_set(:@solid, 1)
         ent.instance_variable_set(:@movetype, 0)
+        ent.properties["model"] = ""
       end
 
       def setup_door(ent, model)

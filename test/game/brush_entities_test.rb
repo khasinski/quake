@@ -1683,6 +1683,7 @@ class BrushEntitiesTest < Minitest::Test
     triggers.each do |trigger|
       assert_equal 1, trigger.instance_variable_get(:@solid)
       assert_equal 0, trigger.instance_variable_get(:@movetype)
+      assert_equal "", trigger["model"]
     end
 
     assert_equal :teleport_touch, triggers[3].instance_variable_get(:@touch)

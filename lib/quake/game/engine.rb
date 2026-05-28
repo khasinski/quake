@@ -635,6 +635,7 @@ module Quake
         was_alive = @player_state.alive?
         result = @player_state.take_damage(amount, game_time: @game_time)
         if was_alive && !@player_state.alive?
+          @player_state.clear_powerups_on_death
           play_death_sound
           return result
         end

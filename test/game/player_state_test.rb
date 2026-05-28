@@ -534,6 +534,19 @@ class PlayerStateTest < Minitest::Test
     refute @ps.powerup_finished.key?(:quad)
   end
 
+  def test_clear_powerups_on_death_matches_quake_playerdie_cleanup
+    @ps.add_powerup(:pentagram, game_time: 10.0)
+    @ps.add_powerup(:quad, game_time: 10.0)
+    @ps.add_powerup(:ring, game_time: 10.0)
+    @ps.add_powerup(:biosuit, game_time: 10.0)
+    @ps.update_powerups(20.0)
+
+    @ps.clear_powerups_on_death
+
+    assert_empty @ps.powerup_finished
+    assert_equal 0, @ps.effects
+  end
+
   def test_keys_match_quake_single_pickup_and_consumption
     assert @ps.add_key(:silver)
     refute @ps.add_key(:silver)

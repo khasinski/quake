@@ -388,6 +388,11 @@ module Quake
         end
       end
 
+      def clear_powerups_on_death
+        @powerup_finished.clear
+        @effects &= ~POWERUP_EFFECT_BITS
+      end
+
       def take_damage(amount, game_time: nil)
         amount = amount.to_f
         save = (ARMOR_SAVE.fetch(@armor_type, 0.0) * amount).ceil

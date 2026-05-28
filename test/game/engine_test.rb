@@ -876,6 +876,24 @@ class EngineTest < Minitest::Test
     engine&.shutdown
   end
 
+  def test_lethal_damage_clears_powerups_like_quake_playerdie
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.add_powerup(:quad, game_time: 0.0)
+    player_state.add_powerup(:ring, game_time: 0.0)
+    player_state.add_powerup(:biosuit, game_time: 0.0)
+    player_state.update_powerups(1.0)
+    player_state.health = 25
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, FakeSoundEvents.new)
+    engine.game_time = 1.0
+
+    engine.stub(:rand, 0.0) { engine.send(:damage_player, 50) }
+
+    assert_empty player_state.powerup_finished
+    assert_equal 0, player_state.effects
+  end
+
   def test_trigger_push_applies_quakec_velocity_scale
     engine = build_engine
     skip "pak0.pak not found" unless engine

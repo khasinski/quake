@@ -1446,6 +1446,23 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal "You need the gold runekey", gold_state.instance_variable_get(:@centerprint)
   end
 
+  def test_key_door_missing_key_plays_quake_try_sound
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "spawnflags" => "16"
+    )
+    sound_events = TriggerSoundEvents.new
+    brush = Quake::Game::BrushEntities.new(
+      [door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {},
+      worldtype: 2, sound_events: sound_events
+    )
+
+    brush.update(0.1, Vec3.new(32.0, 8.0, 8.0), player_state: Quake::Game::PlayerState.new)
+
+    assert_equal ["doors/basetry.wav"], sound_events.trigger_sounds
+  end
+
   def test_triggered_key_door_opens_without_consuming_key_like_quake_use
     door = entity(
       "classname" => "func_door",
@@ -1463,6 +1480,25 @@ class BrushEntitiesTest < Minitest::Test
 
     assert_equal :opening, door.state
     assert player_state.has_key?(:gold)
+  end
+
+  def test_triggered_key_door_plays_quake_use_sound
+    opener = entity("classname" => "trigger_relay", "target" => "door1")
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "targetname" => "door1",
+      "spawnflags" => "8"
+    )
+    sound_events = TriggerSoundEvents.new
+    brush = Quake::Game::BrushEntities.new(
+      [opener, door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)),
+      target_map([opener, door]), worldtype: 1, sound_events: sound_events
+    )
+
+    brush.use_targets(opener, activator: opener)
+
+    assert_equal ["doors/runeuse.wav"], sound_events.trigger_sounds
   end
 
   def test_triggered_key_door_opens_without_key_like_quake_use

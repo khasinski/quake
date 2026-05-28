@@ -1209,6 +1209,7 @@ module Quake
         return true unless required_key
         unless player_state&.has_key?(required_key)
           centerprint_key_required(player_state, required_key)
+          play_brush_noise(ent, :@noise3)
           return false
         end
 
@@ -1789,6 +1790,7 @@ module Quake
 
       def use_door(ent, activator:)
         owner = linked_door_owner(ent)
+        play_brush_noise(owner, :@noise4) if owner.instance_variable_get(:@required_key)
         if toggle_door?(owner) && [STATE_OPENING, STATE_OPEN].include?(owner.state)
           linked_door_group(owner).each do |member|
             member.instance_variable_set(:@triggered, false)

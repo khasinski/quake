@@ -365,6 +365,7 @@ module Quake
       end
 
       def setup_door(ent, model)
+        setup_bsp_push(ent)
         # Calculate move direction from angle
         dir = ent.forward_vector
         size = model.maxs - model.mins
@@ -386,6 +387,7 @@ module Quake
           ent.instance_variable_set(:@open_pos, pos2)
         end
         ent.instance_variable_set(:@max_health, ent.health) if ent.health.positive?
+        ent.instance_variable_set(:@takedamage, 1) if ent.health.positive?
         ent.instance_variable_set(:@regular_door, true)
         apply_door_noise(ent)
         apply_key_door_noise(ent)
@@ -431,6 +433,7 @@ module Quake
       end
 
       def setup_secret_door(ent, model)
+        setup_bsp_push(ent)
         ent.sounds = 3 if ent.sounds.zero?
         apply_secret_door_noise(ent)
         ent.speed = 50.0
@@ -445,6 +448,7 @@ module Quake
 
         ent.health = 10_000.0
         ent.instance_variable_set(:@max_health, 10_000.0)
+        ent.instance_variable_set(:@takedamage, 1)
       end
 
       def apply_secret_door_noise(ent)
@@ -462,6 +466,7 @@ module Quake
       end
 
       def setup_platform(ent, model)
+        setup_bsp_push(ent)
         ent.sounds = 2 if ent.sounds.zero?
         apply_platform_noise(ent)
         ent.classname = "plat"
@@ -504,6 +509,7 @@ module Quake
       end
 
       def setup_button(ent, model)
+        setup_bsp_push(ent)
         dir = ent.forward_vector
         size = model.maxs - model.mins
         move_dist = dir.x.abs * size.x + dir.y.abs * size.y + dir.z.abs * size.z
@@ -511,12 +517,15 @@ module Quake
 
         ent.instance_variable_set(:@open_pos, ent.position + dir * move_dist)
         ent.instance_variable_set(:@max_health, ent.health) if ent.health.positive?
+        ent.instance_variable_set(:@takedamage, 1) if ent.health.positive?
         ent.instance_variable_set(:@noise, button_noise(ent.sounds))
       end
 
       def setup_train(ent, model)
         raise "func_train without a target" if ent.target.nil? || ent.target.empty?
 
+        setup_bsp_push(ent)
+        ent.instance_variable_set(:@cnt, 1)
         ent.properties["dmg"] = "2" if ent["dmg"].nil? || ent["dmg"].to_f.zero?
         apply_train_noise(ent)
         ent.instance_variable_set(:@train_mins, model.mins)
@@ -533,6 +542,9 @@ module Quake
       def setup_teleport_train(ent)
         raise "func_train without a target" if ent.target.nil? || ent.target.empty?
 
+        ent.instance_variable_set(:@solid, 0)
+        ent.instance_variable_set(:@movetype, 7)
+        ent.instance_variable_set(:@cnt, 1)
         ent.instance_variable_set(:@noise, "misc/null.wav")
         ent.instance_variable_set(:@noise1, "misc/null.wav")
         ent.instance_variable_set(:@avelocity, Math::Vec3.new(100.0, 200.0, 300.0))
@@ -553,6 +565,11 @@ module Quake
                         end
         ent.instance_variable_set(:@noise, noise)
         ent.instance_variable_set(:@noise1, noise1)
+      end
+
+      def setup_bsp_push(ent)
+        ent.instance_variable_set(:@solid, 4)
+        ent.instance_variable_set(:@movetype, 7)
       end
 
       def button_noise(sounds)

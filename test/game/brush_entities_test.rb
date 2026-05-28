@@ -19,7 +19,22 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal 40.0, button.speed
     assert_equal 1.0, button.wait
     assert_equal 4.0, button.lip
+    assert_equal 4, button.instance_variable_get(:@solid)
+    assert_equal 7, button.instance_variable_get(:@movetype)
     assert_vec3 Vec3.new(60.0, 0.0, 0.0), button.instance_variable_get(:@open_pos)
+  end
+
+  def test_shootable_button_sets_quake_damageable_state
+    button = entity(
+      "classname" => "func_button",
+      "model" => "*1",
+      "health" => "10"
+    )
+
+    Quake::Game::BrushEntities.new([button], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {})
+
+    assert_equal 10.0, button.instance_variable_get(:@max_health)
+    assert_equal 1, button.instance_variable_get(:@takedamage)
   end
 
   def test_button_uses_quake_sounds_key_for_noise
@@ -190,7 +205,22 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal 3.0, door.wait
     assert_equal 8.0, door.lip
     assert_equal "door", door.classname
+    assert_equal 4, door.instance_variable_get(:@solid)
+    assert_equal 7, door.instance_variable_get(:@movetype)
     assert_vec3 Vec3.new(56.0, 0.0, 0.0), door.instance_variable_get(:@open_pos)
+  end
+
+  def test_shootable_door_sets_quake_damageable_state
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "health" => "25"
+    )
+
+    Quake::Game::BrushEntities.new([door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {})
+
+    assert_equal 25.0, door.instance_variable_get(:@max_health)
+    assert_equal 1, door.instance_variable_get(:@takedamage)
   end
 
   def test_door_uses_quake_sounds_key_for_move_noises
@@ -358,7 +388,10 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal 50.0, door.speed
     assert_equal 5.0, door.wait
     assert_equal "door", door.classname
+    assert_equal 4, door.instance_variable_get(:@solid)
+    assert_equal 7, door.instance_variable_get(:@movetype)
     assert_equal 10_000.0, door.health
+    assert_equal 1, door.instance_variable_get(:@takedamage)
     assert_equal 2.0, door.instance_variable_get(:@dmg)
     assert_equal Vec3::ORIGIN, door.instance_variable_get(:@oldorigin)
     assert door.instance_variable_get(:@secret_door)
@@ -742,6 +775,8 @@ class BrushEntitiesTest < Minitest::Test
 
     assert_equal "plat", plat.classname
     assert_equal 150.0, plat.speed
+    assert_equal 4, plat.instance_variable_get(:@solid)
+    assert_equal 7, plat.instance_variable_get(:@movetype)
     assert_vec3 Vec3.new(0.0, 0.0, 72.0), plat.position
     assert_vec3 Vec3.new(0.0, 0.0, 128.0), plat.instance_variable_get(:@open_pos)
     assert_vec3 Vec3.new(0.0, 0.0, 72.0), plat.instance_variable_get(:@closed_pos)
@@ -863,6 +898,9 @@ class BrushEntitiesTest < Minitest::Test
 
     assert_vec3 Vec3.new(100.0, 0.0, 0.0), train.position
     assert_equal "train", train.classname
+    assert_equal 4, train.instance_variable_get(:@solid)
+    assert_equal 7, train.instance_variable_get(:@movetype)
+    assert_equal 1, train.instance_variable_get(:@cnt)
     assert_equal "corner1", train.target
     assert_equal :opening, train.state
     assert_vec3 Vec3.new(200.0, 0.0, 0.0), train.instance_variable_get(:@open_pos)
@@ -1114,6 +1152,9 @@ class BrushEntitiesTest < Minitest::Test
     )
 
     assert_vec3 Vec3.new(100.0, 0.0, 0.0), train.position
+    assert_equal 0, train.instance_variable_get(:@solid)
+    assert_equal 7, train.instance_variable_get(:@movetype)
+    assert_equal 1, train.instance_variable_get(:@cnt)
     assert_equal :opening, train.state
     assert_vec3 Vec3.new(200.0, 0.0, 0.0), train.instance_variable_get(:@open_pos)
     assert_vec3 Vec3.new(100.0, 200.0, 300.0), train.instance_variable_get(:@avelocity)

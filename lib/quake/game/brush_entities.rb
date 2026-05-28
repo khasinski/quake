@@ -624,6 +624,7 @@ module Quake
         ent.instance_variable_set(:@noise, "misc/null.wav")
         ent.instance_variable_set(:@noise1, "misc/null.wav")
         ent.instance_variable_set(:@avelocity, Math::Vec3.new(100.0, 200.0, 300.0))
+        ent.properties["model"] = "progs/teleport.mdl"
 
         first = @target_map[ent.target]&.first
         unless first

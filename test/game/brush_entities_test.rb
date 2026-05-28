@@ -1868,7 +1868,8 @@ class BrushEntitiesTest < Minitest::Test
   def test_misc_teleporttrain_uses_quake_train_path_and_spin
     train = entity(
       "classname" => "misc_teleporttrain",
-      "target" => "corner1"
+      "target" => "corner1",
+      "model" => "progs/stale.mdl"
     )
     corner1 = entity(
       "classname" => "path_corner",
@@ -1896,6 +1897,7 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal :opening, train.state
     assert_vec3 Vec3.new(200.0, 0.0, 0.0), train.instance_variable_get(:@open_pos)
     assert_vec3 Vec3.new(100.0, 200.0, 300.0), train.instance_variable_get(:@avelocity)
+    assert_equal "progs/teleport.mdl", train["model"]
     assert_equal ["misc/null.wav", "misc/null.wav"],
                  [train.instance_variable_get(:@noise), train.instance_variable_get(:@noise1)]
 

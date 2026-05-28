@@ -334,6 +334,8 @@ module Quake
       end
 
       def walk_move(dt, level)
+        old_velocity = @velocity
+
         # Desired new position
         desired = @position + @velocity * dt
 
@@ -369,7 +371,7 @@ module Quake
         forward_pos = forward_trace.end_pos
 
         # Step back down
-        step_down = Math::Vec3.new(forward_pos.x, forward_pos.y, forward_pos.z - STEP_SIZE)
+        step_down = Math::Vec3.new(forward_pos.x, forward_pos.y, forward_pos.z - STEP_SIZE + old_velocity.z * dt)
         down_trace = trace_move(level, forward_pos, step_down)
 
         if down_trace.fraction < 1.0 && down_trace.plane_normal &&

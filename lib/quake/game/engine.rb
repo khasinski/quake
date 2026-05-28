@@ -1500,6 +1500,12 @@ module Quake
           )
           if entity_hit
             ent, hit_pos = entity_hit
+            if projectile.kind == :grenade && !grenade_explodes_on_touch?(ent)
+              @sound_events&.on_grenade_bounce
+              next_projectiles << projectile.with(position: hit_pos, velocity: velocity)
+              next
+            end
+
             touch_projectile(projectile, hit_pos, ent)
             next
           end
@@ -1555,6 +1561,11 @@ module Quake
         else
           explode_projectile(projectile, position)
         end
+      end
+
+      def grenade_explodes_on_touch?(ent)
+        takedamage = ent.instance_variable_get(:@takedamage)
+        takedamage.nil? || takedamage == 2
       end
 
       def spike_projectile?(projectile)

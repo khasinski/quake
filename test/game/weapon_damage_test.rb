@@ -1322,6 +1322,7 @@ class WeaponDamageTest < Minitest::Test
       "origin" => "40 0 0",
       "health" => "150"
     )
+    target.instance_variable_set(:@takedamage, 2)
     engine.instance_variable_set(:@entities, [target])
 
     engine.send(:fire_grenade, grenade_event)
@@ -1329,6 +1330,26 @@ class WeaponDamageTest < Minitest::Test
 
     assert target.health < 150.0
     assert_empty engine.instance_variable_get(:@projectiles)
+  end
+
+  def test_grenade_touch_bounces_off_non_aim_damageable_like_quake
+    engine = build_engine
+    sound_events = FakeSoundEvents.new
+    target = Quake::Entity.new(
+      "classname" => "func_button",
+      "origin" => "40 0 0",
+      "health" => "10"
+    )
+    target.instance_variable_set(:@takedamage, 1)
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.instance_variable_set(:@entities, [target])
+
+    engine.send(:fire_grenade, grenade_event)
+    engine.send(:update_projectiles, 0.1)
+
+    assert_equal 10.0, target.health
+    assert_equal [:grenade_bounce], sound_events.grenade_events
+    refute_empty engine.instance_variable_get(:@projectiles)
   end
 
   def test_grenade_world_bounce_plays_quake_bounce_sound

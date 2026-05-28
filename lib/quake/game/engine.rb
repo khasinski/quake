@@ -659,6 +659,7 @@ module Quake
       def process_item_pickup_targets(event)
         entity = event[:entity]
         return unless entity
+        return if event[:use_targets] == false
         return if event[:type] == :backpack || entity.classname == "item_backpack"
 
         @brush_game&.use_targets(entity, activator: @player_state)

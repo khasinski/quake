@@ -489,6 +489,40 @@ class ItemPickupsTest < Minitest::Test
     assert_equal :sub_regen, ent.instance_variable_get(:@think)
   end
 
+  def test_weapon_pickup_in_quake_deathmatch_three_leaves_item_in_place
+    ent = make_entity("weapon_nailgun", Vec3.new(0.0, 0.0, 0.0), "model" => "progs/g_nail.mdl")
+    ent.instance_variable_set(:@solid, 1)
+    pickups = Quake::Game::ItemPickups.new([ent], deathmatch: 3)
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 12.5)
+
+    assert_equal 1, events.size
+    assert_equal :weapon, events[0][:type]
+    assert_equal false, events[0][:use_targets]
+    assert_includes @ps.weapons_owned, :nailgun
+    assert_equal 30, @ps.ammo[:nails]
+    refute pickups.picked_up?(ent)
+    assert_equal "progs/g_nail.mdl", ent["model"]
+    assert_equal 1, ent.instance_variable_get(:@solid)
+    assert_equal 0.0, ent.think_time
+    assert_nil ent.instance_variable_get(:@think)
+  end
+
+  def test_owned_weapon_in_quake_deathmatch_two_leave_mode_is_rejected
+    @ps.give_weapon(:nailgun, ammo_type: :nails, ammo_amount: 30)
+    ent = make_entity("weapon_nailgun", Vec3.new(0.0, 0.0, 0.0), "model" => "progs/g_nail.mdl")
+    ent.instance_variable_set(:@solid, 1)
+    pickups = Quake::Game::ItemPickups.new([ent], deathmatch: 2)
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 12.5)
+
+    assert_empty events
+    assert_equal 30, @ps.ammo[:nails]
+    refute pickups.picked_up?(ent)
+    assert_equal "progs/g_nail.mdl", ent["model"]
+    assert_equal 1, ent.instance_variable_get(:@solid)
+  end
+
   def test_pickup_owned_weapon_with_full_ammo_still_removes_like_quake
     @ps.give_weapon(:nailgun, ammo_type: :nails, ammo_amount: 200)
     ent = make_entity("weapon_nailgun", Vec3.new(0.0, 0.0, 0.0))

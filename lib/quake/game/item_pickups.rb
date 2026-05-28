@@ -136,13 +136,17 @@ module Quake
 
           picked = try_pickup(player_state, defn, ent, game_time: game_time, water_level: water_level)
           if picked
-            @picked_up.add(ent.object_id)
-            hide_picked_item(ent, defn, game_time)
+            leaves_item = leave_weapon_pickup?(defn)
+            unless leaves_item
+              @picked_up.add(ent.object_id)
+              hide_picked_item(ent, defn, game_time)
+            end
             events << {
               classname: ent.classname,
               type: defn[:type],
               entity: ent,
-              sound: pickup_sound(defn, ent)
+              sound: pickup_sound(defn, ent),
+              use_targets: !leaves_item
             }
           end
         end
@@ -252,6 +256,10 @@ module Quake
         @deathmatch == 3 || @deathmatch == 5
       end
 
+      def leave_weapon_pickup?(defn)
+        defn[:type] == :weapon && [2, 3, 5].include?(@deathmatch)
+      end
+
       def health_mega?(ent)
         healtype = ent.instance_variable_get(:@healtype)
         return healtype == 2 unless healtype.nil?
@@ -281,6 +289,8 @@ module Quake
           ps.add_ammo(ammo[:type], ammo[:amount], auto_switch: true, water_level: water_level)
 
         when :weapon
+          return false if leave_weapon_pickup?(defn) && ps.weapons_owned.include?(defn[:weapon])
+
           ps.give_weapon(defn[:weapon],
                          ammo_type: defn[:ammo_type],
                          ammo_amount: defn[:ammo_amount],

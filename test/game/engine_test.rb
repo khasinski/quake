@@ -297,6 +297,25 @@ class EngineTest < Minitest::Test
     refute target.instance_variable_get(:@triggered)
   end
 
+  def test_leave_weapon_pickup_does_not_fire_targets_like_quake
+    engine = Quake::Game::Engine.allocate
+    weapon = Quake::Entity.new(
+      "classname" => "weapon_nailgun",
+      "target" => "relay"
+    )
+    target = Quake::Entity.new(
+      "classname" => "info_notnull",
+      "targetname" => "relay"
+    )
+    entities = [weapon, target]
+    brush_game = Quake::Game::BrushEntities.new(entities, nil, Quake::EntityParser.build_target_map(entities))
+    engine.instance_variable_set(:@brush_game, brush_game)
+
+    engine.send(:process_item_pickup_targets, { entity: weapon, type: :weapon, use_targets: false })
+
+    refute target.instance_variable_get(:@triggered)
+  end
+
   def test_item_pickup_feedback_emits_quake_bonus_flash
     engine = Quake::Game::Engine.allocate
     item = Quake::Entity.new(

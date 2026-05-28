@@ -312,6 +312,32 @@ class ItemPickupsTest < Minitest::Test
     assert_equal 65, @ps.ammo[:shells] # 25 starting + QuakeC aflag 40
   end
 
+  def test_quake_ammo_touch_rejects_item_when_current_ammo_is_full
+    ent = make_entity("item_shells", Vec3.new(0.0, 0.0, 0.0))
+    pickups = Quake::Game::ItemPickups.new([ent])
+    @ps.ammo[:shells] = 100
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 3.0)
+
+    assert_empty events
+    assert_equal 100, @ps.ammo[:shells]
+    assert_equal "maps/b_shell0.bsp", ent["model"]
+    refute pickups.picked_up?(ent)
+  end
+
+  def test_quake_ammo_touch_picks_up_below_full_and_bounds_ammo
+    ent = make_entity("item_shells", Vec3.new(0.0, 0.0, 0.0))
+    pickups = Quake::Game::ItemPickups.new([ent])
+    @ps.ammo[:shells] = 95
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 3.0)
+
+    assert_equal 1, events.size
+    assert_equal 100, @ps.ammo[:shells]
+    assert_equal "", ent["model"]
+    assert pickups.picked_up?(ent)
+  end
+
   def test_pickup_big_ammo_uses_quake_spawnflag_amounts
     nails = make_entity("item_spikes", Vec3.new(0.0, 0.0, 0.0), "spawnflags" => "1")
     rockets = make_entity("item_rockets", Vec3.new(5.0, 0.0, 0.0), "spawnflags" => "1")

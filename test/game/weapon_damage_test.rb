@@ -1833,6 +1833,7 @@ class WeaponDamageTest < Minitest::Test
   def test_rocket_projectile_renders_alias_model_with_quake_vectoangles
     engine = build_engine
     renderer = FakeAliasRenderer.new
+    engine.game_time = 1.25
     projectile = Quake::Game::Engine::Projectile.new(
       kind: :rocket,
       position: Vec3.new(1.0, 2.0, 3.0),
@@ -1862,6 +1863,7 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 90, call.fetch(:yaw)
     assert_equal 0, call.fetch(:pitch)
     assert_equal 0.0, call.fetch(:roll)
+    assert_equal 1.25, call.fetch(:time)
   end
 
   def test_rocket_projectile_applies_quake_direct_and_radius_damage_on_touch

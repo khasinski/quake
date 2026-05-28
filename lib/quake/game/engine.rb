@@ -2462,7 +2462,8 @@ module Quake
             position: projectile.position,
             yaw: projectile.angles.y,
             pitch: -projectile.angles.x,
-            roll: projectile.angles.z
+            roll: projectile.angles.z,
+            time: @game_time
           )
         end
       end

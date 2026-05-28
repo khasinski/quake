@@ -2324,6 +2324,114 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 20.0, target.health
   end
 
+  def test_lightning_spawns_quake_temp_beam
+    engine = build_engine
+    engine.game_time = 3.0
+
+    engine.send(:fire_lightning, lightning_event)
+
+    beam = engine.instance_variable_get(:@temporary_beams).first
+    assert_equal Quake::Game::Engine::VIEW_ENTITY, beam.entity
+    assert_equal "progs/bolt2.mdl", beam.model
+    assert_in_delta 3.2, beam.end_time, 0.000001
+    assert_vec3_in_delta Vec3.new(0.0, 0.0, 16.0), beam.start
+    assert_vec3_in_delta Vec3.new(600.0, 0.0, 16.0), beam.finish
+  end
+
+  def test_quake_temp_beam_replaces_same_entity_and_expires
+    engine = build_engine
+    engine.game_time = 2.0
+    engine.send(
+      :spawn_temp_lightning_beam,
+      entity: 7,
+      start: Vec3::ORIGIN,
+      finish: Vec3.new(75.0, 0.0, 0.0),
+      model: "progs/bolt.mdl"
+    )
+    engine.game_time = 2.1
+
+    engine.send(
+      :spawn_temp_lightning_beam,
+      entity: 7,
+      start: Vec3.new(1.0, 2.0, 3.0),
+      finish: Vec3.new(1.0, 2.0, 63.0),
+      model: "progs/bolt3.mdl"
+    )
+
+    beams = engine.instance_variable_get(:@temporary_beams)
+    assert_equal 1, beams.size
+    assert_equal "progs/bolt3.mdl", beams.first.model
+    assert_in_delta 2.3, beams.first.end_time, 0.000001
+
+    engine.game_time = 2.301
+    engine.send(:update_temporary_entities)
+    assert_empty engine.instance_variable_get(:@temporary_beams)
+  end
+
+  def test_quake_temp_beam_segments_use_thirty_unit_spacing_and_angles
+    engine = build_engine
+    engine.game_time = 1.0
+    beam = engine.send(
+      :spawn_temp_lightning_beam,
+      entity: 7,
+      start: Vec3::ORIGIN,
+      finish: Vec3.new(75.0, 0.0, 0.0),
+      model: "progs/bolt.mdl"
+    )
+
+    segments = with_rand_sequence(engine, 0.0, 0.5, 0.999) { engine.send(:beam_segments, beam) }
+
+    assert_equal 3, segments.size
+    assert_equal [0, 180, 359], segments.map(&:roll)
+    assert_equal [0, 0, 0], segments.map(&:pitch)
+    assert_equal [0, 0, 0], segments.map(&:yaw)
+    assert_vec3_in_delta Vec3::ORIGIN, segments[0].origin
+    assert_vec3_in_delta Vec3.new(30.0, 0.0, 0.0), segments[1].origin
+    assert_vec3_in_delta Vec3.new(60.0, 0.0, 0.0), segments[2].origin
+  end
+
+  def test_quake_view_entity_beam_start_tracks_player_origin
+    engine = build_engine
+    beam = engine.send(
+      :spawn_temp_lightning_beam,
+      entity: Quake::Game::Engine::VIEW_ENTITY,
+      start: Vec3::ORIGIN,
+      finish: Vec3.new(90.0, 0.0, 16.0),
+      model: "progs/bolt2.mdl"
+    )
+    engine.player.position = Vec3.new(10.0, 0.0, 0.0)
+
+    segment = with_rand_sequence(engine, 0.0) { engine.send(:beam_segments, beam).first }
+
+    assert_vec3_in_delta Vec3.new(10.0, 0.0, 16.0), segment.origin
+  end
+
+  def test_render_temp_beams_uses_quake_alias_segments
+    engine = build_engine
+    renderer = FakeAliasRenderer.new
+    engine.instance_variable_set(:@mdl_renderers, { "progs/bolt2.mdl" => renderer })
+    engine.game_time = 1.0
+    engine.send(
+      :spawn_temp_lightning_beam,
+      entity: 7,
+      start: Vec3::ORIGIN,
+      finish: Vec3.new(60.0, 0.0, 0.0),
+      model: "progs/bolt2.mdl"
+    )
+
+    with_rand_sequence(engine, 0.25, 0.5) { engine.send(:render_temp_beams) }
+
+    assert_equal 2, renderer.calls.size
+    first = renderer.calls.first
+    assert_equal 0, first.fetch(:frame_index)
+    assert_vec3_in_delta Vec3::ORIGIN, first.fetch(:position)
+    assert_equal 0, first.fetch(:yaw)
+    assert_equal 0, first.fetch(:pitch)
+    assert_equal 90, first.fetch(:roll)
+    assert_equal 200.0, first.fetch(:ambient_light)
+    assert_equal 200.0, first.fetch(:shade_light)
+  end
+
   def test_lightning_direct_player_hit_adds_quake_vertical_kick
     engine = build_engine
     target = Quake::Entity.new(

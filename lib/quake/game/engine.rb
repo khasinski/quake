@@ -102,6 +102,7 @@ module Quake
         @current_map = nil
         @projectiles = []
         @temporary_dynamic_lights = []
+        @temporary_beams = []
         @environment_damage_time = 0.0
         @air_finished = 12.0
         @drown_damage = 2.0
@@ -127,6 +128,7 @@ module Quake
         @target_map = EntityParser.build_target_map(@entities)
         @projectiles = []
         @temporary_dynamic_lights = []
+        @temporary_beams = []
         @environment_damage_time = 0.0
         @air_finished = @game_time + 12.0
         @drown_damage = 2.0
@@ -144,18 +146,8 @@ module Quake
 
         # Load MDL models referenced by entities
         @mdl_cache ||= {}
-        @entities.each do |ent|
-          model_path = ent["model"]
-          next unless model_path&.end_with?(".mdl")
-          next if @mdl_cache.key?(model_path)
-          begin
-            mdl_data = @pak.read(model_path)
-            @mdl_cache[model_path] = Mdl::Reader.new(mdl_data).parse
-          rescue => e
-            warn "Failed to load #{model_path}: #{e.message}"
-            @mdl_cache[model_path] = nil
-          end
-        end
+        @entities.each { |ent| load_mdl_model(ent["model"]) }
+        TEMP_ENTITY_MODELS.each { |model_path| load_mdl_model(model_path) }
 
         # Persistent player state across level loads
         @player_state ||= PlayerState.new
@@ -280,6 +272,7 @@ module Quake
         end
 
         render_projectiles
+        render_temp_beams
         @particles&.render
         @viewmodel&.render(@camera, @window.aspect_ratio, visible: viewmodel_visible?)
         @hud&.render(@player_state)
@@ -433,6 +426,11 @@ module Quake
         rocket_launcher: "Rocket Launcher",
         lightning_gun: "Thunderbolt"
       }.freeze
+      TEMP_ENTITY_MODELS = %w[
+        progs/bolt.mdl progs/bolt2.mdl progs/bolt3.mdl
+      ].freeze
+      MAX_BEAMS = 24
+      VIEW_ENTITY = 1
       Projectile = Data.define(
         :kind, :position, :velocity, :damage, :damage_variance, :radius_damage, :explode_at,
         :model, :movetype, :solid, :effects, :angles, :avelocity, :voided, :owner
@@ -443,6 +441,8 @@ module Quake
       end
       DynamicLight = Data.define(:key, :origin, :radius, :minlight, :die)
       TemporaryDynamicLight = Data.define(:origin, :radius, :minlight, :start_time, :die, :decay)
+      TemporaryBeam = Data.define(:entity, :model, :end_time, :start, :finish)
+      TemporaryBeamSegment = Data.define(:model, :origin, :pitch, :yaw, :roll)
       WeaponSound = Data.define(:sound)
 
       def build_renderers
@@ -473,6 +473,19 @@ module Quake
 
         @hud = Renderer::GLHud.new(@wad, @palette, @window.width, @window.height) if @wad
         @particles = Renderer::GLParticles.new(@palette)
+      end
+
+      def load_mdl_model(model_path)
+        return unless model_path&.end_with?(".mdl")
+        return if @mdl_cache.key?(model_path)
+
+        begin
+          mdl_data = @pak.read(model_path)
+          @mdl_cache[model_path] = Mdl::Reader.new(mdl_data).parse
+        rescue => e
+          warn "Failed to load #{model_path}: #{e.message}"
+          @mdl_cache[model_path] = nil
+        end
       end
 
       def apply_start_map_parms
@@ -1416,6 +1429,7 @@ module Quake
       end
 
       def update_temporary_entities
+        @temporary_beams&.reject! { |beam| beam.end_time < @game_time.to_f }
         return unless @entities
 
         @entities.each do |ent|
@@ -1686,7 +1700,32 @@ module Quake
         trace = Physics::HullTrace.trace_world_and_entities(
           @level, src, src + dir * event.range, solid_brush, hull_num: 0
         )
+        spawn_temp_lightning_beam(
+          entity: VIEW_ENTITY,
+          start: src,
+          finish: trace.end_pos,
+          model: "progs/bolt2.mdl"
+        )
         lightning_damage(@player.position, trace.end_pos + dir * 4.0, event.damage)
+      end
+
+      def spawn_temp_lightning_beam(entity:, start:, finish:, model:)
+        @temporary_beams ||= []
+        beam = TemporaryBeam.new(
+          entity: entity,
+          model: model,
+          end_time: @game_time.to_f + 0.2,
+          start: start,
+          finish: finish
+        )
+        index = @temporary_beams.find_index { |existing| existing.entity == entity }
+        index ||= @temporary_beams.find_index { |existing| existing.end_time < @game_time.to_f }
+        if index
+          @temporary_beams[index] = beam
+        elsif @temporary_beams.size < MAX_BEAMS
+          @temporary_beams << beam
+        end
+        beam
       end
 
       def lightning_damage(src, dst, damage)
@@ -2535,6 +2574,67 @@ module Quake
             shade_light: shade_light
           )
         end
+      end
+
+      def render_temp_beams
+        active_temp_beam_segments.each do |segment|
+          gl_model = @mdl_renderers&.[](segment.model)
+          next unless gl_model
+
+          ambient_light, shade_light = alias_entity_lighting(segment.origin)
+          gl_model.render(
+            frame_index: 0,
+            lerp: 0.0,
+            position: segment.origin,
+            yaw: segment.yaw,
+            pitch: -segment.pitch,
+            roll: segment.roll,
+            time: @game_time,
+            ambient_light: ambient_light,
+            shade_light: shade_light
+          )
+        end
+      end
+
+      def active_temp_beam_segments
+        Array(@temporary_beams).flat_map do |beam|
+          next [] if beam.end_time < @game_time.to_f
+
+          beam_segments(beam)
+        end
+      end
+
+      def beam_segments(beam)
+        start = beam_start_position(beam)
+        dist = beam.finish - start
+        length = dist.length
+        return [] if length.zero?
+
+        dir = dist * (1.0 / length)
+        pitch, yaw = quake_vectoangles(dist)
+        origin = start
+        remaining = length
+        segments = []
+        while remaining.positive?
+          segments << TemporaryBeamSegment.new(
+            model: beam.model,
+            origin: origin,
+            pitch: pitch,
+            yaw: yaw,
+            roll: (rand * 360.0).to_i
+          )
+          origin += dir * 30.0
+          remaining -= 30.0
+        end
+        segments
+      end
+
+      def beam_start_position(beam)
+        if beam.entity == VIEW_ENTITY && @player
+          return @player.position + Math::Vec3.new(0.0, 0.0, 16.0)
+        end
+
+        beam.start
       end
 
       def alias_entity_lighting(origin, ambient_light: 200.0, shade_light: 200.0)

@@ -19,7 +19,77 @@ class GLSkyTest < Minitest::Test
     assert_equal [0], surfaces.map { |surf| surf[:face_index] }.uniq
   end
 
+  def test_upload_sky_halves_matches_glquake_layer_order_and_transparent_average
+    sky = Quake::Renderer::GLSky.allocate
+    sky.instance_variable_set(:@palette, FakePalette.new)
+    texture = Quake::Bsp::MipTex.new(
+      name: "sky4",
+      width: 4,
+      height: 2,
+      offsets: [0, 0, 0, 0],
+      pixels: [
+        0, 1, 10, 20,
+        2, 0, 30, 40
+      ].pack("C*"),
+      anim_total: 0,
+      anim_min: 0,
+      anim_max: 0,
+      anim_next: nil,
+      alternate_anims: nil
+    )
+    uploads = []
+
+    stub_gl_methods(
+      GenTextures: ->(_count, buf) { buf.replace([uploads.size + 1].pack("V")) },
+      BindTexture: ->(_target, _texture) {},
+      TexImage2D: ->(*args) { uploads << args[8].bytes },
+      TexParameteri: ->(_target, _param, _value) {}
+    ) do
+      sky.send(:upload_sky_halves, texture)
+    end
+
+    assert_equal [
+      10, 10, 10, 255,
+      20, 20, 20, 255,
+      30, 30, 30, 255,
+      40, 40, 40, 255
+    ], uploads.fetch(0)
+    assert_equal [
+      25, 25, 25, 0,
+      1, 1, 1, 255,
+      2, 2, 2, 255,
+      25, 25, 25, 0
+    ], uploads.fetch(1)
+    assert_equal 1, sky.instance_variable_get(:@solid_tex)
+    assert_equal 2, sky.instance_variable_get(:@alpha_tex)
+  end
+
   private
+
+  class FakePalette
+    def rgb(index)
+      [index, index, index]
+    end
+  end
+
+  def stub_gl_methods(methods)
+    gl_singleton = GL.singleton_class
+    originals = {}
+    methods.each do |name, replacement|
+      originals[name] = GL.method(name) if GL.respond_to?(name)
+      gl_singleton.define_method(name, &replacement)
+    end
+    yield
+  ensure
+    methods.each_key do |name|
+      if originals[name]
+        original = originals[name]
+        gl_singleton.define_method(name) { |*args| original.call(*args) }
+      else
+        gl_singleton.remove_method(name)
+      end
+    end
+  end
 
   def sky_level
     texture = Quake::Bsp::MipTex.new(

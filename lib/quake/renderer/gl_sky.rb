@@ -110,29 +110,44 @@ module Quake
         h = miptex.height  # 128
         half_w = w / 2     # 128
 
-        # Extract left half (solid background)
+        # GLQuake uses the right half as the solid background layer.
         solid_pixels = String.new(capacity: half_w * h)
         h.times do |row|
-          src_offset = row * w
+          src_offset = row * w + half_w
           solid_pixels << miptex.pixels[src_offset, half_w]
         end
 
-        # Extract right half (alpha foreground)
+        # GLQuake uses the left half as the alpha foreground layer.
         alpha_pixels = String.new(capacity: half_w * h)
         h.times do |row|
-          src_offset = row * w + half_w
+          src_offset = row * w
           alpha_pixels << miptex.pixels[src_offset, half_w]
         end
 
+        transparent_rgb = average_rgb(solid_pixels)
         @solid_tex = upload_texture(solid_pixels, half_w, h, transparent: false)
-        @alpha_tex = upload_texture(alpha_pixels, half_w, h, transparent: true)
+        @alpha_tex = upload_texture(alpha_pixels, half_w, h, transparent: true, transparent_rgb: transparent_rgb)
       end
 
-      def upload_texture(pixels, width, height, transparent:)
+      def average_rgb(pixels)
+        r = g = b = 0
+        pixels.each_byte do |idx|
+          pr, pg, pb = @palette.rgb(idx)
+          r += pr
+          g += pg
+          b += pb
+        end
+
+        count = pixels.bytesize
+        [r / count, g / count, b / count]
+      end
+
+      def upload_texture(pixels, width, height, transparent:, transparent_rgb: nil)
         rgba = String.new(capacity: width * height * 4)
         pixels.each_byte do |idx|
-          r, g, b = @palette.rgb(idx)
-          a = (transparent && idx == 0) ? 0 : 255
+          is_transparent = transparent && idx == 0
+          r, g, b = is_transparent ? transparent_rgb : @palette.rgb(idx)
+          a = is_transparent ? 0 : 255
           rgba << r << g << b << a
         end
 

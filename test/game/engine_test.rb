@@ -1403,6 +1403,43 @@ class EngineTest < Minitest::Test
     assert_equal [:ring_idle, :ring_idle], sound_events.player_events
   end
 
+  def test_ring_powerup_uses_quake_eyes_model_until_finish_is_cleared
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player.instance_variable_set(:@model, "progs/player.mdl")
+    player.instance_variable_set(:@frame, 12)
+    player_state.add_powerup(:ring, game_time: 10.0)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@player, player)
+
+    player_state.update_powerups(40.0)
+    engine.send(:update_player_powerup_visual_state)
+
+    assert_equal "progs/eyes.mdl", player.instance_variable_get(:@model)
+    assert_equal 0, player.instance_variable_get(:@frame)
+
+    player_state.update_powerups(40.01)
+    engine.send(:update_player_powerup_visual_state)
+
+    assert_equal "progs/player.mdl", player.instance_variable_get(:@model)
+  end
+
+  def test_dead_player_keeps_death_model_during_powerup_visual_update
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player_state.add_powerup(:ring, game_time: 10.0)
+    player_state.health = 0
+    player.instance_variable_set(:@model, "progs/h_player.mdl")
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@player, player)
+
+    engine.send(:update_player_powerup_visual_state)
+
+    assert_equal "progs/h_player.mdl", player.instance_variable_get(:@model)
+  end
+
   def test_jump_sound_matches_quake_ground_jump_release_gate
     engine = Quake::Game::Engine.allocate
     player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)

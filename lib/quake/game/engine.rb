@@ -198,6 +198,7 @@ module Quake
         @player_state.update_megahealth(@game_time) unless @item_pickups&.owns_megahealth_rot_for?(@player_state)
         check_powerup_warnings
         @player_state.update_powerups(@game_time)
+        update_player_powerup_visual_state
         update_start_items
         if @item_pickups
           @item_pickups.update(@game_time, player_state: @player_state).each do |evt|
@@ -1155,6 +1156,18 @@ module Quake
 
         @ring_idle_sound_finished = @game_time + (rand * 3.0) + 1.0
         @sound_events&.on_player(:ring_idle)
+      end
+
+      def update_player_powerup_visual_state
+        return unless @player && @player_state
+        return if @player_state.health <= 0
+
+        if @player_state.powerup_finished[:ring]
+          @player.instance_variable_set(:@model, "progs/eyes.mdl")
+          @player.instance_variable_set(:@frame, 0)
+        else
+          @player.instance_variable_set(:@model, "progs/player.mdl")
+        end
       end
 
       def check_no_ammo_weapon_switch

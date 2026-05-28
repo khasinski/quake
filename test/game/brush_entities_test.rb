@@ -59,6 +59,24 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal "buttons/switch04.wav", inout_button.instance_variable_get(:@noise)
   end
 
+  def test_button_touch_plays_quake_selected_noise_when_fired
+    button = entity(
+      "classname" => "func_button",
+      "model" => "*1",
+      "sounds" => "2"
+    )
+    sound_events = TriggerSoundEvents.new
+    brush = Quake::Game::BrushEntities.new(
+      [button], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {},
+      sound_events: sound_events
+    )
+
+    brush.update(0.1, Vec3.new(32.0, 8.0, 8.0))
+    brush.update(0.1, Vec3.new(32.0, 8.0, 8.0))
+
+    assert_equal ["buttons/switch02.wav"], sound_events.trigger_sounds
+  end
+
   def test_button_fires_targets_after_reaching_pressed_position
     button = entity(
       "classname" => "func_button",
@@ -226,6 +244,26 @@ class BrushEntitiesTest < Minitest::Test
 
     assert_equal :opening, button.state
     assert_equal 0.0, button.instance_variable_get(:@move_fraction)
+  end
+
+  def test_button_use_plays_quake_selected_noise_when_fired
+    relay = entity("classname" => "trigger_relay", "target" => "button1")
+    button = entity(
+      "classname" => "func_button",
+      "model" => "*1",
+      "targetname" => "button1",
+      "sounds" => "1"
+    )
+    sound_events = TriggerSoundEvents.new
+    brush = Quake::Game::BrushEntities.new(
+      [relay, button], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)),
+      target_map([relay, button]), sound_events: sound_events
+    )
+
+    brush.use_targets(relay, activator: relay)
+    brush.use_targets(relay, activator: relay)
+
+    assert_equal ["buttons/switch21.wav"], sound_events.trigger_sounds
   end
 
   def test_button_touch_reopens_while_returning_like_quake_button_fire

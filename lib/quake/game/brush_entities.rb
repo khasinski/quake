@@ -918,7 +918,7 @@ module Quake
           touched = !shootable_button?(ent) && near_entity?(ent, player_pos, 64.0)
           if touched || ent.instance_variable_get(:@triggered)
             ent.instance_variable_set(:@button_activator, player_state) if touched && player_state
-            ent.state = STATE_OPENING
+            fire_button(ent)
             ent.instance_variable_set(:@triggered, false)
           end
         when STATE_OPENING
@@ -947,7 +947,7 @@ module Quake
         when STATE_CLOSING
           if !shootable_button?(ent) && near_entity?(ent, player_pos, 64.0)
             ent.instance_variable_set(:@button_activator, player_state) if player_state
-            ent.state = STATE_OPENING
+            fire_button(ent)
             ent.instance_variable_set(:@move_fraction, 0.0)
             return
           end
@@ -1495,7 +1495,7 @@ module Quake
         ent.instance_variable_set(:@shot_disabled, true)
         ent.instance_variable_set(:@takedamage, 0)
         ent.instance_variable_set(:@button_activator, activator) if activator
-        ent.state = STATE_OPENING unless [STATE_OPENING, STATE_OPEN].include?(ent.state)
+        fire_button(ent)
         ent.instance_variable_set(:@move_fraction, 0.0)
         true
       end
@@ -1872,6 +1872,13 @@ module Quake
         ent.instance_variable_set(:@button_activator, activator)
         ent.instance_variable_set(:@triggered, false)
         ent.instance_variable_set(:@move_fraction, 0.0)
+        fire_button(ent)
+      end
+
+      def fire_button(ent)
+        return if [STATE_OPENING, STATE_OPEN].include?(ent.state)
+
+        play_trigger_sound(ent)
         ent.state = STATE_OPENING
       end
 

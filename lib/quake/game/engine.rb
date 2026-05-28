@@ -527,6 +527,8 @@ module Quake
       end
 
       def apply_environment_damage
+        return if @player&.noclip
+
         apply_drowning
         if @player.water_level.zero?
           update_water_transition_sounds

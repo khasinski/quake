@@ -744,7 +744,10 @@ class EngineTest < Minitest::Test
     engine.instance_variable_set(:@player_state, Quake::Game::PlayerState.new)
     engine.instance_variable_set(:@camera, Quake::Camera.new)
     particles = FakeParticles.new
+    sound_events = FakeSoundEvents.new
     engine.instance_variable_set(:@particles, particles)
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.game_time = 8.0
     trigger = Quake::Entity.new(
       "classname" => "trigger_teleport",
       "target" => "tele_dest"
@@ -764,6 +767,26 @@ class EngineTest < Minitest::Test
       [0.0, 0.0, 0.0],
       [100.0, 232.0, 327.0]
     ], particles.teleport_splashes.map { |pos| [pos.x.round(3), pos.y.round(3), pos.z.round(3)] }
+
+    fogs = engine.entities.select { |ent| ent.classname == "teleport_fog" }
+    assert_equal 2, fogs.length
+    assert_equal [
+      [0.0, 0.0, 0.0],
+      [100.0, 232.0, 327.0]
+    ], fogs.map { |fog| [fog.position.x.round(3), fog.position.y.round(3), fog.position.z.round(3)] }
+    assert fogs.all? { |fog| fog.instance_variable_get(:@think) == :play_teleport }
+    fogs.each { |fog| assert_in_delta 8.2, fog.think_time }
+
+    engine.game_time = 8.199
+    engine.send(:update_temporary_entities)
+    assert_empty sound_events.teleport_fog_sounds
+    assert fogs.none?(&:removed?)
+
+    engine.game_time = 8.2
+    engine.stub(:rand, 0.6) { engine.send(:update_temporary_entities) }
+
+    assert_equal ["misc/r_tele4.wav", "misc/r_tele4.wav"], sound_events.teleport_fog_sounds
+    assert fogs.all?(&:removed?)
   end
 
   def test_player_touched_trigger_uses_player_as_quake_activator
@@ -1956,12 +1979,13 @@ class EngineTest < Minitest::Test
   end
 
   class FakeSoundEvents
-    attr_reader :ambient_entities, :trigger_push_players, :player_events
+    attr_reader :ambient_entities, :trigger_push_players, :player_events, :teleport_fog_sounds
 
     def initialize
       @ambient_entities = []
       @trigger_push_players = 0
       @player_events = []
+      @teleport_fog_sounds = []
     end
 
     def on_ambient_entity(entity)
@@ -1974,6 +1998,10 @@ class EngineTest < Minitest::Test
 
     def on_player(event)
       @player_events << event
+    end
+
+    def on_teleport_fog(sound)
+      @teleport_fog_sounds << sound
     end
 
     def on_weapon_fire(_event); end

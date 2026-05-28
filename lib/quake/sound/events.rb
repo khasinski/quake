@@ -152,6 +152,12 @@ module Quake
         @mixer.play("ambience/windfly.wav")
       end
 
+      def on_teleport_fog(sound)
+        return unless @mixer&.loaded?
+
+        @mixer.play(sound)
+      end
+
       def on_grenade_bounce
         return unless @mixer&.loaded?
 

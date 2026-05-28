@@ -530,8 +530,19 @@ module Quake
         @player.instance_variable_set(:@teleport_time, @game_time.to_f + 0.7)
         @player_state.flags &= ~FL_ONGROUND
         @player.on_ground = false
-        @particles&.teleport_splash(old_pos)
-        @particles&.teleport_splash(dest_pos + angle_forward(mangle) * 32.0)
+        spawn_teleport_fog(old_pos)
+        spawn_teleport_fog(dest_pos + angle_forward(mangle) * 32.0)
+      end
+
+      def spawn_teleport_fog(origin)
+        @particles&.teleport_splash(origin)
+        return unless @entities
+
+        fog = Entity.new("classname" => "teleport_fog", "origin" => vec3_string(origin))
+        fog.think_time = @game_time.to_f + 0.2
+        fog.instance_variable_set(:@think, :play_teleport)
+        @entities << fog
+        fog
       end
 
       def apply_telefrag_damage(origin)
@@ -1123,11 +1134,25 @@ module Quake
 
         @entities.each do |ent|
           next if ent.removed?
+          if ent.instance_variable_get(:@think) == :play_teleport
+            next if ent.think_time > @game_time
+
+            @sound_events&.on_teleport_fog(teleport_fog_sound)
+            ent.instance_variable_set(:@removed, true)
+            next
+          end
+
           next unless ent.instance_variable_get(:@think) == :sub_remove
           next if ent.think_time > @game_time
 
           ent.instance_variable_set(:@removed, true)
         end
+      end
+
+      def teleport_fog_sound
+        index = (rand * 5.0).floor + 1
+        index = [[index, 1].max, 5].min
+        "misc/r_tele#{index}.wav"
       end
 
       def vec3_string(vec)

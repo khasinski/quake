@@ -288,6 +288,15 @@ class SoundEventsTest < Minitest::Test
     assert_equal ["ambience/windfly.wav"], mixer.played
   end
 
+  def test_teleport_fog_plays_quake_random_teleport_sound
+    mixer = FakeMixer.new
+    events = Quake::Sound::Events.new(mixer)
+
+    events.on_teleport_fog("misc/r_tele4.wav")
+
+    assert_equal ["misc/r_tele4.wav"], mixer.played
+  end
+
   def test_grenade_bounce_plays_quake_bounce_sound
     mixer = FakeMixer.new
     events = Quake::Sound::Events.new(mixer)

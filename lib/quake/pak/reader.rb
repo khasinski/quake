@@ -23,7 +23,7 @@ module Quake
       end
 
       def read(name)
-        entry = @entries[name] || @entries[name.downcase]
+        entry = @entries[name]
         raise "File not found in PAK: #{name}" unless entry
 
         @io.seek(entry.offset)
@@ -49,7 +49,7 @@ module Quake
           offset = i * DIR_ENTRY_SIZE
           raw = dir_data[offset, DIR_ENTRY_SIZE]
           name, filepos, filelen = raw.unpack("Z56V2")
-          @entries[name.downcase] = Entry.new(name: name, offset: filepos, size: filelen)
+          @entries[name] = Entry.new(name: name, offset: filepos, size: filelen)
         end
       end
     end

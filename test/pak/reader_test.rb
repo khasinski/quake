@@ -36,9 +36,7 @@ class PakReaderTest < Minitest::Test
     assert_raises(RuntimeError) { @pak.read("nonexistent/file.dat") }
   end
 
-  def test_case_insensitive_lookup
-    # PAK stores lowercase, so this should work regardless of case
-    data = @pak.read("GFX/PALETTE.LMP")
-    assert_equal 768, data.bytesize
+  def test_lookup_is_case_sensitive_like_quake_pack_search
+    assert_raises(RuntimeError) { @pak.read("GFX/PALETTE.LMP") }
   end
 end

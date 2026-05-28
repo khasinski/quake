@@ -2844,6 +2844,25 @@ class EngineTest < Minitest::Test
     assert_equal "progs/player.mdl", player.instance_variable_get(:@model)
   end
 
+  def test_quake_ring_expiry_keeps_eyes_model_for_clearing_frame
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player.instance_variable_set(:@model, "progs/player.mdl")
+    player.instance_variable_set(:@frame, 12)
+    player_state.add_powerup(:ring, game_time: 10.0)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@player, player)
+    engine.game_time = 40.01
+
+    engine.send(:update_player_powerup_visual_state)
+    player_state.update_powerups(40.01)
+
+    assert_equal "progs/eyes.mdl", player.instance_variable_get(:@model)
+    assert_equal 0, player.instance_variable_get(:@frame)
+    refute player_state.powerup_finished.key?(:ring)
+  end
+
   def test_dead_player_keeps_death_model_during_powerup_visual_update
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new

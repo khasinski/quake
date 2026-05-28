@@ -223,8 +223,8 @@ module Quake
         if player_postthink_active?
           check_powerup_warnings
           refresh_biosuit_air
-          @player_state.update_powerups(@game_time)
           update_player_powerup_visual_state
+          @player_state.update_powerups(@game_time)
         end
         update_start_items
         if @item_pickups

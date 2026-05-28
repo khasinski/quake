@@ -576,6 +576,39 @@ class WeaponDamageTest < Minitest::Test
     assert_empty engine.instance_variable_get(:@projectiles)
   end
 
+  def test_projectile_damage_adds_quake_momentum_to_walk_entity
+    engine = build_engine
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "100 0 0",
+      "health" => "30"
+    )
+    target.instance_variable_set(:@movetype, 3)
+    engine.instance_variable_set(:@entities, [target])
+    projectile = Quake::Game::Engine::Projectile.new(
+      kind: :spike,
+      position: Vec3::ORIGIN,
+      velocity: Vec3.new(1000.0, 0.0, 0.0),
+      damage: 9,
+      damage_variance: nil,
+      radius_damage: nil,
+      explode_at: 6.0,
+      model: "progs/spike.mdl",
+      movetype: 9,
+      solid: 2,
+      effects: 0,
+      avelocity: Vec3::ORIGIN,
+      voided: false,
+      owner: nil
+    )
+    engine.instance_variable_set(:@projectiles, [projectile])
+
+    engine.send(:update_projectiles, 0.1)
+
+    assert_equal 21.0, target.health
+    assert_vec3_in_delta Vec3.new(72.0, 0.0, 0.0), target.velocity
+  end
+
   def test_super_nailgun_spike_spawns_quake_projectile
     engine = build_engine
 

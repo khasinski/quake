@@ -359,6 +359,7 @@ module Quake
       ENTITY_HULL_MAXS = Math::Vec3.new(16.0, 16.0, 32.0)
       GRAVITY = 800.0
       MOVETYPE_NONE = 0
+      MOVETYPE_WALK = 3
       MOVETYPE_PUSH = 7
       GRENADE_FUSE = 2.5
       ROCKET_LIFETIME = 5.0
@@ -1605,11 +1606,17 @@ module Quake
       end
 
       def touch_projectile(projectile, position, ent)
+        touch_inflictor = projectile.with(position: position)
         if projectile.kind == :rocket
           explode_projectile(projectile, position, direct_hit: ent)
         elsif spike_projectile?(projectile)
           if ent.damageable?
-            damage_entity(ent, projectile_owner_damage(projectile, projectile.damage), attacker: projectile.owner)
+            damage_entity(
+              ent,
+              projectile_owner_damage(projectile, projectile.damage),
+              attacker: projectile.owner,
+              inflictor: touch_inflictor
+            )
             @particles&.blood(position, count: 1)
           else
             @particles&.gunshot(position, count: 1)
@@ -1617,13 +1624,23 @@ module Quake
         elsif laser_projectile?(projectile)
           impact = laser_impact_position(projectile, position)
           if ent.health.positive?
-            damage_entity(ent, projectile_owner_damage(projectile, projectile.damage), attacker: projectile.owner)
+            damage_entity(
+              ent,
+              projectile_owner_damage(projectile, projectile.damage),
+              attacker: projectile.owner,
+              inflictor: touch_inflictor
+            )
             @particles&.blood(impact, count: 1)
           else
             @particles&.gunshot(impact, count: 5)
           end
         elsif projectile.kind == :fireball
-          damage_entity(ent, projectile_owner_damage(projectile, projectile.damage), attacker: projectile.owner)
+          damage_entity(
+            ent,
+            projectile_owner_damage(projectile, projectile.damage),
+            attacker: projectile.owner,
+            inflictor: touch_inflictor
+          )
         else
           explode_projectile(projectile, position)
         end
@@ -1651,9 +1668,15 @@ module Quake
       end
 
       def explode_projectile(projectile, position, direct_hit: nil)
+        explosion_inflictor = projectile.with(position: position)
         if direct_hit && projectile.kind == :rocket
           direct_damage = projectile.damage + rand * projectile.damage_variance.to_f
-          damage_entity(direct_hit, projectile_owner_damage(projectile, direct_damage), attacker: projectile.owner)
+          damage_entity(
+            direct_hit,
+            projectile_owner_damage(projectile, direct_damage),
+            attacker: projectile.owner,
+            inflictor: explosion_inflictor
+          )
         end
 
         radius_ignore = projectile.kind == :rocket ? direct_hit : nil
@@ -1662,7 +1685,8 @@ module Quake
           projectile.radius_damage,
           ignore: radius_ignore,
           attacker: projectile.owner,
-          attacker_player: player_attacker?(projectile.owner)
+          attacker_player: player_attacker?(projectile.owner),
+          inflictor: explosion_inflictor
         )
         @particles&.explosion(explosion_effect_position(projectile, position))
       end
@@ -1682,7 +1706,7 @@ module Quake
         )
       end
 
-      def apply_radius_damage(origin, damage, ignore: nil, attacker_player: true, attacker: nil)
+      def apply_radius_damage(origin, damage, ignore: nil, attacker_player: true, attacker: nil, inflictor: nil)
         radius_attacker = attacker || (attacker_player ? @player_state : nil)
         radius = damage + 40.0
         if @player && @player_state&.alive?
@@ -1702,7 +1726,12 @@ module Quake
           damage_pos = damageable_position(ent)
           points = radius_damage_points(origin, radius_damage_center(ent), damage, radius)
           if points.positive? && can_radius_damage_entity?(ent, damage_pos, origin)
-            damage_entity(ent, radius_attacker_damage(points, attacker_player), attacker: radius_attacker)
+            damage_entity(
+              ent,
+              radius_attacker_damage(points, attacker_player),
+              attacker: radius_attacker,
+              inflictor: inflictor || origin
+            )
           end
         end
       end
@@ -1777,10 +1806,11 @@ module Quake
         Math::Vec3.new(::Math.cos(yaw) * cp, ::Math.sin(yaw) * cp, -::Math.sin(pitch))
       end
 
-      def damage_entity(ent, amount, attacker: nil)
+      def damage_entity(ent, amount, attacker: nil, inflictor: nil)
         return true if ent.brush_entity? && @brush_game&.damage_brush_entity(ent, amount, activator: @player)
 
         was_alive = ent.damageable?
+        apply_damage_momentum(ent, amount, inflictor) if was_alive
         taken = ent.take_damage(amount)
         if was_alive && taken.positive?
           if ent.removed?
@@ -1791,6 +1821,29 @@ module Quake
         end
         explode_box(ent) if was_alive && taken.positive? && ent.removed? && explobox?(ent)
         taken
+      end
+
+      def apply_damage_momentum(ent, amount, inflictor)
+        return unless inflictor
+        return unless ent.instance_variable_get(:@movetype) == MOVETYPE_WALK
+
+        center = inflictor_damage_center(inflictor)
+        return unless center
+
+        dir = (ent.position - center).normalize
+        ent.velocity = ent.velocity + dir * amount.to_f * 8.0
+      end
+
+      def inflictor_damage_center(inflictor)
+        return inflictor if inflictor.is_a?(Math::Vec3)
+        return nil unless inflictor.respond_to?(:position)
+
+        if inflictor.is_a?(Entity)
+          mins, maxs = damageable_bounds(inflictor)
+          return (mins + maxs) * 0.5 if mins && maxs
+        end
+
+        inflictor.position
       end
 
       def killed_entity(ent, attacker)

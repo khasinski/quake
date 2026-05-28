@@ -1362,8 +1362,14 @@ class BrushEntitiesTest < Minitest::Test
     assert brush.touch_trigger(trigger, activator: trigger)
 
     assert trigger.instance_variable_get(:@touch_disabled)
-    assert trigger.instance_variable_get(:@removed)
+    refute trigger.instance_variable_get(:@removed)
+    assert_equal :sub_remove, trigger.instance_variable_get(:@think)
+    assert_in_delta 0.1, trigger.think_time
     assert door.instance_variable_get(:@triggered)
+
+    brush.update(0.1, Vec3::ORIGIN)
+
+    assert trigger.instance_variable_get(:@removed)
   end
 
   def test_notouch_trigger_once_is_not_fired_by_touch
@@ -1614,6 +1620,12 @@ class BrushEntitiesTest < Minitest::Test
     brush.use_targets(relay, activator: relay)
 
     assert door.instance_variable_get(:@triggered)
+    refute trigger.removed?
+    assert_equal :sub_remove, trigger.instance_variable_get(:@think)
+    assert_in_delta 0.1, trigger.think_time
+
+    brush.update(0.1, Vec3::ORIGIN)
+
     assert trigger.removed?
   end
 
@@ -1681,6 +1693,12 @@ class BrushEntitiesTest < Minitest::Test
 
     assert door.instance_variable_get(:@triggered)
     assert trigger.instance_variable_get(:@touch_disabled)
+    refute trigger.instance_variable_get(:@removed)
+    assert_equal :sub_remove, trigger.instance_variable_get(:@think)
+    assert_in_delta 0.1, trigger.think_time
+
+    brush.update(0.1, Vec3::ORIGIN)
+
     assert trigger.instance_variable_get(:@removed)
   end
 
@@ -1807,6 +1825,12 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal [trigger], sound_events.secret_entities
     assert door.instance_variable_get(:@triggered)
     assert trigger.instance_variable_get(:@touch_disabled)
+    refute trigger.instance_variable_get(:@removed)
+    assert_equal :sub_remove, trigger.instance_variable_get(:@think)
+    assert_in_delta 0.1, trigger.think_time
+
+    brush.update(0.1, Vec3::ORIGIN)
+
     assert trigger.instance_variable_get(:@removed)
   end
 
@@ -2733,6 +2757,12 @@ class BrushEntitiesTest < Minitest::Test
     brush.use_targets(relay, activator: relay)
     assert door.instance_variable_get(:@triggered)
     assert counter.instance_variable_get(:@touch_disabled)
+    refute counter.instance_variable_get(:@removed)
+    assert_equal :sub_remove, counter.instance_variable_get(:@think)
+    assert_in_delta 0.1, counter.think_time
+
+    brush.update(0.1, Vec3::ORIGIN)
+
     assert counter.instance_variable_get(:@removed)
   end
 

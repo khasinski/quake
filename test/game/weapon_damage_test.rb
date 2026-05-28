@@ -318,8 +318,14 @@ class WeaponDamageTest < Minitest::Test
     engine.send(:fire_bullets, fire_event(pellets: 1, spread_x: 0.0, spread_y: 0.0))
 
     assert_equal 0.0, trigger.health
-    assert trigger.instance_variable_get(:@removed)
+    refute trigger.instance_variable_get(:@removed)
+    assert_equal :sub_remove, trigger.instance_variable_get(:@think)
+    assert_in_delta 0.1, trigger.think_time
     assert door.instance_variable_get(:@triggered)
+
+    engine.brush_game.update(0.1, Vec3::ORIGIN)
+
+    assert trigger.instance_variable_get(:@removed)
   end
 
   def test_bullets_activate_shootable_button_after_it_reaches_pressed_position

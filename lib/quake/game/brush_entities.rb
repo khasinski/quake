@@ -44,6 +44,7 @@ module Quake
         @time_step = dt
         @time += dt
         update_delayed_uses(dt)
+        @entities.each { |ent| update_scheduled_remove(ent, dt) }
 
         # Save previous positions for platform-riding
         @brush_entities.each do |ent|
@@ -51,6 +52,8 @@ module Quake
         end
 
         @brush_entities.each do |ent|
+          next if ent.instance_variable_get(:@removed)
+
           update_trigger_cooldown(ent, dt)
 
           case ent.classname
@@ -170,6 +173,7 @@ module Quake
       end
 
       def touch_trigger(ent, activator: nil)
+        return false if ent.instance_variable_get(:@touch_disabled)
         return false if trigger_cooldown_active?(ent)
 
         case ent.classname
@@ -178,7 +182,7 @@ module Quake
           play_trigger_sound(ent)
           use_targets(ent, activator: activator)
           ent.instance_variable_set(:@touch_disabled, true)
-          ent.instance_variable_set(:@removed, true)
+          schedule_remove(ent, 0.1)
           true
         when "trigger_secret"
           touch_secret_trigger(ent, activator: activator)
@@ -188,7 +192,7 @@ module Quake
           use_targets(ent, activator: activator)
           if ent.wait.negative?
             ent.instance_variable_set(:@touch_disabled, true)
-            ent.instance_variable_set(:@removed, true)
+            schedule_remove(ent, 0.1)
           else
             ent.think_time = ent.wait.positive? ? ent.wait : 0.2
           end
@@ -992,6 +996,19 @@ module Quake
         restore_health_trigger(ent)
       end
 
+      def update_scheduled_remove(ent, dt)
+        return unless ent.instance_variable_get(:@think) == :sub_remove
+        return unless ent.think_time.positive?
+
+        ent.think_time = [ent.think_time - dt, 0.0].max
+        remove_entity(ent) if ent.think_time <= 0.000001
+      end
+
+      def schedule_remove(ent, delay)
+        ent.instance_variable_set(:@think, :sub_remove)
+        ent.think_time = delay
+      end
+
       def update_delayed_uses(dt)
         return if @delayed_uses.empty?
 
@@ -1088,7 +1105,7 @@ module Quake
         play_trigger_sound(ent)
         use_targets(ent, activator: activator)
         ent.instance_variable_set(:@touch_disabled, true)
-        ent.instance_variable_set(:@removed, true)
+        schedule_remove(ent, 0.1)
         true
       end
 
@@ -1447,7 +1464,7 @@ module Quake
 
         centerprint_counter_message(ent, activator, "Sequence completed!")
         ent.instance_variable_set(:@touch_disabled, true)
-        ent.instance_variable_set(:@removed, true)
+        schedule_remove(ent, 0.1)
         use_targets(ent, activator: activator)
       end
 

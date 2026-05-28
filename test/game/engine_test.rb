@@ -84,6 +84,7 @@ class EngineTest < Minitest::Test
     assert_equal 3, engine.player.instance_variable_get(:@solid)
     assert_equal 3, engine.player.instance_variable_get(:@movetype)
     assert_equal 2, engine.player.instance_variable_get(:@takedamage)
+    assert_equal 0.0, engine.player.instance_variable_get(:@pausetime)
     assert_equal Quake::Math::Vec3.new(-16.0, -16.0, -24.0), engine.player.instance_variable_get(:@mins)
     assert_equal Quake::Math::Vec3.new(16.0, 16.0, 32.0), engine.player.instance_variable_get(:@maxs)
   ensure
@@ -667,6 +668,25 @@ class EngineTest < Minitest::Test
     engine.game_time = 12.0
 
     assert_same keys, engine.send(:quake_player_movement_keys)
+  end
+
+  def test_quake_pausetime_zeros_velocity_until_expired
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player.velocity = Quake::Math::Vec3.new(10.0, 20.0, 30.0)
+    player.instance_variable_set(:@pausetime, 12.7)
+    engine.instance_variable_set(:@player, player)
+    engine.game_time = 12.0
+
+    engine.send(:apply_player_pausetime)
+
+    assert_equal Quake::Math::Vec3::ORIGIN, player.velocity
+
+    player.velocity = Quake::Math::Vec3.new(1.0, 2.0, 3.0)
+    engine.game_time = 12.8
+    engine.send(:apply_player_pausetime)
+
+    assert_equal Quake::Math::Vec3.new(1.0, 2.0, 3.0), player.velocity
   end
 
   def test_trigger_teleport_uses_destination_mangle_not_angle_key_like_quake
@@ -1833,6 +1853,7 @@ class EngineTest < Minitest::Test
     assert_equal 3, player.instance_variable_get(:@solid)
     assert_equal 3, player.instance_variable_get(:@movetype)
     assert_equal 2, player.instance_variable_get(:@takedamage)
+    assert_equal 0.0, player.instance_variable_get(:@pausetime)
     assert_equal Quake::Math::Vec3.new(-16.0, -16.0, -24.0), player.instance_variable_get(:@mins)
     assert_equal Quake::Math::Vec3.new(16.0, 16.0, 32.0), player.instance_variable_get(:@maxs)
     assert_nil player.instance_variable_get(:@nextthink)

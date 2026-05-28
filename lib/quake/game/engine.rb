@@ -949,9 +949,16 @@ module Quake
         return if @player_state.deadflag == PlayerState::DEAD_DYING
 
         play_jump_sounds
+        apply_player_pausetime
         @player.update(dt, @level, quake_player_movement_keys, brush_entities: solid_brush)
         apply_fall_damage
         apply_environment_damage
+      end
+
+      def apply_player_pausetime
+        return unless @game_time.to_f < @player.instance_variable_get(:@pausetime).to_f
+
+        @player.velocity = Math::Vec3::ORIGIN
       end
 
       def quake_player_movement_keys
@@ -1011,6 +1018,7 @@ module Quake
         @player.instance_variable_set(:@solid, SOLID_SLIDEBOX)
         @player.instance_variable_set(:@movetype, MOVETYPE_WALK)
         @player.instance_variable_set(:@takedamage, DAMAGE_AIM)
+        @player.instance_variable_set(:@pausetime, 0.0)
         @player.instance_variable_set(:@mins, ENTITY_HULL_MINS)
         @player.instance_variable_set(:@maxs, ENTITY_HULL_MAXS)
         @player.instance_variable_set(:@nextthink, nil)

@@ -2349,7 +2349,7 @@ module Quake
               attacker: projectile.owner,
               inflictor: touch_inflictor
             )
-            @particles&.blood(position, count: spawned_blood_count)
+            @particles&.blood(position, count: projectile_touch_blood_count(projectile))
           else
             play_spike_impact_sound
             @particles&.gunshot(position, count: spike_impact_particle_count(projectile))
@@ -2365,7 +2365,7 @@ module Quake
               attacker: projectile.owner,
               inflictor: touch_inflictor
             )
-            @particles&.blood(impact, count: spawned_blood_count)
+            @particles&.blood(impact, count: projectile_touch_blood_count(projectile))
           else
             @particles&.gunshot(impact, count: 5)
           end
@@ -2438,8 +2438,13 @@ module Quake
         projectile.kind == :super_spike ? 20 : 10
       end
 
-      def spawned_blood_count
-        1
+      def projectile_touch_blood_count(projectile)
+        case projectile.kind
+        when :spike then 9
+        when :super_spike then 18
+        when :laser then 15
+        else 1
+        end
       end
 
       def laser_impact_position(projectile, position)

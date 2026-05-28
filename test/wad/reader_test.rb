@@ -24,6 +24,20 @@ class WadReaderTest < Minitest::Test
     assert_match(/doesn't have WAD2 id/, error.message)
   end
 
+  def test_read_missing_lump_raises_like_quake
+    wad = Quake::Wad::Reader.new(wad_data(lump("present", qpic_data(1, 1, "\x11"))))
+
+    error = assert_raises(RuntimeError) { wad.read("missing") }
+    assert_match(/W_GetLumpinfo: missing not found/, error.message)
+  end
+
+  def test_read_qpic_missing_lump_raises_like_quake
+    wad = Quake::Wad::Reader.new(wad_data(lump("present", qpic_data(1, 1, "\x11"))))
+
+    error = assert_raises(RuntimeError) { wad.read_qpic("missing") }
+    assert_match(/W_GetLumpinfo: missing not found/, error.message)
+  end
+
   private
 
   def wad_data(*lumps)

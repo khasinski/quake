@@ -23,15 +23,13 @@ module Quake
       end
 
       def read(name)
-        entry = @entries[cleanup_name(name)]
-        return nil unless entry
+        entry = lump_info(name)
         @data[entry.offset, entry.size]
       end
 
       # Read a QPic (status bar graphic): 4-byte width, 4-byte height, pixels
       def read_qpic(name)
-        entry = @entries[cleanup_name(name)]
-        return nil unless entry
+        entry = lump_info(name)
 
         raw = @data[entry.offset, entry.size]
         return nil unless raw && raw.bytesize >= 8
@@ -68,6 +66,13 @@ module Quake
 
       def cleanup_name(name)
         name[0, 16].downcase
+      end
+
+      def lump_info(name)
+        entry = @entries[cleanup_name(name)]
+        raise "W_GetLumpinfo: #{name} not found" unless entry
+
+        entry
       end
     end
   end

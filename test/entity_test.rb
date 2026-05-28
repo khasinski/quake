@@ -226,10 +226,12 @@ class EntityParserTest < Minitest::Test
       "effects" => "128"
     )
     ent.instance_variable_set(:@takedamage, 2)
+    ent.instance_variable_set(:@touch, :monster_touch)
 
     ent.take_damage(8)
 
     assert_equal 0, ent.instance_variable_get(:@takedamage)
+    assert_nil ent.instance_variable_get(:@touch)
     assert_equal 0, ent.effects
   end
 

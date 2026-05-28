@@ -82,6 +82,7 @@ module Quake
       @health = -99.0 if @health < -99.0
       if @health <= 0
         @takedamage = 0
+        @touch = nil
         @effects = 0
         @removed = true
       end

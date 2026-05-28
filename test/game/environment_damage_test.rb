@@ -79,6 +79,32 @@ class EnvironmentDamageTest < Minitest::Test
     assert_equal 100, engine.player_state.health
   end
 
+  def test_slime_damage_is_blocked_at_quake_biosuit_finish_time
+    engine = build_engine
+    engine.player_state.add_powerup(:biosuit, game_time: 0.0)
+    engine.player.water_level = 3
+    engine.player.water_type = Quake::Physics::CONTENTS_SLIME
+    engine.instance_variable_set(:@air_finished, 42.0)
+    engine.game_time = 30.0
+
+    engine.send(:apply_environment_damage)
+
+    assert_equal 100, engine.player_state.health
+  end
+
+  def test_slime_damage_resumes_after_quake_biosuit_finish_time
+    engine = build_engine
+    engine.player_state.add_powerup(:biosuit, game_time: 0.0)
+    engine.player.water_level = 3
+    engine.player.water_type = Quake::Physics::CONTENTS_SLIME
+    engine.instance_variable_set(:@air_finished, 42.0)
+    engine.game_time = 30.01
+
+    engine.send(:apply_environment_damage)
+
+    assert_equal 88, engine.player_state.health
+  end
+
   def test_slime_applies_quake_damage_without_biosuit
     engine = build_engine
     engine.player.water_level = 3

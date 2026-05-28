@@ -528,7 +528,7 @@ module Quake
             @environment_damage_time = @game_time + delay
             damage_player(10.0 * @player.water_level)
           when Physics::CONTENTS_SLIME
-            unless @player_state.powerup_active?(:biosuit, game_time: @game_time)
+            unless biosuit_blocks_slime_damage?
               @environment_damage_time = @game_time + 1.0
               damage_player(4.0 * @player.water_level)
             end
@@ -618,6 +618,11 @@ module Quake
         result = damage_player(@drown_damage)
         @sound_events&.on_player(rand > 0.5 ? :drown1 : :drown2) if result[:take].positive? && @player_state.alive?
         @drown_pain_finished = @game_time + 1.0
+      end
+
+      def biosuit_blocks_slime_damage?
+        finished = @player_state.powerup_finished[:biosuit]
+        finished && finished >= @game_time
       end
 
       def damage_player(amount, pain_sound: false)

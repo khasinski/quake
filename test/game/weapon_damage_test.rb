@@ -78,6 +78,36 @@ class WeaponDamageTest < Minitest::Test
     assert_vec3_in_delta Vec3.new(46.0, 0.0, 15.2), particles.gunshots.first.fetch(:position), 0.05
   end
 
+  def test_shotgun_spread_uses_quake_unnormalized_pellet_direction
+    engine = build_engine
+    particles = FakeParticles.new
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "100 0 0",
+      "health" => "20"
+    )
+    engine.instance_variable_set(:@particles, particles)
+    engine.instance_variable_set(:@entities, [target])
+    pellet_dirs = []
+    hits = [
+      nil,
+      [target, Vec3.new(100.0, 14.0, 23.2)]
+    ]
+
+    engine.stub(:trace_bullet_touch_entity, proc { |_src, dir, _max_dist|
+      pellet_dirs << dir
+      hits.shift
+    }) do
+      with_rand_sequence(engine, 1.0, 1.0) do
+        engine.send(:fire_bullets, fire_event(pellets: 1, spread_x: 0.14, spread_y: 0.08))
+      end
+    end
+
+    assert_vec3_in_delta Vec3.new(1.0, -0.14, 0.08), pellet_dirs.fetch(1)
+    assert_equal 1, particles.bloods.size
+    assert_vec3_in_delta Vec3.new(96.0, 14.56, 22.88), particles.bloods.first.fetch(:position)
+  end
+
   def test_shotgun_puffs_on_solid_non_damageable_entity_like_quake
     engine = build_engine
     particles = FakeParticles.new

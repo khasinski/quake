@@ -2295,7 +2295,6 @@ module Quake
           dir = @player.forward +
                 right * (crandom * event.spread_x) +
                 up * (crandom * event.spread_y)
-          dir = dir.normalize
           trace = Physics::HullTrace.trace_world_and_entities(
             @level, src, src + dir * event.range, solid_brush, hull_num: 0
           )

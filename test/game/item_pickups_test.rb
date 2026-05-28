@@ -477,6 +477,31 @@ class ItemPickupsTest < Minitest::Test
     assert_equal 12.0, @ps.megahealth_rot_time
   end
 
+  def test_quake_megahealth_caps_t_heal_result_at_250
+    ent = make_entity("item_health", Vec3.new(0.0, 0.0, 0.0), "spawnflags" => "2")
+    pickups = Quake::Game::ItemPickups.new([ent])
+    @ps.health = 249
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 7.0)
+
+    assert_equal 1, events.size
+    assert_equal 250, @ps.health
+    assert_equal 12.0, @ps.megahealth_rot_time
+    assert pickups.picked_up?(ent)
+  end
+
+  def test_quake_megahealth_rejects_players_already_at_250
+    ent = make_entity("item_health", Vec3.new(0.0, 0.0, 0.0), "spawnflags" => "2")
+    pickups = Quake::Game::ItemPickups.new([ent])
+    @ps.health = 250
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 7.0)
+
+    assert_empty events
+    assert_equal 250, @ps.health
+    refute pickups.picked_up?(ent)
+  end
+
   def test_pickup_rotten_health
     ent = make_entity("item_health", Vec3.new(0.0, 0.0, 0.0), "spawnflags" => "1")
     pickups = Quake::Game::ItemPickups.new([ent])

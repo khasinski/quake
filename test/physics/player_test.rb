@@ -91,6 +91,20 @@ class PlayerTest < Minitest::Test
     assert_equal Vec3::ORIGIN, player.velocity
   end
 
+  def test_air_move_uses_configured_quake_world_gravity
+    player = Quake::Physics::Player.new(position: Vec3::ORIGIN)
+    player.gravity = 100.0
+    player.velocity = Vec3.new(0.0, 0.0, 50.0)
+
+    player.stub(:categorize_position, nil) do
+      player.stub(:walk_move, nil) do
+        player.update(0.1, nil, {})
+      end
+    end
+
+    assert_equal 40.0, player.velocity.z
+  end
+
   def test_air_accelerate_uses_quake_acceleration_with_thirty_unit_cap
     player = Quake::Physics::Player.new(position: Vec3::ORIGIN)
 

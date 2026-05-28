@@ -111,6 +111,7 @@ module Quake
         @timelimit = 0
         @fraglimit = 0
         @current_map = nil
+        @gravity = GRAVITY
         @projectiles = []
         @temporary_dynamic_lights = []
         @temporary_beams = []
@@ -149,6 +150,7 @@ module Quake
 
         @level = Bsp::Reader.new(bsp_data).parse
         @current_map = map_name
+        configure_world_gravity(map_name)
         @entities = EntityParser.parse(@level.entities)
         @target_map = EntityParser.build_target_map(@entities)
         @projectiles = []
@@ -203,6 +205,7 @@ module Quake
 
         # Player + camera (reset position to start)
         @player = Physics::Player.new(position: @player_start, yaw: @player_yaw)
+        @player.gravity = current_gravity
         set_player_spawn_entity_state
         apply_put_client_in_server_spawn_effects
         @camera = Camera.new(position: player_eye_position, yaw: @player_yaw)
@@ -2705,6 +2708,14 @@ module Quake
         (world&.[]("worldtype") || "0").to_i
       end
 
+      def configure_world_gravity(map_name)
+        @gravity = map_name == "maps/e1m8.bsp" ? 100.0 : GRAVITY
+      end
+
+      def current_gravity
+        (@gravity || GRAVITY).to_f
+      end
+
       def world_info_enabled?(key)
         world = @entities&.find { |ent| ent.classname == "worldspawn" }
         value = world&.[](key)
@@ -2944,7 +2955,7 @@ module Quake
           velocity = projectile.velocity
           avelocity = projectile.avelocity
           angles = projectile.angles + avelocity * dt
-          velocity += Math::Vec3.new(0.0, 0.0, -GRAVITY * dt) if toss_projectile?(projectile)
+          velocity += Math::Vec3.new(0.0, 0.0, -current_gravity * dt) if toss_projectile?(projectile)
           desired = projectile.position + velocity * dt
           if projectile.voided
             next_projectiles << projectile.with(position: desired, velocity: velocity, angles: angles)

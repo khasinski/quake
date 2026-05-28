@@ -5,7 +5,7 @@ module Quake
     # Full Quake player physics: gravity, friction, acceleration, jumping,
     # ground detection, stair stepping, and swimming.
     class Player
-      attr_accessor :position, :velocity, :on_ground, :water_level, :water_type, :noclip
+      attr_accessor :position, :velocity, :on_ground, :water_level, :water_type, :noclip, :gravity
       attr_reader :jump_held
       attr_reader :yaw, :pitch
 
@@ -58,6 +58,7 @@ module Quake
         @water_type = CONTENTS_EMPTY
         @jump_held = false
         @noclip = false
+        @gravity = GRAVITY
         @ignore_mouse = 2
       end
 
@@ -97,7 +98,7 @@ module Quake
           # Apply gravity if not on ground and not in water
           unless @on_ground
             @velocity = Math::Vec3.new(@velocity.x, @velocity.y,
-                                       @velocity.z - GRAVITY * dt)
+                                       @velocity.z - @gravity * dt)
           end
 
           # Handle jumping (SET vz, don't add - matches Quake's PM_AirMove)

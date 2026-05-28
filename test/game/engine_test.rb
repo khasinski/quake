@@ -492,6 +492,47 @@ class EngineTest < Minitest::Test
     assert_equal [ambient, start], sound_events.ambient_entities
   end
 
+  def test_worldspawn_gravity_matches_quake_e1m8_rule
+    engine = Quake::Game::Engine.allocate
+
+    engine.send(:configure_world_gravity, "maps/e1m8.bsp")
+    assert_equal 100.0, engine.send(:current_gravity)
+
+    engine.send(:configure_world_gravity, "maps/e1m7.bsp")
+    assert_equal 800.0, engine.send(:current_gravity)
+  end
+
+  def test_toss_projectiles_use_quake_world_gravity
+    engine = Quake::Game::Engine.allocate
+    projectile = Quake::Game::Engine::Projectile.new(
+      kind: :grenade,
+      position: Quake::Math::Vec3::ORIGIN,
+      velocity: Quake::Math::Vec3.new(0.0, 0.0, 50.0),
+      damage: 120,
+      damage_variance: nil,
+      radius_damage: 120,
+      explode_at: 10.0,
+      model: "progs/grenade.mdl",
+      movetype: 10,
+      solid: 2,
+      effects: 0,
+      angles: Quake::Math::Vec3::ORIGIN,
+      avelocity: Quake::Math::Vec3::ORIGIN,
+      voided: true,
+      owner: nil
+    )
+    engine.instance_variable_set(:@game_time, 0.0)
+    engine.instance_variable_set(:@entities, [])
+    engine.instance_variable_set(:@projectiles, [projectile])
+    engine.send(:configure_world_gravity, "maps/e1m8.bsp")
+
+    engine.send(:update_projectiles, 0.1)
+
+    updated = engine.instance_variable_get(:@projectiles).fetch(0)
+    assert_equal 40.0, updated.velocity.z
+    assert_equal 4.0, updated.position.z
+  end
+
   def test_setup_misc_entities_applies_quake_teleport_destination_spawn_state
     engine = Quake::Game::Engine.allocate
     dest = Quake::Entity.new(

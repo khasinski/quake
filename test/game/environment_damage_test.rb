@@ -242,6 +242,40 @@ class EnvironmentDamageTest < Minitest::Test
     assert_equal [:water_enter, :water_exit], sound_events.player_events
   end
 
+  def test_water_move_applies_quake_velocity_drag_by_water_level_and_frametime
+    engine = build_engine
+    engine.player.water_level = 2
+    engine.player.water_type = Quake::Physics::CONTENTS_WATER
+    engine.player.velocity = Vec3.new(100.0, -50.0, 25.0)
+
+    engine.send(:apply_environment_damage, 0.1)
+
+    assert_equal Vec3.new(84.0, -42.0, 21.0), engine.player.velocity
+  end
+
+  def test_feet_in_water_still_applies_quake_water_velocity_drag
+    engine = build_engine
+    engine.player.water_level = 1
+    engine.player.water_type = Quake::Physics::CONTENTS_WATER
+    engine.player.velocity = Vec3.new(100.0, 0.0, 0.0)
+
+    engine.send(:apply_environment_damage, 0.1)
+
+    assert_equal Vec3.new(92.0, 0.0, 0.0), engine.player.velocity
+  end
+
+  def test_quake_waterjump_suppresses_water_velocity_drag
+    engine = build_engine
+    engine.player.water_level = 2
+    engine.player.water_type = Quake::Physics::CONTENTS_WATER
+    engine.player.velocity = Vec3.new(100.0, -50.0, 25.0)
+    engine.player_state.flags |= Quake::Game::PlayerState::FL_WATERJUMP
+
+    engine.send(:apply_environment_damage, 0.1)
+
+    assert_equal Vec3.new(100.0, -50.0, 25.0), engine.player.velocity
+  end
+
   def test_lava_and_slime_entries_use_quake_specific_sounds
     lava = build_engine
     slime = build_engine

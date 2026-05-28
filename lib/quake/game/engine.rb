@@ -764,7 +764,7 @@ module Quake
         Math::Vec3::ORIGIN
       end
 
-      def apply_environment_damage
+      def apply_environment_damage(dt = @view_frame_dt.to_f)
         return if @player&.noclip
         return if @player_state&.health&.negative?
 
@@ -789,6 +789,7 @@ module Quake
         end
 
         update_water_transition_sounds
+        apply_water_velocity_drag(dt)
       end
 
       def update_water_transition_sounds
@@ -875,6 +876,14 @@ module Quake
       def biosuit_blocks_slime_damage?
         finished = @player_state.powerup_finished[:biosuit]
         finished && finished >= @game_time
+      end
+
+      def apply_water_velocity_drag(dt)
+        return if dt.to_f.zero?
+        return if (@player_state.flags & PlayerState::FL_WATERJUMP) != 0
+
+        scale = 1.0 - 0.8 * @player.water_level.to_f * dt.to_f
+        @player.velocity = @player.velocity * scale
       end
 
       def damage_player(amount, pain_sound: false, inflictor: nil)
@@ -1349,7 +1358,7 @@ module Quake
         apply_player_pausetime
         @player.update(dt, @level, quake_player_movement_keys, brush_entities: solid_brush)
         apply_fall_damage
-        apply_environment_damage
+        apply_environment_damage(dt)
       end
 
       def player_postthink_active?

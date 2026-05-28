@@ -894,6 +894,7 @@ module Quake
         return unless player_blocking_brush?(ent, player_pos)
 
         damage = (ent["dmg"] || "2").to_f
+        player_state.deathtype = "squish" if player_state.respond_to?(:deathtype=)
         player_state.take_damage(damage)
         return if ent.wait.negative?
 
@@ -905,6 +906,7 @@ module Quake
         return unless player_state&.alive?
         return unless player_blocking_brush?(ent, player_pos)
 
+        player_state.deathtype = "squish" if player_state.respond_to?(:deathtype=)
         player_state.take_damage(1)
         ent.state = ent.state == STATE_CLOSING ? STATE_OPENING : STATE_CLOSING
         ent.instance_variable_set(:@move_fraction, 0.0)
@@ -916,6 +918,7 @@ module Quake
         return if ent.instance_variable_get(:@blocked_cooldown).to_f.positive?
 
         damage = (ent["dmg"] || "2").to_f
+        player_state.deathtype = "squish" if player_state.respond_to?(:deathtype=)
         player_state.take_damage(damage)
         ent.instance_variable_set(:@blocked_cooldown, 0.5)
       end

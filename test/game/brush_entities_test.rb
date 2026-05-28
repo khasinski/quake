@@ -811,6 +811,7 @@ class BrushEntitiesTest < Minitest::Test
     brush.update(0.1, Vec3.new(32.0, 8.0, 8.0), player_state: player_state)
 
     assert_equal 94, player_state.health
+    assert_equal "squish", player_state.deathtype
     assert_equal :closing, door.state
   end
 
@@ -849,6 +850,7 @@ class BrushEntitiesTest < Minitest::Test
     brush.update(0.1, Vec3.new(32.0, 32.0, 32.0), player_state: player_state)
 
     assert_equal 99, player_state.health
+    assert_equal "squish", player_state.deathtype
     assert_equal :closing, plat.state
   end
 
@@ -1234,6 +1236,7 @@ class BrushEntitiesTest < Minitest::Test
     brush.update(0.1, Vec3.new(32.0, 32.0, 32.0), player_state: player_state)
 
     assert_equal 98, player_state.health
+    assert_equal "squish", player_state.deathtype
     assert_equal :opening, train.state
   end
 

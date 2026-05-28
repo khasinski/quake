@@ -184,6 +184,32 @@ class ItemPickupsTest < Minitest::Test
     assert_empty events
   end
 
+  def test_pickup_uses_quake_trigger_bounds_when_available
+    ent = make_entity("item_health", Vec3.new(0.0, 0.0, 0.0))
+    ent.instance_variable_set(:@mins, Vec3::ORIGIN)
+    ent.instance_variable_set(:@maxs, Vec3.new(32.0, 32.0, 56.0))
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    @ps.health = 75
+    events = pickups.check_pickups(Vec3.new(48.0, 16.0, 24.0), @ps)
+
+    assert_equal 1, events.size
+    assert_equal 100, @ps.health
+  end
+
+  def test_pickup_rejects_quake_trigger_bounds_separated_on_z
+    ent = make_entity("item_health", Vec3.new(0.0, 0.0, 128.0))
+    ent.instance_variable_set(:@mins, Vec3::ORIGIN)
+    ent.instance_variable_set(:@maxs, Vec3.new(32.0, 32.0, 56.0))
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    @ps.health = 75
+    events = pickups.check_pickups(Vec3.new(16.0, 16.0, 64.0), @ps)
+
+    assert_empty events
+    assert_equal 75, @ps.health
+  end
+
   def test_pickup_armor
     ent = make_entity("item_armor1", Vec3.new(0.0, 0.0, 0.0))
     pickups = Quake::Game::ItemPickups.new([ent])

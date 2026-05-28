@@ -8,6 +8,8 @@ module Quake
     # entities, applies effects to PlayerState, marks items as picked up.
     class ItemPickups
       PICKUP_RADIUS = 32.0 # units (roughly player bbox width)
+      PLAYER_MINS = Math::Vec3.new(-16.0, -16.0, -24.0)
+      PLAYER_MAXS = Math::Vec3.new(16.0, 16.0, 32.0)
 
       # Pickup definitions: classname -> { type:, ... }
       ITEMS = {
@@ -125,12 +127,7 @@ module Quake
           next if @picked_up.include?(ent.object_id)
           next if ent.instance_variable_get(:@solid) == 0
 
-          dx = player_pos.x - ent.position.x
-          dy = player_pos.y - ent.position.y
-          dz = player_pos.z - ent.position.z
-          dist_sq = dx * dx + dy * dy + dz * dz
-
-          next if dist_sq > PICKUP_RADIUS * PICKUP_RADIUS
+          next unless touches_item?(player_pos, ent)
 
           defn = ITEMS[ent.classname]
           next unless defn
@@ -177,6 +174,27 @@ module Quake
       end
 
       private
+
+      def touches_item?(player_pos, ent)
+        mins = ent.instance_variable_get(:@mins)
+        maxs = ent.instance_variable_get(:@maxs)
+        return radius_touch?(player_pos, ent.position) unless mins && maxs
+
+        boxes_overlap?(player_pos + PLAYER_MINS, player_pos + PLAYER_MAXS, ent.position + mins, ent.position + maxs)
+      end
+
+      def radius_touch?(player_pos, item_pos)
+        dx = player_pos.x - item_pos.x
+        dy = player_pos.y - item_pos.y
+        dz = player_pos.z - item_pos.z
+        (dx * dx + dy * dy + dz * dz) <= PICKUP_RADIUS * PICKUP_RADIUS
+      end
+
+      def boxes_overlap?(a_mins, a_maxs, b_mins, b_maxs)
+        a_mins.x <= b_maxs.x && a_maxs.x >= b_mins.x &&
+          a_mins.y <= b_maxs.y && a_maxs.y >= b_mins.y &&
+          a_mins.z <= b_maxs.z && a_maxs.z >= b_mins.z
+      end
 
       def regen_item(ent)
         ent.properties["model"] = ent.instance_variable_get(:@mdl).to_s

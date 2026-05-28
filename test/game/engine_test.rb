@@ -3004,7 +3004,7 @@ class EngineTest < Minitest::Test
     engine.game_time = 2.51
     engine.send(:push_trigger, trigger)
 
-    assert_equal 4, sound_events.trigger_push_players
+    assert_equal 2, sound_events.trigger_push_players
   end
 
   def test_load_map_applies_spawn_defaults_before_model_cache

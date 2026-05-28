@@ -613,6 +613,18 @@ class WeaponDamageTest < Minitest::Test
     assert_equal :monster_die, target.instance_variable_get(:@die_function)
   end
 
+  def test_quake_killed_entity_calls_th_die_without_explicit_attacker
+    engine = build_engine
+    target = Quake::Entity.new("classname" => "monster_army", "health" => "20")
+    target.instance_variable_set(:@th_die, :monster_die)
+
+    engine.send(:damage_entity, target, 25.0)
+
+    assert target.removed?
+    assert_equal :monster_die, target.instance_variable_get(:@die_function)
+    assert_nil target.instance_variable_get(:@enemy)
+  end
+
   def test_quake_killed_movetype_none_entity_does_not_set_enemy
     engine = build_engine
     target = Quake::Entity.new("classname" => "misc_explobox", "health" => "20")

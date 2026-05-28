@@ -2572,9 +2572,9 @@ module Quake
       end
 
       def killed_entity(ent, attacker)
+        call_entity_die(ent)
         return unless attacker
 
-        call_entity_die(ent)
         movetype = ent.instance_variable_get(:@movetype)
         return if movetype == MOVETYPE_PUSH || movetype == MOVETYPE_NONE
 

@@ -81,19 +81,30 @@ module Quake
 
       # Teleporter sparkle effect at a position
       def teleport_splash(pos)
-        80.times do
-          dx = (rand * 64.0) - 32.0
-          dy = (rand * 64.0) - 32.0
-          dz = (rand * 64.0) - 32.0
-          color_idx = 7 + (rand * 8).to_i
-          color = @palette.rgb(color_idx)
-          emit(
-            x: pos.x + dx, y: pos.y + dy, z: pos.z + dz,
-            vx: dx * 2.0, vy: dy * 2.0, vz: dz * 2.0 + 80.0,
-            r: color[0] / 255.0, g: color[1] / 255.0, b: color[2] / 255.0,
-            life: 0.5 + rand * 0.3,
-            gravity_scale: 0.2
-          )
+        (-16...16).step(4) do |i|
+          (-16...16).step(4) do |j|
+            (-24...32).step(4) do |k|
+              color_idx = 7 + (rand * 8).to_i
+              color = @palette.rgb(color_idx)
+              dir_x = j * 8.0
+              dir_y = i * 8.0
+              dir_z = k * 8.0
+              length = ::Math.sqrt(dir_x * dir_x + dir_y * dir_y + dir_z * dir_z)
+              vel = 50.0 + (rand * 64).to_i
+              scale = length.zero? ? 0.0 : vel / length
+              emit(
+                x: pos.x + i + (rand * 4).to_i,
+                y: pos.y + j + (rand * 4).to_i,
+                z: pos.z + k + (rand * 4).to_i,
+                vx: dir_x * scale,
+                vy: dir_y * scale,
+                vz: dir_z * scale,
+                r: color[0] / 255.0, g: color[1] / 255.0, b: color[2] / 255.0,
+                life: 0.2 + (rand * 8).to_i * 0.02,
+                gravity_scale: 1.0
+              )
+            end
+          end
         end
       end
 

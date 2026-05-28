@@ -647,9 +647,9 @@ module Quake
       def link_doors
         doors = @brush_entities.select { |ent| regular_door?(ent) }
         doors.each do |door|
-          next if door.instance_variable_get(:@door_group)
+          next if door.instance_variable_get(:@enemy)
 
-          group = collect_linked_door_group(door, doors)
+          group = collect_linked_door_chain(door, doors)
           group.each_with_index do |member, index|
             member.instance_variable_set(:@door_group, group)
             member.instance_variable_set(:@owner, group.first)
@@ -668,24 +668,29 @@ module Quake
         end
       end
 
-      def collect_linked_door_group(door, doors)
+      def collect_linked_door_chain(door, doors)
         return [door] if (door.spawnflags & DOOR_DONT_LINK) != 0
 
-        group = []
-        queue = [door]
-        until queue.empty?
-          current = queue.shift
-          next if group.include?(current)
+        group = [door]
+        current = door
+        loop do
+          candidate = doors[(doors.index(current) + 1)..]&.find do |later|
+            next false unless door_bounds_touch?(current, later)
+            raise "cross connected doors" if later.instance_variable_get(:@enemy)
 
-          group << current
-          doors.each do |candidate|
-            next if group.include?(candidate) || queue.include?(candidate)
-            next if (candidate.spawnflags & DOOR_DONT_LINK) != 0
-            next unless door_bounds_touch?(current, candidate)
-
-            queue << candidate
+            true
           end
+
+          unless candidate
+            current.instance_variable_set(:@enemy, door)
+            break
+          end
+
+          current.instance_variable_set(:@enemy, candidate)
+          group << candidate
+          current = candidate
         end
+
         group
       end
 

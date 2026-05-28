@@ -426,6 +426,35 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal :idle, linked.state
   end
 
+  def test_cross_connected_doors_raise_quake_linkdoors_error
+    first = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "angle" => "90"
+    )
+    middle = entity(
+      "classname" => "func_door",
+      "model" => "*2",
+      "origin" => "32 0 0",
+      "angle" => "90"
+    )
+    last = entity(
+      "classname" => "func_door",
+      "model" => "*3",
+      "origin" => "16 0 0",
+      "angle" => "90"
+    )
+
+    error = assert_raises(RuntimeError) do
+      Quake::Game::BrushEntities.new(
+        [first, middle, last], level_with_models(3, size: Vec3.new(16.0, 16.0, 16.0)),
+        target_map([first, middle, last])
+      )
+    end
+
+    assert_equal "cross connected doors", error.message
+  end
+
   def test_linked_door_touch_uses_quake_owner_message
     named = entity(
       "classname" => "func_door",

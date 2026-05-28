@@ -1069,6 +1069,7 @@ module Quake
         ammo = ammo_spawn_fields(ent)
         return unless ammo
 
+        ent.instance_variable_set(:@touch, :ammo_touch)
         ent.instance_variable_set(:@aflag, ammo[:amount])
         ent.instance_variable_set(:@weapon, ammo[:weapon])
         ent.instance_variable_set(:@netname, ammo[:netname])
@@ -1106,6 +1107,7 @@ module Quake
         weapon = weapon_spawn_fields(ent.classname)
         return unless weapon
 
+        ent.instance_variable_set(:@touch, :weapon_touch)
         ent.instance_variable_set(:@weapon, weapon[:weapon])
         ent.instance_variable_set(:@netname, weapon[:netname])
       end

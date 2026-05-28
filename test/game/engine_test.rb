@@ -297,6 +297,7 @@ class EngineTest < Minitest::Test
     engine.send(:setup_misc_entities)
 
     ammo_items.each do |ent, (weapon, aflag, netname)|
+      assert_equal :ammo_touch, ent.instance_variable_get(:@touch)
       assert_equal weapon, ent.instance_variable_get(:@weapon)
       assert_equal aflag, ent.instance_variable_get(:@aflag)
       assert_equal netname, ent.instance_variable_get(:@netname)
@@ -310,6 +311,7 @@ class EngineTest < Minitest::Test
 
     engine.send(:setup_misc_entities)
 
+    assert_equal :ammo_touch, item.instance_variable_get(:@touch)
     assert_equal 3, item.instance_variable_get(:@weapon)
     assert_equal 5, item.instance_variable_get(:@aflag)
     assert_equal "rockets", item.instance_variable_get(:@netname)
@@ -330,6 +332,7 @@ class EngineTest < Minitest::Test
     engine.send(:setup_misc_entities)
 
     weapons.each do |ent, (weapon, netname)|
+      assert_equal :weapon_touch, ent.instance_variable_get(:@touch)
       assert_equal weapon, ent.instance_variable_get(:@weapon)
       assert_equal netname, ent.instance_variable_get(:@netname)
     end

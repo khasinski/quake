@@ -3556,6 +3556,29 @@ class EngineTest < Minitest::Test
     assert_equal [:drown1, :water_enter], sound_events.player_events
   end
 
+  def test_drowning_damage_wraps_to_quake_ten_after_fifteen
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player.water_level = 3
+    player.water_type = Quake::Physics::CONTENTS_WATER
+    player_state = Quake::Game::PlayerState.new
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.instance_variable_set(:@air_finished, 0.0)
+    engine.instance_variable_set(:@drown_damage, 14.0)
+    engine.instance_variable_set(:@drown_pain_finished, 0.0)
+    engine.game_time = 20.0
+
+    engine.stub(:rand, 0.6) { engine.send(:apply_drowning) }
+
+    assert_equal 10.0, engine.instance_variable_get(:@drown_damage)
+    assert_equal 90, player_state.health
+    assert_equal [:drown1], sound_events.player_events
+    assert_in_delta 21.0, engine.instance_variable_get(:@drown_pain_finished)
+  end
+
   def test_biosuit_checkpowerups_refreshes_quake_air_finished
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new

@@ -248,11 +248,13 @@ module Quake
       end
 
       def parse_visibility
-        lump_data(LUMP_VISIBILITY) || ""
+        data = lump_data(LUMP_VISIBILITY)
+        data&.empty? ? nil : data
       end
 
       def parse_lighting
-        lump_data(LUMP_LIGHTING) || ""
+        data = lump_data(LUMP_LIGHTING)
+        data&.empty? ? nil : data
       end
 
       def parse_textures

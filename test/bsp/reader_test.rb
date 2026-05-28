@@ -101,6 +101,8 @@ class BspReaderValidationTest < Minitest::Test
   LUMP_MODELS = Quake::Bsp::Reader::LUMP_MODELS
   LUMP_MARKSURFACES = Quake::Bsp::Reader::LUMP_MARKSURFACES
   LUMP_ENTITIES = Quake::Bsp::Reader::LUMP_ENTITIES
+  LUMP_VISIBILITY = Quake::Bsp::Reader::LUMP_VISIBILITY
+  LUMP_LIGHTING = Quake::Bsp::Reader::LUMP_LIGHTING
 
   def test_rejects_wrong_bsp_version_like_quake
     error = assert_raises(RuntimeError) do
@@ -201,6 +203,18 @@ class BspReaderValidationTest < Minitest::Test
     entities = Quake::EntityParser.parse(level.entities)
     assert_equal 1, entities.size
     assert_equal "worldspawn", entities.first.classname
+  end
+
+  def test_empty_visibility_and_lighting_lumps_are_nil_like_quake
+    level = Quake::Bsp::Reader.new(
+      bsp_with_lumps(
+        LUMP_VISIBILITY => "",
+        LUMP_LIGHTING => ""
+      )
+    ).parse
+
+    assert_nil level.visibility
+    assert_nil level.lighting
   end
 
   private

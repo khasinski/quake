@@ -148,6 +148,22 @@ class MdlReaderTest < Minitest::Test
     assert_match(/Invalid # of frames: 0/, error.message)
   end
 
+  def test_rejects_alias_skin_group_with_nonpositive_interval_like_quake
+    error = assert_raises(RuntimeError) do
+      Quake::Mdl::Reader.new(mdl_with_skin_group_interval(0.0)).parse
+    end
+
+    assert_match(/Mod_LoadAliasSkinGroup: interval<=0/, error.message)
+  end
+
+  def test_rejects_alias_frame_group_with_nonpositive_interval_like_quake
+    error = assert_raises(RuntimeError) do
+      Quake::Mdl::Reader.new(mdl_with_frame_group_interval(0.0)).parse
+    end
+
+    assert_match(/Mod_LoadAliasGroup: interval<=0/, error.message)
+  end
+
   private
 
   def mdl_header(
@@ -169,5 +185,51 @@ class MdlReaderTest < Minitest::Test
       0, 0,
       1.0
     ].pack("VVeeeeeeeeeeVVVVVVVVe")
+  end
+
+  def mdl_with_skin_group_interval(interval)
+    mdl_header +
+      [1, 1, interval].pack("VVe") +
+      ("\x01" * 4) +
+      minimal_geometry_and_single_frame
+  end
+
+  def mdl_with_frame_group_interval(interval)
+    mdl_header +
+      single_skin +
+      minimal_stverts_and_triangles +
+      [1, 1].pack("VV") +
+      trivertx +
+      trivertx(1, 1, 1) +
+      [interval].pack("e") +
+      single_frame
+  end
+
+  def minimal_geometry_and_single_frame
+    single_stvert + single_triangle + [0].pack("V") + single_frame
+  end
+
+  def minimal_stverts_and_triangles
+    single_stvert + single_triangle
+  end
+
+  def single_skin
+    [0].pack("V") + ("\x01" * 4)
+  end
+
+  def single_stvert
+    [0, 0, 0].pack("l<3")
+  end
+
+  def single_triangle
+    [0, 0, 0, 0].pack("l<4")
+  end
+
+  def single_frame
+    trivertx + trivertx(1, 1, 1) + "frame0".ljust(16, "\0") + trivertx
+  end
+
+  def trivertx(x = 0, y = 0, z = 0, normal_index = 0)
+    [x, y, z, normal_index].pack("C4")
   end
 end

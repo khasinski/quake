@@ -112,7 +112,10 @@ module Quake
             skins << [pixels]
           else # ALIAS_SKIN_GROUP
             num_skins = read_fmt("V").first
-            _intervals = read_fmt("e" * num_skins) # timing intervals
+            intervals = read_fmt("e" * num_skins)
+            if intervals.any? { |interval| interval <= 0.0 }
+              raise "Mod_LoadAliasSkinGroup: interval<=0"
+            end
             group = []
             num_skins.times do
               pixels = @data[@pos, skin_size]
@@ -170,6 +173,9 @@ module Quake
         _bbox_max = read_trivertx
 
         intervals = read_fmt("e" * num_frames)
+        if intervals.any? { |interval| interval <= 0.0 }
+          raise "Mod_LoadAliasGroup: interval<=0"
+        end
 
         frames = num_frames.times.map do
           read_single_frame(numverts)

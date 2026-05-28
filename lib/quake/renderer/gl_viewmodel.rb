@@ -47,7 +47,8 @@ module Quake
         @animation_time = 0.0
       end
 
-      def render(camera, aspect)
+      def render(camera, aspect, visible: true)
+        return unless visible
         return unless @current_model_path
 
         gl_model = @weapon_renderers[@current_model_path]

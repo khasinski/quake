@@ -826,6 +826,25 @@ class EngineTest < Minitest::Test
     assert_equal 5.0, call.fetch(:roll)
   end
 
+  def test_render_hides_viewmodel_while_quake_ring_powerup_is_active
+    engine = render_engine_with_viewmodel
+    engine.player_state.add_powerup(:ring, game_time: 1.0)
+    engine.game_time = 2.0
+
+    engine.render
+
+    assert_equal [false], engine.viewmodel.visible_calls
+  end
+
+  def test_render_hides_viewmodel_when_player_is_dead_like_glquake
+    engine = render_engine_with_viewmodel
+    engine.player_state.health = 0
+
+    engine.render
+
+    assert_equal [false], engine.viewmodel.visible_calls
+  end
+
   def test_trigger_teleport_moves_player_to_destination_with_quakec_offset_and_velocity
     engine = build_engine
     skip "pak0.pak not found" unless engine
@@ -2803,6 +2822,25 @@ class EngineTest < Minitest::Test
     )
   end
 
+  def render_engine_with_viewmodel
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    engine.instance_variable_set(:@world_renderer, FakeWorldRenderer.new)
+    engine.instance_variable_set(:@brush_renderer, FakeBrushRenderer.new)
+    engine.instance_variable_set(:@item_pickups, FakeItemPickups.new)
+    engine.instance_variable_set(:@entities, [])
+    engine.instance_variable_set(:@mdl_renderers, {})
+    engine.instance_variable_set(:@mdl_cache, {})
+    engine.instance_variable_set(:@camera, Quake::Camera.new)
+    engine.instance_variable_set(:@window, FakeWindow.new)
+    engine.instance_variable_set(:@game_time, 1.0)
+    engine.instance_variable_set(:@projectiles, [])
+    engine.instance_variable_set(:@viewmodel, FakeViewmodel.new)
+    engine.instance_variable_set(:@hud, nil)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine
+  end
+
   class FakeWindow
     attr_reader :width, :height
 
@@ -2835,6 +2873,18 @@ class EngineTest < Minitest::Test
 
     def render(**kwargs)
       @calls << kwargs
+    end
+  end
+
+  class FakeViewmodel
+    attr_reader :visible_calls
+
+    def initialize
+      @visible_calls = []
+    end
+
+    def render(_camera, _aspect, visible:)
+      @visible_calls << visible
     end
   end
 

@@ -274,7 +274,7 @@ module Quake
 
         render_projectiles
         @particles&.render
-        @viewmodel&.render(@camera, @window.aspect_ratio)
+        @viewmodel&.render(@camera, @window.aspect_ratio, visible: viewmodel_visible?)
         @hud&.render(@player_state)
       end
 
@@ -370,6 +370,10 @@ module Quake
             position: vec_to_a(e.position)
           }
         end
+      end
+
+      def viewmodel_visible?
+        @player_state&.alive? && !@player_state.powerup_active?(:ring, game_time: @game_time)
       end
 
       ENTITY_HULL_MINS = Math::Vec3.new(-16.0, -16.0, -24.0)

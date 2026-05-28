@@ -826,7 +826,10 @@ module Quake
           # Targeted platforms only react to button triggers.
           # Normal platforms also activate when player steps on them.
           should_move = if ent.targetname
-                          triggered && !ent.instance_variable_get(:@platform_used)
+                          if triggered && ent.instance_variable_get(:@platform_used)
+                            raise "plat_use: not in up state"
+                          end
+                          triggered
                         else
                           triggered || center_touch
                         end

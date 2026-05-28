@@ -1542,7 +1542,7 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal Vec3::ORIGIN, plat.angles
   end
 
-  def test_targeted_platform_lowers_once_and_stays_at_bottom_like_quake
+  def test_targeted_platform_second_use_errors_like_quake_plat_use
     plat = entity(
       "classname" => "func_plat",
       "model" => "*1",
@@ -1563,11 +1563,9 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal :idle, plat.state
 
     plat.instance_variable_set(:@triggered, true)
-    brush.update(0.1, Vec3::ORIGIN)
-    brush.update(1.0, Vec3::ORIGIN)
+    error = assert_raises(RuntimeError) { brush.update(0.1, Vec3::ORIGIN) }
 
-    assert_vec3 Vec3.new(0.0, 0.0, 72.0), plat.position
-    assert_equal :idle, plat.state
+    assert_equal "plat_use: not in up state", error.message
   end
 
   def test_train_spawns_at_first_path_corner_and_starts_if_untargeted

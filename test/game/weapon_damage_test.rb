@@ -1387,6 +1387,30 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 1, particles.bloods.first.fetch(:count)
   end
 
+  def test_lightning_is_blocked_by_solid_non_damageable_entity_like_quake
+    engine = build_engine
+    particles = FakeParticles.new
+    blocker = Quake::Entity.new(
+      "classname" => "func_illusionary",
+      "origin" => "40 0 0"
+    )
+    blocker.instance_variable_set(:@solid, 2)
+    blocker.instance_variable_set(:@takedamage, 0)
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "100 0 0",
+      "health" => "50"
+    )
+    engine.instance_variable_set(:@particles, particles)
+    engine.instance_variable_set(:@entities, [blocker, target])
+
+    engine.send(:fire_lightning, lightning_event)
+
+    assert_equal 50.0, target.health
+    assert_empty particles.bloods
+    refute blocker.removed?
+  end
+
   def test_lightning_side_trace_damages_entity
     engine = build_engine
     engine.player.instance_variable_set(:@yaw, 90.0)
@@ -1430,7 +1454,7 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 70.0, target.health
   end
 
-  def test_lightning_can_damage_three_distinct_entities
+  def test_lightning_duplicate_side_traces_do_not_continue_past_first_entity_like_quake
     engine = build_engine
     engine.player.instance_variable_set(:@yaw, 90.0)
     center = Quake::Entity.new(
@@ -1453,8 +1477,8 @@ class WeaponDamageTest < Minitest::Test
     engine.send(:fire_lightning, lightning_event)
 
     assert_equal 20.0, center.health
-    assert_equal 20.0, left.health
-    assert_equal 20.0, right.health
+    assert_equal 50.0, left.health
+    assert_equal 50.0, right.health
   end
 
   def test_lightning_range_is_limited_to_600_units

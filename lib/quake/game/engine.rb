@@ -915,15 +915,19 @@ module Quake
           side,
           side * -1.0
         ]
-        hit_entities = []
+        trace_entities = []
 
         offsets.each do |offset|
-          hit = trace_lightning_damage(src + offset, dst + offset, hit_entities)
+          hit = trace_lightning_damage(src + offset, dst + offset)
           next unless hit
 
           ent, hit_pos = hit
+          next if trace_entities.include?(ent)
+
+          trace_entities << ent
+          next unless ent.damageable?
+
           damage_entity(ent, player_damage(damage))
-          hit_entities << ent
           @particles&.blood(hit_pos, count: 1)
         end
       end
@@ -935,13 +939,13 @@ module Quake
         Math::Vec3.new(component, component, 0.0) * 16.0
       end
 
-      def trace_lightning_damage(src, dst, hit_entities)
+      def trace_lightning_damage(src, dst)
         dir = (dst - src).normalize
         solid_brush = @entities.select(&:brush_entity?)
         trace = Physics::HullTrace.trace_world_and_entities(
           @level, src, dst, solid_brush, hull_num: 0
         )
-        trace_damageable_entity(src, dir, (dst - src).length * trace.fraction, ignore: hit_entities)
+        trace_lightning_touch_entity(src, dir, (dst - src).length * trace.fraction)
       end
 
       def fire_grenade(event)
@@ -1812,6 +1816,30 @@ module Quake
       end
 
       def trace_bullet_touch_entity(src, dir, max_dist)
+        best_ent = nil
+        best_t = max_dist
+
+        @entities.each do |ent|
+          next if ent.removed?
+          next unless ent.damageable? || ent.instance_variable_get(:@solid).to_i.positive?
+
+          mins, maxs = damageable_bounds(ent)
+          next unless mins && maxs
+
+          hit_t = ray_aabb(src, dir, mins, maxs)
+          next unless hit_t
+          next if hit_t.negative? || hit_t > best_t
+
+          best_ent = ent
+          best_t = hit_t
+        end
+
+        return nil unless best_ent
+
+        [best_ent, src + dir * best_t]
+      end
+
+      def trace_lightning_touch_entity(src, dir, max_dist)
         best_ent = nil
         best_t = max_dist
 

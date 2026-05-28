@@ -1513,7 +1513,7 @@ module Quake
 
         @attack_finished = @game_time + @player_state.current_weapon_cooldown
         play_weapon_fire_sound(event)
-        @viewmodel&.play_attack(event.animation_frames)
+        @viewmodel&.play_attack(viewmodel_attack_frames(event))
         case event.kind
         when :axe
           fire_axe(event)
@@ -1527,6 +1527,21 @@ module Quake
           fire_grenade(event)
         else
           fire_bullets(event)
+        end
+      end
+
+      def viewmodel_attack_frames(event)
+        return event.animation_frames unless event.weapon == :axe
+
+        r = rand
+        if r < 0.25
+          1..4
+        elsif r < 0.5
+          5..8
+        elsif r < 0.75
+          1..4
+        else
+          5..8
         end
       end
 

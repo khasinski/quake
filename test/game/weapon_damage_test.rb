@@ -730,6 +730,28 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 20, particles.bloods.first.fetch(:count)
   end
 
+  def test_axe_viewmodel_uses_quake_primary_attack_frame_variants
+    engine = build_engine
+    viewmodel = FakeViewmodel.new
+    engine.player_state.current_weapon = :axe
+    engine.instance_variable_set(:@viewmodel, viewmodel)
+
+    with_rand_sequence(engine, 0.1) { engine.send(:fire_weapon) }
+
+    assert_equal [1, 2, 3, 4], viewmodel.attack_frames.first
+  end
+
+  def test_axe_viewmodel_uses_quake_secondary_attack_frame_variants
+    engine = build_engine
+    viewmodel = FakeViewmodel.new
+    engine.player_state.current_weapon = :axe
+    engine.instance_variable_set(:@viewmodel, viewmodel)
+
+    with_rand_sequence(engine, 0.3) { engine.send(:fire_weapon) }
+
+    assert_equal [5, 6, 7, 8], viewmodel.attack_frames.first
+  end
+
   def test_quad_powerup_multiplies_player_damage_by_four
     engine = build_engine
     engine.instance_variable_get(:@player_state).add_powerup(:quad, game_time: 0.0)
@@ -2759,6 +2781,18 @@ class WeaponDamageTest < Minitest::Test
 
     def render(**kwargs)
       @calls << kwargs
+    end
+  end
+
+  class FakeViewmodel
+    attr_reader :attack_frames
+
+    def initialize
+      @attack_frames = []
+    end
+
+    def play_attack(frames)
+      @attack_frames << frames.to_a
     end
   end
 

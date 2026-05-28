@@ -360,6 +360,15 @@ module Quake
           return
         end
 
+        @position = contact
+        @velocity = old_velocity
+        slide_along_wall(result, dt, level)
+        no_step_position = @position
+        no_step_velocity = @velocity
+
+        @position = contact
+        @velocity = old_velocity
+
         # Step up
         step_up = Math::Vec3.new(contact.x, contact.y, contact.z + STEP_SIZE)
         up_trace = trace_move(level, contact, step_up)
@@ -380,9 +389,8 @@ module Quake
           return
         end
 
-        # Step didn't work - slide along the wall
-        @position = contact
-        slide_along_wall(result, dt, level)
+        @position = no_step_position
+        @velocity = no_step_velocity
       end
 
       def trace_move(level, from, to)

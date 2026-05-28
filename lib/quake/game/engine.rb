@@ -974,6 +974,7 @@ module Quake
         mins, maxs = start_item_bounds(ent.classname)
         ent.instance_variable_set(:@mins, mins)
         ent.instance_variable_set(:@maxs, maxs)
+        ent.instance_variable_set(:@solid, 0)
         ent.think_time = (@game_time || 0.0) + 0.2
         ent.instance_variable_set(:@think, :place_item)
       end

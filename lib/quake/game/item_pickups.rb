@@ -111,6 +111,7 @@ module Quake
 
         @item_entities.each do |ent|
           next if @picked_up.include?(ent.object_id)
+          next if ent.instance_variable_get(:@solid) == 0
 
           dx = player_pos.x - ent.position.x
           dy = player_pos.y - ent.position.y

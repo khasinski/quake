@@ -387,6 +387,7 @@ class EngineTest < Minitest::Test
     [health, armor, weapon, key].each do |ent|
       assert_equal 3.2, ent.think_time
       assert_equal :place_item, ent.instance_variable_get(:@think)
+      assert_equal 0, ent.instance_variable_get(:@solid)
     end
     assert_equal Quake::Math::Vec3::ORIGIN, health.instance_variable_get(:@mins)
     assert_equal Quake::Math::Vec3.new(32.0, 32.0, 56.0), health.instance_variable_get(:@maxs)
@@ -398,6 +399,32 @@ class EngineTest < Minitest::Test
     assert_equal Quake::Math::Vec3.new(16.0, 16.0, 32.0), key.instance_variable_get(:@maxs)
     assert_equal 0.0, backpack.think_time
     assert_nil backpack.instance_variable_get(:@think)
+  end
+
+  def test_start_item_cannot_be_picked_up_before_quake_place_item_runs
+    engine = Quake::Game::Engine.allocate
+    item = Quake::Entity.new(
+      "classname" => "item_health",
+      "model" => "maps/b_bh25.bsp"
+    )
+    player_state = Quake::Game::PlayerState.new
+    player_state.health = 75
+    engine.instance_variable_set(:@game_time, 3.0)
+    engine.instance_variable_set(:@entities, [item])
+
+    engine.send(:setup_misc_entities)
+    pickups = Quake::Game::ItemPickups.new([item])
+
+    assert_empty pickups.check_pickups(item.position, player_state, game_time: 3.1)
+    assert_equal 75, player_state.health
+
+    engine.instance_variable_set(:@game_time, 3.2)
+    engine.send(:update_start_items)
+
+    events = pickups.check_pickups(item.position, player_state, game_time: 3.2)
+
+    assert_equal 1, events.size
+    assert_equal 100, player_state.health
   end
 
   def test_update_start_items_applies_quake_place_item_state

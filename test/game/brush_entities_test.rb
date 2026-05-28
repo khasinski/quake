@@ -2153,6 +2153,10 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal Vec3::ORIGIN, wall.angles
     assert_equal 0.0, illusionary.angle
     assert_equal Vec3::ORIGIN, illusionary.angles
+    assert_equal 7, wall.instance_variable_get(:@movetype)
+    assert_equal 4, wall.instance_variable_get(:@solid)
+    assert_equal 0, illusionary.instance_variable_get(:@movetype)
+    assert_equal 0, illusionary.instance_variable_get(:@solid)
   end
 
   def test_use_targets_opens_named_teleporter_for_quake_retouch_window
@@ -2327,6 +2331,10 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal Vec3::ORIGIN, episode.angles
     assert_equal 0.0, boss.angle
     assert_equal Vec3::ORIGIN, boss.angles
+    assert_equal 7, episode.instance_variable_get(:@movetype)
+    assert_equal 4, episode.instance_variable_get(:@solid)
+    assert_equal 7, boss.instance_variable_get(:@movetype)
+    assert_equal 4, boss.instance_variable_get(:@solid)
   end
 
   def test_trigger_counter_waits_for_default_two_uses

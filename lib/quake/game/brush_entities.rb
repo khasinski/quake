@@ -537,6 +537,13 @@ module Quake
       def setup_static_brush_model(ent)
         ent.angle = 0.0
         ent.angles = Math::Vec3::ORIGIN
+        if ent.classname == "func_illusionary"
+          ent.instance_variable_set(:@movetype, 0)
+          ent.instance_variable_set(:@solid, 0)
+        else
+          ent.instance_variable_set(:@movetype, 7)
+          ent.instance_variable_set(:@solid, 4)
+        end
       end
 
       def update_door(ent, dt, player_pos, player_state)

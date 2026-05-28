@@ -53,6 +53,8 @@ module Quake
           offset = i * DIR_ENTRY_SIZE
           raw = dir_data[offset, DIR_ENTRY_SIZE]
           name, filepos, filelen = raw.unpack("Z56V2")
+          next if @entries.key?(name)
+
           @entries[name] = Entry.new(name: name, offset: filepos, size: filelen)
         end
       end

@@ -53,6 +53,17 @@ class PakReaderValidationTest < Minitest::Test
     assert_match(/has 2049 files/, error.message)
   end
 
+  def test_duplicate_entries_return_first_match_like_quake_pack_search
+    with_pak(pak_with_entries(
+      ["same.dat", "first"],
+      ["same.dat", "second"]
+    )) do |path|
+      pak = Quake::Pak::Reader.new(path)
+      assert_equal "first", pak.read("same.dat")
+      pak.close
+    end
+  end
+
   private
 
   def with_pak(data)
@@ -62,5 +73,19 @@ class PakReaderValidationTest < Minitest::Test
       file.flush
       yield file.path
     end
+  end
+
+  def pak_with_entries(*entries)
+    body = entries.map(&:last).join
+    directory_offset = 12 + body.bytesize
+    file_offset = 12
+
+    directory = entries.map do |name, data|
+      entry = [name, file_offset, data.bytesize].pack("Z56V2")
+      file_offset += data.bytesize
+      entry
+    end.join
+
+    "PACK" + [directory_offset, directory.bytesize].pack("V2") + body + directory
   end
 end

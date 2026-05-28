@@ -723,6 +723,25 @@ class WeaponDamageTest < Minitest::Test
     assert_same inflictor, target.dmg_inflictor
   end
 
+  def test_quake_armor_depletion_clears_only_armor_item_bits
+    engine = build_engine
+    target = Quake::Entity.new(
+      "classname" => "player",
+      "takedamage" => "1",
+      "health" => "30",
+      "armortype" => "0.6",
+      "armorvalue" => "5",
+      "items" => (8 | Quake::Entity::IT_ARMOR1 | Quake::Entity::IT_ARMOR2).to_s
+    )
+
+    engine.send(:damage_entity, target, 10.0)
+
+    assert_equal 25.0, target.health
+    assert_equal 0.0, target.armortype
+    assert_equal 0.0, target.armorvalue
+    assert_equal 8, target.items
+  end
+
   def test_quake_killed_entity_sets_enemy_to_attacker
     engine = build_engine
     target = Quake::Entity.new("classname" => "monster_army", "health" => "20")

@@ -250,16 +250,22 @@ class SoundEventsTest < Minitest::Test
     ], mixer.played
   end
 
-  def test_flame_light_uses_quake_fire_ambient
-    mixer = FakeMixer.new
-    events = Quake::Sound::Events.new(mixer)
-    entity = Struct.new(:classname).new("light_flame_large_yellow")
+  def test_flame_lights_use_quake_fire_ambient
+    %w[
+      light_torch_small_walltorch
+      light_flame_large_yellow
+      light_flame_small_yellow
+      light_flame_small_white
+    ].each do |classname|
+      mixer = FakeMixer.new
+      events = Quake::Sound::Events.new(mixer)
 
-    events.on_ambient_entity(entity)
+      events.on_ambient_entity(Struct.new(:classname).new(classname))
 
-    assert_equal [
-      { path: "ambience/fire1.wav", volume: 64, loop_count: -1 }
-    ], mixer.played
+      assert_equal [
+        { path: "ambience/fire1.wav", volume: 64, loop_count: -1 }
+      ], mixer.played
+    end
   end
 
   def test_trigger_teleport_uses_quake_ambient_hum_unless_silent

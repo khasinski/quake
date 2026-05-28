@@ -247,7 +247,7 @@ module Quake
             x: pos.x + rand * 32 - 16, y: pos.y + rand * 32 - 16, z: pos.z + rand * 32 - 16,
             vx: (rand * 512) - 256, vy: (rand * 512) - 256, vz: (rand * 512) - 256,
             r: color[0] / 255.0, g: color[1] / 255.0, b: color[2] / 255.0,
-            life: 1.0 + (rand * 9).to_i * 0.05,
+            life: 1.0 + (((rand * 256).to_i & 8) * 0.05),
             ramp_type: i.odd? ? :blob : :blob2
           )
         end

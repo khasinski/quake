@@ -409,6 +409,17 @@ class GLParticlesTest < Minitest::Test
     assert emitted.select { |particle| particle.ramp_type == :blob2 }.all? { |particle| (150.0 / 255.0..155.0 / 255.0).cover?(particle.r) }
   end
 
+  def test_blob_explosion_uses_quake_two_bucket_lifetime
+    low = Quake::Renderer::GLParticles.new(@palette)
+    high = Quake::Renderer::GLParticles.new(@palette)
+
+    low.stub(:rand, 0.0) { low.blob_explosion(Vec3::ORIGIN) }
+    high.stub(:rand, 0.99) { high.blob_explosion(Vec3::ORIGIN) }
+
+    assert_equal [1.0], low.instance_variable_get(:@particles).map(&:life).uniq
+    assert_equal [1.4], high.instance_variable_get(:@particles).map(&:life).uniq
+  end
+
   def test_blob2_particles_dampen_horizontal_velocity_like_quake
     particles = Quake::Renderer::GLParticles.new(@palette)
     particle = Quake::Renderer::GLParticles::Particle.new(

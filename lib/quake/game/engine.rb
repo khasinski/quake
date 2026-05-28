@@ -3697,8 +3697,10 @@ module Quake
         old_armor = ent.armorvalue
         apply_damage_momentum(ent, amount, inflictor) if was_alive
         taken = ent.take_damage(amount, game_time: @game_time)
-        armor_saved = ent.armorvalue != old_armor
-        if was_alive && (taken.positive? || (armor_saved && !protected))
+        armor_saved = old_armor - ent.armorvalue
+        record_client_damage(ent, amount, armor_saved, inflictor) if was_alive
+        armor_absorbed_damage = armor_saved.positive?
+        if was_alive && (taken.positive? || (armor_absorbed_damage && !protected))
           if ent.removed?
             killed_entity(ent, attacker)
           else
@@ -3714,6 +3716,14 @@ module Quake
         return true if (ent.flags & Entity::FL_GODMODE) != 0
 
         @game_time && ent.invincible_finished.positive? && ent.invincible_finished >= @game_time.to_f
+      end
+
+      def record_client_damage(ent, amount, armor_saved, inflictor)
+        return if (ent.flags & Entity::FL_CLIENT) == 0
+
+        ent.dmg_take += (amount.to_f - armor_saved).ceil
+        ent.dmg_save += armor_saved
+        ent.dmg_inflictor = inflictor
       end
 
       def damage_activator(attacker)

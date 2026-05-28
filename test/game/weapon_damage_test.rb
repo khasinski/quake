@@ -677,6 +677,52 @@ class WeaponDamageTest < Minitest::Test
     assert_nil target.instance_variable_get(:@pain_function)
   end
 
+  def test_quake_client_damage_accumulates_take_save_and_inflictor
+    engine = build_engine
+    target = Quake::Entity.new(
+      "classname" => "player",
+      "flags" => Quake::Entity::FL_CLIENT.to_s,
+      "takedamage" => "1",
+      "health" => "30",
+      "armortype" => "0.6",
+      "armorvalue" => "10",
+      "dmg_take" => "2",
+      "dmg_save" => "3"
+    )
+    inflictor = Quake::Entity.new("classname" => "grenade")
+
+    engine.send(:damage_entity, target, 10.0, inflictor: inflictor)
+
+    assert_equal 26.0, target.health
+    assert_equal 4.0, target.armorvalue
+    assert_equal 6.0, target.dmg_take
+    assert_equal 9.0, target.dmg_save
+    assert_same inflictor, target.dmg_inflictor
+  end
+
+  def test_quake_client_damage_accumulates_before_invincibility_return
+    engine = build_engine
+    engine.game_time = 5.0
+    target = Quake::Entity.new(
+      "classname" => "player",
+      "flags" => Quake::Entity::FL_CLIENT.to_s,
+      "takedamage" => "1",
+      "health" => "30",
+      "armortype" => "0.5",
+      "armorvalue" => "10",
+      "invincible_finished" => "10"
+    )
+    inflictor = Quake::Entity.new("classname" => "rocket")
+
+    engine.send(:damage_entity, target, 10.0, inflictor: inflictor)
+
+    assert_equal 30.0, target.health
+    assert_equal 5.0, target.armorvalue
+    assert_equal 5.0, target.dmg_take
+    assert_equal 5.0, target.dmg_save
+    assert_same inflictor, target.dmg_inflictor
+  end
+
   def test_quake_killed_entity_sets_enemy_to_attacker
     engine = build_engine
     target = Quake::Entity.new("classname" => "monster_army", "health" => "20")

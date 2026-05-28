@@ -7,6 +7,7 @@ module Quake
   class Entity
     FL_FLY = 1
     FL_SWIM = 2
+    FL_CLIENT = 8
     FL_MONSTER = 32
     FL_GODMODE = 64
 
@@ -15,7 +16,8 @@ module Quake
                   :target, :targetname, :speed, :wait, :lip, :health,
                   :height, :sounds, :message, :count, :spawnflags, :killtarget,
                   :frame, :skin, :flags, :effects, :velocity, :style, :lightstyle,
-                  :armortype, :armorvalue, :invincible_finished
+                  :armortype, :armorvalue, :invincible_finished,
+                  :dmg_take, :dmg_save, :dmg_inflictor
 
     def initialize(properties = {})
       @properties = properties.dup
@@ -61,6 +63,9 @@ module Quake
       @armortype = quake_float("armortype", "0")
       @armorvalue = quake_float("armorvalue", "0")
       @invincible_finished = quake_float("invincible_finished", "0")
+      @dmg_take = quake_float("dmg_take", "0")
+      @dmg_save = quake_float("dmg_save", "0")
+      @dmg_inflictor = nil
       @effects = quake_int("effects", "0") if @properties.key?("effects")
       @style = quake_int("style", default_style, zero_defaults_for: ["light_fluorospark"])
 

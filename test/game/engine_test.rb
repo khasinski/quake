@@ -521,8 +521,11 @@ class EngineTest < Minitest::Test
     ammo_items = {
       Quake::Entity.new("classname" => "item_shells", "model" => "maps/stale.bsp") => ["maps/b_shell0.bsp", 1, 20, "shells"],
       Quake::Entity.new("classname" => "item_shells", "spawnflags" => "1", "model" => "maps/stale.bsp") => ["maps/b_shell1.bsp", 1, 40, "shells"],
+      Quake::Entity.new("classname" => "item_spikes", "model" => "maps/stale.bsp") => ["maps/b_nail0.bsp", 2, 25, "nails"],
       Quake::Entity.new("classname" => "item_spikes", "spawnflags" => "1", "model" => "maps/stale.bsp") => ["maps/b_nail1.bsp", 2, 50, "nails"],
+      Quake::Entity.new("classname" => "item_rockets", "model" => "maps/stale.bsp") => ["maps/b_rock0.bsp", 3, 5, "rockets"],
       Quake::Entity.new("classname" => "item_rockets", "spawnflags" => "1", "model" => "maps/stale.bsp") => ["maps/b_rock1.bsp", 3, 10, "rockets"],
+      Quake::Entity.new("classname" => "item_cells", "model" => "maps/stale.bsp") => ["maps/b_batt0.bsp", 4, 6, "cells"],
       Quake::Entity.new("classname" => "item_cells", "spawnflags" => "1", "model" => "maps/stale.bsp") => ["maps/b_batt1.bsp", 4, 12, "cells"]
     }
     engine.instance_variable_set(:@entities, ammo_items.keys)
@@ -550,6 +553,31 @@ class EngineTest < Minitest::Test
     assert_equal 3, item.instance_variable_get(:@weapon)
     assert_equal 5, item.instance_variable_get(:@aflag)
     assert_equal "rockets", item.instance_variable_get(:@netname)
+  end
+
+  def test_setup_misc_entities_uses_quake_legacy_item_weapon_sequential_precedence
+    engine = Quake::Game::Engine.allocate
+    shell = Quake::Entity.new("classname" => "item_weapon", "spawnflags" => "1", "model" => "maps/stale.bsp")
+    shell_spikes = Quake::Entity.new("classname" => "item_weapon", "spawnflags" => "5", "model" => "maps/stale.bsp")
+    shell_rocket_big = Quake::Entity.new("classname" => "item_weapon", "spawnflags" => "11", "model" => "maps/stale.bsp")
+    engine.instance_variable_set(:@entities, [shell, shell_spikes, shell_rocket_big])
+
+    engine.send(:setup_misc_entities)
+
+    assert_equal "maps/b_shell0.bsp", shell["model"]
+    assert_equal 1, shell.instance_variable_get(:@weapon)
+    assert_equal 20, shell.instance_variable_get(:@aflag)
+    assert_equal "shells", shell.instance_variable_get(:@netname)
+
+    assert_equal "maps/b_nail0.bsp", shell_spikes["model"]
+    assert_equal 2, shell_spikes.instance_variable_get(:@weapon)
+    assert_equal 20, shell_spikes.instance_variable_get(:@aflag)
+    assert_equal "spikes", shell_spikes.instance_variable_get(:@netname)
+
+    assert_equal "maps/b_rock1.bsp", shell_rocket_big["model"]
+    assert_equal 3, shell_rocket_big.instance_variable_get(:@weapon)
+    assert_equal 10, shell_rocket_big.instance_variable_get(:@aflag)
+    assert_equal "rockets", shell_rocket_big.instance_variable_get(:@netname)
   end
 
   def test_setup_misc_entities_applies_quake_weapon_spawn_fields

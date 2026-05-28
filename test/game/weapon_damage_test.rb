@@ -1217,6 +1217,27 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 2, engine.instance_variable_get(:@projectiles).size
   end
 
+  def test_trap_shooter_preserves_negative_quake_wait
+    engine = build_engine
+    shooter = Quake::Entity.new(
+      "classname" => "trap_shooter",
+      "angle" => "90",
+      "wait" => "-0.5"
+    )
+    engine.instance_variable_set(:@entities, [shooter])
+
+    engine.send(:setup_misc_entities)
+
+    assert_in_delta(-0.5, shooter.wait)
+    assert_in_delta(-0.5, shooter.think_time)
+
+    engine.game_time = 0.0
+    engine.send(:update_triggered_misc_entities)
+
+    assert_equal 1, engine.instance_variable_get(:@projectiles).size
+    assert_in_delta(-0.5, shooter.think_time)
+  end
+
   def test_trap_shooter_laser_uses_quake_shooter_think_velocity_override
     engine = build_engine
     shooter = Quake::Entity.new(

@@ -765,6 +765,7 @@ class EngineTest < Minitest::Test
       "model" "progs/player.mdl"
       "origin" "1 2 3"
       "angles" "15 90 5"
+      "frame" "7"
       }
     ENT
     engine.instance_variable_set(:@world_renderer, FakeWorldRenderer.new)
@@ -783,6 +784,8 @@ class EngineTest < Minitest::Test
 
     assert_equal 1, renderer.calls.size
     call = renderer.calls.first
+    assert_equal 7, call.fetch(:frame_index)
+    assert_equal 0.0, call.fetch(:lerp)
     assert_equal Quake::Math::Vec3.new(1.0, 2.0, 3.0), call.fetch(:position)
     assert_equal 90.0, call.fetch(:yaw)
     assert_equal(-15.0, call.fetch(:pitch))

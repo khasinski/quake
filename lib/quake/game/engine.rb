@@ -260,13 +260,9 @@ module Quake
           gl_model = @mdl_renderers[model_path]
           next unless gl_model
 
-          frame_rate = 10.0
-          frame = (@game_time * frame_rate).to_i
-          lerp = (@game_time * frame_rate) % 1.0
-
           gl_model.render(
-            frame_index: frame,
-            lerp: lerp,
+            frame_index: ent.frame,
+            lerp: 0.0,
             position: ent.position,
             yaw: alias_entity_yaw(ent),
             pitch: -ent.angles.x,

@@ -273,6 +273,35 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal :door_killed, door.instance_variable_get(:@th_die)
   end
 
+  def test_shootable_door_disables_and_restores_quake_takedamage
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "health" => "10",
+      "angle" => "0",
+      "wait" => "0.5"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {}
+    )
+
+    assert brush.damage_brush_entity(door, 10.0, activator: door)
+
+    assert_equal 10.0, door.health
+    assert_equal 0, door.instance_variable_get(:@takedamage)
+    assert door.instance_variable_get(:@shot_disabled)
+
+    brush.update(0.56, Vec3::ORIGIN)
+    assert_equal :open, door.state
+
+    brush.update(0.5, Vec3::ORIGIN)
+
+    assert_equal :closing, door.state
+    assert_equal 10.0, door.health
+    assert_equal 1, door.instance_variable_get(:@takedamage)
+    refute door.instance_variable_get(:@shot_disabled)
+  end
+
   def test_door_uses_quake_sounds_key_for_move_noises
     silent = entity("classname" => "func_door", "model" => "*1")
     stone = entity("classname" => "func_door", "model" => "*2", "sounds" => "1")

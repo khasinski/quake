@@ -712,6 +712,7 @@ module Quake
           if ent.think_time <= 0 && ent.wait >= 0 && !toggle_door?(ent)
             ent.health = ent.instance_variable_get(:@max_health) if shootable_door?(ent)
             ent.instance_variable_set(:@shot_disabled, false)
+            ent.instance_variable_set(:@takedamage, 1) if shootable_door?(ent)
             ent.state = STATE_CLOSING
           end
         when STATE_CLOSING
@@ -1209,6 +1210,7 @@ module Quake
 
         ent.health = ent.instance_variable_get(:@max_health)
         ent.instance_variable_set(:@shot_disabled, true)
+        ent.instance_variable_set(:@takedamage, 0)
         ent.instance_variable_set(:@trigger_activator, activator) if activator
         unless [STATE_OPENING, STATE_OPEN].include?(ent.state)
           ent.state = STATE_OPENING

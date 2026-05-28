@@ -359,29 +359,41 @@ module Quake
 
       while index < tokens.length
         token = tokens[index]
-        case token
-        when "{"
-          current = {}
-        when "}"
-          entities << Entity.new(current) if current
-          current = nil
-        else
-          if current
-            key = normalize_key(token)
-            index += 1
-            value = decode_string(tokens[index] || "")
+        if current.nil?
+          raise "ED_LoadFromFile: found #{token} when expecting {" unless token == "{"
 
-            unless key.start_with?("_")
-              if key == "angle"
-                current["angles"] = "0 #{value} 0"
-              else
-                current[key] = value
-              end
-            end
+          current = {}
+          index += 1
+          next
+        end
+
+        if token == "}"
+          entities << Entity.new(current)
+          current = nil
+          index += 1
+          next
+        end
+
+        key = normalize_key(token)
+        index += 1
+        raise "ED_ParseEntity: EOF without closing brace" if index >= tokens.length
+
+        value = tokens[index]
+        raise "ED_ParseEntity: closing brace without data" if value == "}"
+
+        value = decode_string(value)
+
+        unless key.start_with?("_")
+          if key == "angle"
+            current["angles"] = "0 #{value} 0"
+          else
+            current[key] = value
           end
         end
         index += 1
       end
+
+      raise "ED_ParseEntity: EOF without closing brace" if current
 
       entities
     end

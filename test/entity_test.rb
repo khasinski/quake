@@ -127,6 +127,30 @@ class EntityParserTest < Minitest::Test
     assert_equal Quake::Math::Vec3.new(0.0, 0.0, 24.0), entities[1].position
   end
 
+  def test_parser_rejects_non_brace_entity_start_like_quake
+    error = assert_raises(RuntimeError) do
+      Quake::EntityParser.parse('"classname" "worldspawn"')
+    end
+
+    assert_match(/ED_LoadFromFile: found classname when expecting {/, error.message)
+  end
+
+  def test_parser_rejects_eof_without_closing_brace_like_quake
+    error = assert_raises(RuntimeError) do
+      Quake::EntityParser.parse('{ "classname" "worldspawn"')
+    end
+
+    assert_match(/ED_ParseEntity: EOF without closing brace/, error.message)
+  end
+
+  def test_parser_rejects_closing_brace_without_value_like_quake
+    error = assert_raises(RuntimeError) do
+      Quake::EntityParser.parse('{ "classname" }')
+    end
+
+    assert_match(/ED_ParseEntity: closing brace without data/, error.message)
+  end
+
   def test_brush_entity_detection
     entities = Quake::EntityParser.parse(<<~ENT)
       {

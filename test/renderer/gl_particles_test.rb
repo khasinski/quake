@@ -35,9 +35,12 @@ class GLParticlesTest < Minitest::Test
   end
 
   def test_ramp_tables_defined
-    assert_equal 8, Quake::Renderer::GLParticles::RAMP1.size
-    assert_equal 8, Quake::Renderer::GLParticles::RAMP2.size
-    assert_equal 8, Quake::Renderer::GLParticles::RAMP3.size
+    assert_equal [0x6f, 0x6d, 0x6b, 0x69, 0x67, 0x65, 0x63, 0x61],
+                 Quake::Renderer::GLParticles::RAMP1
+    assert_equal [0x6f, 0x6e, 0x6d, 0x6c, 0x6b, 0x6a, 0x68, 0x66],
+                 Quake::Renderer::GLParticles::RAMP2
+    assert_equal [0x6d, 0x6b, 0x06, 0x05, 0x04, 0x03, 0x00, 0x00],
+                 Quake::Renderer::GLParticles::RAMP3
   end
 
   def test_max_particles_constant

@@ -783,7 +783,7 @@ module Quake
         if entity_hit
           ent, hit_pos = entity_hit
           damage_entity(ent, player_damage(event.damage))
-          @particles&.blood(hit_pos - dir * 4.0, count: 20)
+          @particles&.blood(hit_pos - dir * 4.0, count: 1)
           return
         end
 
@@ -1501,10 +1501,10 @@ module Quake
           explode_projectile(projectile, position, direct_hit: ent)
         elsif spike_projectile?(projectile)
           damage_entity(ent, player_damage(projectile.damage))
-          @particles&.blood(position, count: projectile.damage)
+          @particles&.blood(position, count: 1)
         elsif laser_projectile?(projectile)
           damage_entity(ent, player_damage(projectile.damage))
-          @particles&.blood(laser_impact_position(projectile, position), count: projectile.damage)
+          @particles&.blood(laser_impact_position(projectile, position), count: 1)
         elsif projectile.kind == :fireball
           damage_entity(ent, player_damage(projectile.damage))
         else

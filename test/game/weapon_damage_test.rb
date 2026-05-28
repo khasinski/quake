@@ -296,7 +296,7 @@ class WeaponDamageTest < Minitest::Test
 
     assert_equal 1, particles.bloods.size
     assert_vec3_in_delta Vec3.new(28.0, 0.0, 16.0), particles.bloods.first.fetch(:position)
-    assert_equal 20, particles.bloods.first.fetch(:count)
+    assert_equal 1, particles.bloods.first.fetch(:count)
   end
 
   def test_quad_powerup_multiplies_player_damage_by_four
@@ -374,17 +374,20 @@ class WeaponDamageTest < Minitest::Test
 
   def test_nailgun_spike_projectile_damages_entity_with_quake_damage
     engine = build_engine
+    particles = FakeParticles.new
     target = Quake::Entity.new(
       "classname" => "monster_army",
       "origin" => "100 0 0",
       "health" => "30"
     )
+    engine.instance_variable_set(:@particles, particles)
     engine.instance_variable_set(:@entities, [target])
 
     engine.send(:fire_spike, spike_event(:nailgun))
     engine.send(:update_projectiles, 0.1)
 
     assert_equal 21.0, target.health
+    assert_equal 1, particles.bloods.first.fetch(:count)
     refute target.removed?
     assert_empty engine.instance_variable_get(:@projectiles)
   end
@@ -407,17 +410,20 @@ class WeaponDamageTest < Minitest::Test
 
   def test_super_nailgun_spike_projectile_damages_entity_with_quake_damage
     engine = build_engine
+    particles = FakeParticles.new
     target = Quake::Entity.new(
       "classname" => "monster_army",
       "origin" => "100 0 0",
       "health" => "30"
     )
+    engine.instance_variable_set(:@particles, particles)
     engine.instance_variable_set(:@entities, [target])
 
     engine.send(:fire_spike, spike_event(:super_nailgun))
     engine.send(:update_projectiles, 0.1)
 
     assert_equal 12.0, target.health
+    assert_equal 1, particles.bloods.first.fetch(:count)
     refute target.removed?
     assert_empty engine.instance_variable_get(:@projectiles)
   end
@@ -646,7 +652,7 @@ class WeaponDamageTest < Minitest::Test
 
     assert_equal 1, particles.bloods.size
     assert_vec3_in_delta Vec3.new(76.0, 0.0, 0.0), particles.bloods.first.fetch(:position)
-    assert_equal 15, particles.bloods.first.fetch(:count)
+    assert_equal 1, particles.bloods.first.fetch(:count)
   end
 
   def test_laser_projectile_wall_puff_uses_quake_backed_off_position_and_count

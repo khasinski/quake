@@ -246,6 +246,23 @@ class PlayerStateTest < Minitest::Test
     assert_equal :axe, @ps.current_weapon
   end
 
+  def test_reverse_weapon_cycling_matches_quakec_order_and_ammo_gates
+    @ps.give_weapon(:lightning_gun, ammo_type: :cells, ammo_amount: 1)
+    @ps.give_weapon(:rocket_launcher, ammo_type: :rockets, ammo_amount: 0)
+    @ps.give_weapon(:grenade_launcher, ammo_type: :rockets, ammo_amount: 0)
+    @ps.give_weapon(:super_nailgun, ammo_type: :nails, ammo_amount: 1)
+    @ps.give_weapon(:nailgun, ammo_type: :nails, ammo_amount: 1)
+    @ps.ammo[:rockets] = 0
+    @ps.ammo[:nails] = 1
+    @ps.current_weapon = :axe
+
+    @ps.prev_weapon
+    assert_equal :lightning_gun, @ps.current_weapon
+
+    @ps.prev_weapon
+    assert_equal :nailgun, @ps.current_weapon
+  end
+
   def test_select_weapon
     @ps.give_weapon(:rocket_launcher, ammo_type: :rockets, ammo_amount: 1)
     @ps.select_weapon(7)

@@ -1163,6 +1163,42 @@ class WeaponDamageTest < Minitest::Test
     assert_equal ["enforcer/enfstop.wav"], sound_events.weapon_sounds
   end
 
+  def test_laser_projectile_bloods_negative_health_entity_like_quake
+    engine = build_engine
+    particles = FakeParticles.new
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "100 0 0",
+      "health" => "-10"
+    )
+    target.instance_variable_set(:@solid, 2)
+    engine.instance_variable_set(:@particles, particles)
+    engine.instance_variable_set(:@entities, [target])
+    projectile = Quake::Game::Engine::Projectile.new(
+      kind: :laser,
+      position: Vec3::ORIGIN,
+      velocity: Vec3.new(600.0, 0.0, 0.0),
+      damage: 15,
+      damage_variance: nil,
+      radius_damage: nil,
+      explode_at: 5.0,
+      model: "progs/laser.mdl",
+      movetype: 5,
+      solid: 2,
+      effects: 8,
+      avelocity: Vec3::ORIGIN,
+      voided: false,
+      owner: nil
+    )
+    engine.instance_variable_set(:@projectiles, [projectile])
+
+    engine.send(:update_projectiles, 0.2)
+
+    assert_equal 1, particles.bloods.size
+    assert_equal 15, particles.bloods.first.fetch(:count)
+    assert_empty particles.gunshots
+  end
+
   def test_laser_projectile_wall_puff_uses_quake_backed_off_position_and_count
     engine = build_engine(level: blocked_level)
     particles = FakeParticles.new

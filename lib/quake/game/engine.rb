@@ -2296,7 +2296,7 @@ module Quake
         elsif laser_projectile?(projectile)
           play_laser_impact_sound
           impact = laser_impact_position(projectile, position)
-          if ent.health.positive?
+          if ent.health != 0.0
             ent.instance_variable_set(:@deathtype, "laser")
             damage_entity(
               ent,

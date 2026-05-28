@@ -1249,6 +1249,7 @@ module Quake
 
       def setup_noisemaker(ent)
         ent.think_time = @game_time + 0.1 + rand
+        ent.instance_variable_set(:@think, :noise_think)
       end
 
       def update_noisemaker(ent)
@@ -1321,6 +1322,7 @@ module Quake
         ent.classname = "fireball"
         ent.speed = 0.0 unless ent["speed"]
         ent.think_time = @game_time + rand * 5.0
+        ent.instance_variable_set(:@think, :fire_fly)
         ent.instance_variable_set(:@fireball_emitter, true)
       end
 
@@ -1329,6 +1331,7 @@ module Quake
 
         fire_lava_ball(ent)
         ent.think_time = @game_time + rand * 5.0 + 3.0
+        ent.instance_variable_set(:@think, :fire_fly)
       end
 
       def fire_lava_ball(ent)

@@ -697,6 +697,7 @@ class WeaponDamageTest < Minitest::Test
     assert_equal "fireball", emitter.classname
     assert_equal 0.0, emitter.speed
     assert_in_delta 1.25, emitter.think_time
+    assert_equal :fire_fly, emitter.instance_variable_get(:@think)
     assert emitter.instance_variable_get(:@fireball_emitter)
   end
 
@@ -781,6 +782,7 @@ class WeaponDamageTest < Minitest::Test
     with_rand_sequence(engine, 0.25) { engine.send(:setup_misc_entities) }
 
     assert_in_delta 0.35, noisemaker.think_time
+    assert_equal :noise_think, noisemaker.instance_variable_get(:@think)
 
     engine.game_time = 0.34
     engine.send(:update_triggered_misc_entities)
@@ -791,6 +793,7 @@ class WeaponDamageTest < Minitest::Test
 
     assert_equal [noisemaker], sound_events.noisemakers
     assert_in_delta 0.85, noisemaker.think_time
+    assert_equal :noise_think, noisemaker.instance_variable_get(:@think)
   end
 
   def test_misc_fireball_spawns_quake_lava_ball_and_reschedules
@@ -816,6 +819,7 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 6, projectile.movetype
     assert_equal 1, projectile.solid
     assert_in_delta 5.0, emitter.think_time
+    assert_equal :fire_fly, emitter.instance_variable_get(:@think)
   end
 
   def test_misc_fireball_speed_adds_to_quake_vertical_random_velocity

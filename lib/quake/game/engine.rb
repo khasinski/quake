@@ -214,9 +214,7 @@ module Quake
         )
         events.each do |evt|
           process_item_pickup_targets(evt)
-          @sound_events&.on_pickup(evt)
-          @particles&.pickup_effect(evt[:entity].position)
-          @viewmodel&.set_weapon(@player_state.current_weapon_model)
+          process_item_pickup_feedback(evt)
         end
 
         if player_postthink_active?
@@ -493,6 +491,13 @@ module Quake
         return if event[:type] == :backpack || entity.classname == "item_backpack"
 
         @brush_game&.use_targets(entity, activator: @player_state)
+      end
+
+      def process_item_pickup_feedback(event)
+        @sound_events&.on_pickup(event)
+        @sound_events&.on_player(:bonus_flash) if event[:type] == :powerup
+        @particles&.pickup_effect(event[:entity].position)
+        @viewmodel&.set_weapon(@player_state.current_weapon_model)
       end
 
       def normalize_map_name(map)

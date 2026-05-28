@@ -208,6 +208,22 @@ class EngineTest < Minitest::Test
     refute target.instance_variable_get(:@triggered)
   end
 
+  def test_powerup_pickup_feedback_emits_quake_bonus_flash
+    engine = Quake::Game::Engine.allocate
+    powerup = Quake::Entity.new(
+      "classname" => "item_artifact_super_damage",
+      "origin" => "1 2 3"
+    )
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.instance_variable_set(:@player_state, Quake::Game::PlayerState.new)
+
+    engine.send(:process_item_pickup_feedback, { entity: powerup, type: :powerup, sound: "items/damage.wav" })
+
+    assert_equal [:bonus_flash], sound_events.player_events
+    assert_equal ["items/damage.wav"], sound_events.pickup_sounds
+  end
+
   def test_setup_ambient_sounds_forwards_map_entities_to_sound_events
     engine = Quake::Game::Engine.allocate
     ambient = Quake::Entity.new("classname" => "ambient_drone")
@@ -2120,7 +2136,7 @@ class EngineTest < Minitest::Test
 
   class FakeSoundEvents
     attr_reader :ambient_entities, :trigger_push_players, :player_events, :teleport_fog_sounds,
-                :weapon_sounds
+                :weapon_sounds, :pickup_sounds
 
     def initialize
       @ambient_entities = []
@@ -2128,6 +2144,7 @@ class EngineTest < Minitest::Test
       @player_events = []
       @teleport_fog_sounds = []
       @weapon_sounds = []
+      @pickup_sounds = []
     end
 
     def on_ambient_entity(entity)
@@ -2140,6 +2157,10 @@ class EngineTest < Minitest::Test
 
     def on_player(event)
       @player_events << event
+    end
+
+    def on_pickup(event)
+      @pickup_sounds << event[:sound]
     end
 
     def on_teleport_fog(sound)

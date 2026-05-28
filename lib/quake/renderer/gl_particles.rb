@@ -216,18 +216,30 @@ module Quake
         end
       end
 
-      # Quake temp entity TE_GUNSHOT: a small wall puff at bullet impact.
-      def gunshot(pos, count: 20)
+      # Quake R_RunParticleEffect: used by gunshots and spike impact puffs.
+      def run_particle_effect(pos, color:, count:, dir: nil)
+        color_base = color & ~7
+        dir_x = dir ? dir.x : 0.0
+        dir_y = dir ? dir.y : 0.0
+        dir_z = dir ? dir.z : 0.0
+
         count.times do
-          color = @palette.rgb(0)
+          color = @palette.rgb(color_base + (rand * 8).to_i)
           emit(
-            x: pos.x, y: pos.y, z: pos.z,
-            vx: (rand * 48) - 24, vy: (rand * 48) - 24, vz: rand * 64,
+            x: pos.x + (rand * 16).to_i - 8,
+            y: pos.y + (rand * 16).to_i - 8,
+            z: pos.z + (rand * 16).to_i - 8,
+            vx: dir_x * 15.0, vy: dir_y * 15.0, vz: dir_z * 15.0,
             r: color[0] / 255.0, g: color[1] / 255.0, b: color[2] / 255.0,
-            life: 0.2 + rand * 0.2,
-            gravity_scale: 0.5
+            life: (rand * 5).to_i * 0.1,
+            gravity_scale: 1.0
           )
         end
+      end
+
+      # Quake temp entity TE_GUNSHOT: a small wall puff at bullet impact.
+      def gunshot(pos, count: 20)
+        run_particle_effect(pos, color: 0, count: count)
       end
 
       def particle_count

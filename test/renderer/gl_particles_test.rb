@@ -136,6 +136,51 @@ class GLParticlesTest < Minitest::Test
     assert_equal 20, particles.particle_count
   end
 
+  def test_run_particle_effect_matches_quake_color_life_offset_and_velocity
+    particles = Quake::Renderer::GLParticles.new(@palette)
+    dir = Vec3.new(1.0, -2.0, 3.0)
+    pos = Vec3.new(10.0, 20.0, 30.0)
+
+    particles.run_particle_effect(pos, dir: dir, color: 20, count: 30)
+    emitted = particles.instance_variable_get(:@particles)
+
+    assert_equal 30, emitted.size
+    assert emitted.all? { |particle| (16.0 / 255.0..23.0 / 255.0).cover?(particle.r) }
+    assert emitted.all? { |particle| (0.0..0.4).cover?(particle.life) }
+    assert emitted.all? { |particle| (2.0...18.0).cover?(particle.x) }
+    assert emitted.all? { |particle| (12.0...28.0).cover?(particle.y) }
+    assert emitted.all? { |particle| (22.0...38.0).cover?(particle.z) }
+    assert emitted.all? { |particle| particle.vx == 15.0 }
+    assert emitted.all? { |particle| particle.vy == -30.0 }
+    assert emitted.all? { |particle| particle.vz == 45.0 }
+    assert emitted.all? { |particle| particle.gravity_scale == 1.0 }
+  end
+
+  def test_run_particle_effect_aligns_color_to_quake_palette_group
+    particles = Quake::Renderer::GLParticles.new(@palette)
+
+    particles.run_particle_effect(Vec3::ORIGIN, color: 226, count: 20)
+    emitted = particles.instance_variable_get(:@particles)
+
+    assert_equal 20, emitted.size
+    assert emitted.all? { |particle| (224.0 / 255.0..231.0 / 255.0).cover?(particle.r) }
+  end
+
+  def test_gunshot_uses_quake_run_particle_effect
+    particles = Quake::Renderer::GLParticles.new(@palette)
+
+    particles.gunshot(Vec3::ORIGIN, count: 10)
+    emitted = particles.instance_variable_get(:@particles)
+
+    assert_equal 10, emitted.size
+    assert emitted.all? { |particle| (0.0 / 255.0..7.0 / 255.0).cover?(particle.r) }
+    assert emitted.all? { |particle| (0.0..0.4).cover?(particle.life) }
+    assert emitted.all? { |particle| particle.vx.zero? }
+    assert emitted.all? { |particle| particle.vy.zero? }
+    assert emitted.all? { |particle| particle.vz.zero? }
+    assert emitted.all? { |particle| particle.gravity_scale == 1.0 }
+  end
+
   def test_teleport_splash_matches_quake_particle_grid
     particles = Quake::Renderer::GLParticles.new(@palette)
 

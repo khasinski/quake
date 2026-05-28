@@ -273,6 +273,7 @@ module Quake
           )
         end
 
+        render_projectiles
         @particles&.render
         @viewmodel&.render(@camera, @window.aspect_ratio)
         @hud&.render(@player_state)
@@ -2438,6 +2439,38 @@ module Quake
                      when :grenade then 1
                      end
         @particles&.rocket_trail(projectile.position, end_pos, type: trail_type) if trail_type
+      end
+
+      def render_projectiles
+        return unless @projectiles&.any?
+
+        @projectiles.each do |projectile|
+          gl_model = @mdl_renderers&.[](projectile.model)
+          next unless gl_model
+
+          pitch, yaw = quake_vectoangles(projectile.velocity)
+          gl_model.render(
+            frame_index: 0,
+            lerp: 0.0,
+            position: projectile.position,
+            yaw: yaw,
+            pitch: -pitch
+          )
+        end
+      end
+
+      def quake_vectoangles(vec)
+        if vec.y.zero? && vec.x.zero?
+          pitch = vec.z.positive? ? 90 : 270
+          return [pitch, 0]
+        end
+
+        yaw = (::Math.atan2(vec.y, vec.x) * 180.0 / ::Math::PI).to_i
+        yaw += 360 if yaw.negative?
+        forward = ::Math.sqrt(vec.x * vec.x + vec.y * vec.y)
+        pitch = (::Math.atan2(vec.z, forward) * 180.0 / ::Math::PI).to_i
+        pitch += 360 if pitch.negative?
+        [pitch, yaw]
       end
 
       def touch_projectile(projectile, position, ent)

@@ -1821,6 +1821,38 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 0, trail.fetch(:type)
   end
 
+  def test_rocket_projectile_renders_alias_model_with_quake_vectoangles
+    engine = build_engine
+    renderer = FakeAliasRenderer.new
+    projectile = Quake::Game::Engine::Projectile.new(
+      kind: :rocket,
+      position: Vec3.new(1.0, 2.0, 3.0),
+      velocity: Vec3.new(0.0, 1000.0, 0.0),
+      damage: 100,
+      damage_variance: 20,
+      radius_damage: 120,
+      explode_at: 5.0,
+      model: "progs/missile.mdl",
+      movetype: 9,
+      solid: 2,
+      effects: 0,
+      avelocity: Vec3::ORIGIN,
+      voided: false,
+      owner: nil
+    )
+    engine.instance_variable_set(:@projectiles, [projectile])
+    engine.instance_variable_set(:@mdl_renderers, { "progs/missile.mdl" => renderer })
+
+    engine.send(:render_projectiles)
+
+    assert_equal 1, renderer.calls.size
+    call = renderer.calls.first
+    assert_equal 0, call.fetch(:frame_index)
+    assert_equal Vec3.new(1.0, 2.0, 3.0), call.fetch(:position)
+    assert_equal 90, call.fetch(:yaw)
+    assert_equal 0, call.fetch(:pitch)
+  end
+
   def test_rocket_projectile_applies_quake_direct_and_radius_damage_on_touch
     engine = build_engine
     direct = Quake::Entity.new(
@@ -2356,6 +2388,35 @@ class WeaponDamageTest < Minitest::Test
     assert_equal 1, trail.fetch(:type)
   end
 
+  def test_grenade_projectile_render_uses_negative_quake_pitch
+    engine = build_engine
+    renderer = FakeAliasRenderer.new
+    projectile = Quake::Game::Engine::Projectile.new(
+      kind: :grenade,
+      position: Vec3::ORIGIN,
+      velocity: Vec3.new(600.0, 0.0, 200.0),
+      damage: 120,
+      damage_variance: nil,
+      radius_damage: 120,
+      explode_at: 2.5,
+      model: "progs/grenade.mdl",
+      movetype: 10,
+      solid: 2,
+      effects: 0,
+      avelocity: Vec3.new(300.0, 300.0, 300.0),
+      voided: false,
+      owner: nil
+    )
+    engine.instance_variable_set(:@projectiles, [projectile])
+    engine.instance_variable_set(:@mdl_renderers, { "progs/grenade.mdl" => renderer })
+
+    engine.send(:render_projectiles)
+
+    call = renderer.calls.first
+    assert_equal 0, call.fetch(:yaw)
+    assert_equal(-18, call.fetch(:pitch))
+  end
+
   def test_grenade_explodes_after_quake_fuse_with_radius_damage
     engine = build_engine
     target = Quake::Entity.new(
@@ -2604,6 +2665,18 @@ class WeaponDamageTest < Minitest::Test
 
     def rocket_trail(start_pos, end_pos, type:)
       @rocket_trails << { start: start_pos, end: end_pos, type: type }
+    end
+  end
+
+  class FakeAliasRenderer
+    attr_reader :calls
+
+    def initialize
+      @calls = []
+    end
+
+    def render(**kwargs)
+      @calls << kwargs
     end
   end
 

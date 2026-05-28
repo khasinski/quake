@@ -895,6 +895,7 @@ class WeaponDamageTest < Minitest::Test
       movetype: 9,
       solid: 2,
       effects: 0,
+      angles: Vec3::ORIGIN,
       avelocity: Vec3::ORIGIN,
       voided: false,
       owner: nil
@@ -1306,6 +1307,7 @@ class WeaponDamageTest < Minitest::Test
       movetype: 9,
       solid: 2,
       effects: 0,
+      angles: Vec3::ORIGIN,
       avelocity: Vec3::ORIGIN,
       voided: false,
       owner: shooter
@@ -1340,6 +1342,7 @@ class WeaponDamageTest < Minitest::Test
       movetype: 5,
       solid: 2,
       effects: 8,
+      angles: Vec3::ORIGIN,
       avelocity: Vec3::ORIGIN,
       voided: false,
       owner: nil
@@ -1376,6 +1379,7 @@ class WeaponDamageTest < Minitest::Test
       movetype: 5,
       solid: 2,
       effects: 8,
+      angles: Vec3::ORIGIN,
       avelocity: Vec3::ORIGIN,
       voided: false,
       owner: nil
@@ -1414,6 +1418,7 @@ class WeaponDamageTest < Minitest::Test
       movetype: 5,
       solid: 2,
       effects: 8,
+      angles: Vec3::ORIGIN,
       avelocity: Vec3::ORIGIN,
       voided: false,
       owner: nil
@@ -1445,6 +1450,7 @@ class WeaponDamageTest < Minitest::Test
       movetype: 5,
       solid: 2,
       effects: 8,
+      angles: Vec3::ORIGIN,
       avelocity: Vec3::ORIGIN,
       voided: false,
       owner: nil
@@ -1481,6 +1487,7 @@ class WeaponDamageTest < Minitest::Test
       movetype: 5,
       solid: 2,
       effects: 8,
+      angles: Vec3::ORIGIN,
       avelocity: Vec3::ORIGIN,
       voided: false,
       owner: nil
@@ -1742,6 +1749,7 @@ class WeaponDamageTest < Minitest::Test
       movetype: 6,
       solid: 1,
       effects: 0,
+      angles: Vec3::ORIGIN,
       avelocity: Vec3::ORIGIN,
       voided: false,
       owner: nil
@@ -1775,6 +1783,7 @@ class WeaponDamageTest < Minitest::Test
       movetype: 6,
       solid: 1,
       effects: 0,
+      angles: Vec3::ORIGIN,
       avelocity: Vec3::ORIGIN,
       voided: false,
       owner: nil
@@ -1836,6 +1845,7 @@ class WeaponDamageTest < Minitest::Test
       movetype: 9,
       solid: 2,
       effects: 0,
+      angles: Vec3.new(0.0, 90.0, 0.0),
       avelocity: Vec3::ORIGIN,
       voided: false,
       owner: nil
@@ -1851,6 +1861,7 @@ class WeaponDamageTest < Minitest::Test
     assert_equal Vec3.new(1.0, 2.0, 3.0), call.fetch(:position)
     assert_equal 90, call.fetch(:yaw)
     assert_equal 0, call.fetch(:pitch)
+    assert_equal 0.0, call.fetch(:roll)
   end
 
   def test_rocket_projectile_applies_quake_direct_and_radius_damage_on_touch
@@ -2403,6 +2414,7 @@ class WeaponDamageTest < Minitest::Test
       movetype: 10,
       solid: 2,
       effects: 0,
+      angles: Vec3.new(18.0, 0.0, 0.0),
       avelocity: Vec3.new(300.0, 300.0, 300.0),
       voided: false,
       owner: nil
@@ -2415,6 +2427,17 @@ class WeaponDamageTest < Minitest::Test
     call = renderer.calls.first
     assert_equal 0, call.fetch(:yaw)
     assert_equal(-18, call.fetch(:pitch))
+    assert_equal 0.0, call.fetch(:roll)
+  end
+
+  def test_grenade_projectile_angles_advance_by_quake_avelocity
+    engine = build_engine
+
+    engine.send(:fire_grenade, grenade_event)
+    engine.send(:update_projectiles, 0.1)
+
+    projectile = engine.instance_variable_get(:@projectiles).first
+    assert_vec3_in_delta Vec3.new(48.0, 30.0, 30.0), projectile.angles
   end
 
   def test_grenade_explodes_after_quake_fuse_with_radius_damage
@@ -2536,6 +2559,7 @@ class WeaponDamageTest < Minitest::Test
       movetype: 10,
       solid: 2,
       effects: 0,
+      angles: Vec3::ORIGIN,
       avelocity: Vec3.new(300.0, 300.0, 300.0),
       voided: false,
       owner: nil

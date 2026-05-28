@@ -413,7 +413,7 @@ module Quake
       }.freeze
       Projectile = Data.define(
         :kind, :position, :velocity, :damage, :damage_variance, :radius_damage, :explode_at,
-        :model, :movetype, :solid, :effects, :avelocity, :voided, :owner
+        :model, :movetype, :solid, :effects, :angles, :avelocity, :voided, :owner
       ) do
         def classname
           kind == :fireball ? "fireball" : kind.to_s
@@ -1610,6 +1610,7 @@ module Quake
           movetype: 9,
           solid: 2,
           effects: 0,
+          angles: projectile_angles_from_velocity(@player.forward * 1000.0),
           avelocity: Math::Vec3::ORIGIN,
           voided: false,
           owner: @player_state
@@ -1630,6 +1631,7 @@ module Quake
           movetype: 9,
           solid: 2,
           effects: 0,
+          angles: projectile_angles_from_velocity(@player.forward * 1000.0),
           avelocity: Math::Vec3::ORIGIN,
           voided: false,
           owner: @player_state
@@ -1717,6 +1719,7 @@ module Quake
           movetype: 10,
           solid: 2,
           effects: 0,
+          angles: projectile_angles_from_velocity(velocity),
           avelocity: Math::Vec3.new(300.0, 300.0, 300.0),
           voided: false,
           owner: @player_state
@@ -2212,6 +2215,7 @@ module Quake
           movetype: laser ? 5 : 9,
           solid: 2,
           effects: laser ? 8 : 0,
+          angles: projectile_angles_from_velocity(move_dir),
           avelocity: Math::Vec3::ORIGIN,
           voided: false,
           owner: ent
@@ -2242,14 +2246,15 @@ module Quake
 
       def fire_lava_ball(ent)
         @projectiles ||= []
+        velocity = Math::Vec3.new(
+          rand * 100.0 - 50.0,
+          rand * 100.0 - 50.0,
+          ent.speed + rand * 200.0
+        )
         @projectiles << Projectile.new(
           kind: :fireball,
           position: ent.position,
-          velocity: Math::Vec3.new(
-            rand * 100.0 - 50.0,
-            rand * 100.0 - 50.0,
-            ent.speed + rand * 200.0
-          ),
+          velocity: velocity,
           damage: 20,
           damage_variance: nil,
           radius_damage: nil,
@@ -2258,6 +2263,7 @@ module Quake
           movetype: 6,
           solid: 1,
           effects: 0,
+          angles: projectile_angles_from_velocity(velocity),
           avelocity: Math::Vec3::ORIGIN,
           voided: false,
           owner: nil
@@ -2342,10 +2348,11 @@ module Quake
 
           velocity = projectile.velocity
           avelocity = projectile.avelocity
+          angles = projectile.angles + avelocity * dt
           velocity += Math::Vec3.new(0.0, 0.0, -GRAVITY * dt) if toss_projectile?(projectile)
           desired = projectile.position + velocity * dt
           if projectile.voided
-            next_projectiles << projectile.with(position: desired, velocity: velocity)
+            next_projectiles << projectile.with(position: desired, velocity: velocity, angles: angles)
             next
           end
 
@@ -2378,6 +2385,7 @@ module Quake
               next_projectiles << projectile.with(
                 position: hit_pos,
                 velocity: velocity,
+                angles: angles,
                 avelocity: grenade_bounce_avelocity(projectile, velocity)
               )
               next
@@ -2425,6 +2433,7 @@ module Quake
             movetype: projectile.movetype,
             solid: projectile.solid,
             effects: projectile.effects,
+            angles: angles,
             avelocity: avelocity,
             voided: projectile.voided,
             owner: projectile.owner
@@ -2448,15 +2457,20 @@ module Quake
           gl_model = @mdl_renderers&.[](projectile.model)
           next unless gl_model
 
-          pitch, yaw = quake_vectoangles(projectile.velocity)
           gl_model.render(
             frame_index: 0,
             lerp: 0.0,
             position: projectile.position,
-            yaw: yaw,
-            pitch: -pitch
+            yaw: projectile.angles.y,
+            pitch: -projectile.angles.x,
+            roll: projectile.angles.z
           )
         end
+      end
+
+      def projectile_angles_from_velocity(velocity)
+        pitch, yaw = quake_vectoangles(velocity)
+        Math::Vec3.new(pitch, yaw, 0.0)
       end
 
       def quake_vectoangles(vec)

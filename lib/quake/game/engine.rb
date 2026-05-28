@@ -2274,7 +2274,7 @@ module Quake
               attacker: projectile.owner,
               inflictor: touch_inflictor
             )
-            @particles&.blood(position, count: projectile.damage)
+            @particles&.blood(position, count: 1)
           else
             @particles&.gunshot(position, count: 1)
           end

@@ -2520,7 +2520,7 @@ module Quake
 
         was_alive = ent.damageable?
         apply_damage_momentum(ent, amount, inflictor) if was_alive
-        taken = ent.take_damage(amount)
+        taken = ent.take_damage(amount, game_time: @game_time)
         if was_alive && taken.positive?
           if ent.removed?
             killed_entity(ent, attacker)

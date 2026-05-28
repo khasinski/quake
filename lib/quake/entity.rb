@@ -15,7 +15,7 @@ module Quake
                   :target, :targetname, :speed, :wait, :lip, :health,
                   :height, :sounds, :message, :count, :spawnflags, :killtarget,
                   :frame, :skin, :flags, :effects, :velocity, :style, :lightstyle,
-                  :armortype, :armorvalue
+                  :armortype, :armorvalue, :invincible_finished
 
     def initialize(properties = {})
       @properties = properties.dup
@@ -60,6 +60,7 @@ module Quake
       @takedamage = quake_int("takedamage", default_takedamage)
       @armortype = quake_float("armortype", "0")
       @armorvalue = quake_float("armorvalue", "0")
+      @invincible_finished = quake_float("invincible_finished", "0")
       @effects = quake_int("effects", "0") if @properties.key?("effects")
       @style = quake_int("style", default_style, zero_defaults_for: ["light_fluorospark"])
 
@@ -81,7 +82,7 @@ module Quake
       @takedamage != 0
     end
 
-    def take_damage(amount)
+    def take_damage(amount, game_time: nil)
       return 0.0 unless damageable?
 
       damage = amount.to_f
@@ -92,6 +93,7 @@ module Quake
       end
       @armorvalue -= save
       return 0.0 if (@flags & FL_GODMODE) != 0
+      return 0.0 if game_time && @invincible_finished.positive? && @invincible_finished >= game_time.to_f
 
       taken = (damage - save).ceil
       @health -= taken

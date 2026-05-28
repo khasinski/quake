@@ -800,6 +800,8 @@ module Quake
         @player&.instance_variable_set(:@movetype, MOVETYPE_TOSS)
         @player.on_ground = false if @player
         return apply_player_gib_state if @player_state.health < -40
+        @player&.instance_variable_set(:@pitch, 0.0)
+        @player&.instance_variable_set(:@roll, 0.0)
         return unless @player && @player.velocity.z < 10.0
 
         @player.velocity = Math::Vec3.new(

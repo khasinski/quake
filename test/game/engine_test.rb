@@ -1014,6 +1014,8 @@ class EngineTest < Minitest::Test
     player = Quake::Physics::Player.new(position: Quake::Math::Vec3.new(10.0, 20.0, 30.0))
     player.velocity = Quake::Math::Vec3.new(1.0, 2.0, 5.0)
     player.on_ground = true
+    player.instance_variable_set(:@pitch, 18.0)
+    player.instance_variable_set(:@roll, -12.0)
     engine.instance_variable_set(:@player, player)
     engine.instance_variable_set(:@entities, [])
     engine.instance_variable_set(:@item_pickups, Quake::Game::ItemPickups.new([]))
@@ -1045,6 +1047,8 @@ class EngineTest < Minitest::Test
     assert_equal 0, player_state.flags & 512
     assert_equal 0, player.instance_variable_get(:@solid)
     assert_equal 6, player.instance_variable_get(:@movetype)
+    assert_equal 0.0, player.pitch
+    assert_equal 0.0, player.instance_variable_get(:@roll)
     refute player.on_ground
     assert_equal Quake::Math::Vec3.new(1.0, 2.0, 80.0), player.velocity
 

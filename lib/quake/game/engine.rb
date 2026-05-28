@@ -264,7 +264,7 @@ module Quake
             frame_index: ent.frame,
             lerp: 0.0,
             position: ent.position,
-            yaw: alias_entity_yaw(ent),
+            yaw: alias_entity_yaw(ent, model_path),
             pitch: -ent.angles.x,
             roll: ent.angles.z,
             skin_index: ent.skin,
@@ -2455,7 +2455,7 @@ module Quake
       end
 
       def projectile_trail_type(projectile)
-        flags = @mdl_cache&.[](projectile.model)&.flags
+        flags = model_flags(projectile.model)
         if flags
           return 2 if (flags & EF_GIB) != 0
           return 4 if (flags & EF_ZOMGIB) != 0
@@ -2496,8 +2496,19 @@ module Quake
         Math::Vec3.new(pitch, yaw, 0.0)
       end
 
-      def alias_entity_yaw(ent)
+      def alias_entity_yaw(ent, model_path)
+        flags = model_flags(model_path)
+        return quake_anglemod(100.0 * @game_time.to_f) if flags && (flags & EF_ROTATE) != 0
+
         ent.angles == Math::Vec3::ORIGIN ? ent.angle : ent.angles.y
+      end
+
+      def model_flags(model_path)
+        @mdl_cache&.[](model_path)&.flags
+      end
+
+      def quake_anglemod(angle)
+        (360.0 / 65_536.0) * ((angle * (65_536.0 / 360.0)).to_i & 65_535)
       end
 
       def quake_vectoangles(vec)

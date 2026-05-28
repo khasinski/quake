@@ -793,6 +793,39 @@ class EngineTest < Minitest::Test
     assert_equal 5.0, call.fetch(:roll)
   end
 
+  def test_render_alias_entities_apply_quake_rotate_model_flag_to_yaw
+    engine = Quake::Game::Engine.allocate
+    renderer = FakeAliasRenderer.new
+    entity = Quake::EntityParser.parse(<<~ENT).first
+      {
+      "classname" "item_armor1"
+      "model" "progs/armor.mdl"
+      "origin" "1 2 3"
+      "angles" "15 90 5"
+      "frame" "7"
+      }
+    ENT
+    engine.instance_variable_set(:@world_renderer, FakeWorldRenderer.new)
+    engine.instance_variable_set(:@brush_renderer, FakeBrushRenderer.new)
+    engine.instance_variable_set(:@item_pickups, FakeItemPickups.new)
+    engine.instance_variable_set(:@entities, [entity])
+    engine.instance_variable_set(:@mdl_renderers, { "progs/armor.mdl" => renderer })
+    engine.instance_variable_set(:@mdl_cache, { "progs/armor.mdl" => Struct.new(:flags).new(8) })
+    engine.instance_variable_set(:@camera, Quake::Camera.new)
+    engine.instance_variable_set(:@window, FakeWindow.new)
+    engine.instance_variable_set(:@game_time, 4.0)
+    engine.instance_variable_set(:@projectiles, [])
+    engine.instance_variable_set(:@viewmodel, nil)
+    engine.instance_variable_set(:@hud, nil)
+
+    engine.render
+
+    call = renderer.calls.first
+    assert_in_delta 40.0, call.fetch(:yaw), 0.01
+    assert_equal(-15.0, call.fetch(:pitch))
+    assert_equal 5.0, call.fetch(:roll)
+  end
+
   def test_trigger_teleport_moves_player_to_destination_with_quakec_offset_and_velocity
     engine = build_engine
     skip "pak0.pak not found" unless engine

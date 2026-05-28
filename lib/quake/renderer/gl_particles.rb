@@ -40,13 +40,9 @@ module Quake
 
           # Color ramp animation
           if p.ramp_type
-            p.ramp += dt * 10.0
+            p.ramp += dt * ramp_rate(p.ramp_type)
             idx = p.ramp.to_i
-            ramp = case p.ramp_type
-                   when :explosion then RAMP3
-                   when :fire then RAMP1
-                   else RAMP2
-                   end
+            ramp = ramp_for_type(p.ramp_type)
 
             if idx >= ramp.size
               next true # particle expired
@@ -171,6 +167,23 @@ module Quake
       end
 
       private
+
+      def ramp_for_type(type)
+        case type
+        when :fire then RAMP3
+        when :explosion then RAMP1
+        when :explosion2 then RAMP2
+        else RAMP2
+        end
+      end
+
+      def ramp_rate(type)
+        case type
+        when :fire then 5.0
+        when :explosion2 then 15.0
+        else 10.0
+        end
+      end
 
       def emit(x:, y:, z:, vx:, vy:, vz:, r:, g:, b:, life:,
                gravity_scale: 0.0, ramp_type: nil)

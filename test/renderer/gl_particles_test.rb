@@ -50,4 +50,40 @@ class GLParticlesTest < Minitest::Test
   def test_gravity_constant
     assert_equal 800.0, Quake::Renderer::GLParticles::GRAVITY
   end
+
+  def test_fire_particles_use_quake_ramp3_and_time1_rate
+    particles = Quake::Renderer::GLParticles.new(@palette)
+    particle = Quake::Renderer::GLParticles::Particle.new(
+      0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+      0.0, 0.0, 0.0, 1.0,
+      1.0, 0.0, :fire, 0.0
+    )
+    particles.instance_variable_get(:@particles) << particle
+
+    particles.update(0.2)
+
+    assert_in_delta 1.0, particle.ramp
+    expected = Quake::Renderer::GLParticles::RAMP3[1] / 255.0
+    assert_in_delta expected, particle.r
+    assert_in_delta expected, particle.g
+    assert_in_delta expected, particle.b
+  end
+
+  def test_explosion_particles_use_quake_ramp1_and_time2_rate
+    particles = Quake::Renderer::GLParticles.new(@palette)
+    particle = Quake::Renderer::GLParticles::Particle.new(
+      0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+      0.0, 0.0, 0.0, 1.0,
+      1.0, 0.0, :explosion, 0.0
+    )
+    particles.instance_variable_get(:@particles) << particle
+
+    particles.update(0.1)
+
+    assert_in_delta 1.0, particle.ramp
+    expected = Quake::Renderer::GLParticles::RAMP1[1] / 255.0
+    assert_in_delta expected, particle.r
+    assert_in_delta expected, particle.g
+    assert_in_delta expected, particle.b
+  end
 end

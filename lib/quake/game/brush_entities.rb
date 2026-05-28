@@ -422,8 +422,11 @@ module Quake
         ent.instance_variable_set(:@think, :LinkDoors)
         ent.instance_variable_set(:@nextthink, @time + 0.1)
         ent.properties["dmg"] = "2" if ent["dmg"].nil? || ent["dmg"].to_f.zero?
-        # Calculate move direction from angle
+        # QuakeC SetMovedir consumes the authored angle and clears it.
         dir = ent.forward_vector
+        ent.move_dir = dir
+        ent.angle = 0.0
+        ent.angles = Math::Vec3::ORIGIN
         size = model.maxs - model.mins
         move_dist = dir.x.abs * size.x + dir.y.abs * size.y + dir.z.abs * size.z
         move_dist -= ent.lip
@@ -586,6 +589,9 @@ module Quake
         ent.instance_variable_set(:@blocked, :button_blocked)
         ent.instance_variable_set(:@use, :button_use)
         dir = ent.forward_vector
+        ent.move_dir = dir
+        ent.angle = 0.0
+        ent.angles = Math::Vec3::ORIGIN
         size = model.maxs - model.mins
         move_dist = dir.x.abs * size.x + dir.y.abs * size.y + dir.z.abs * size.z
         move_dist -= ent.lip

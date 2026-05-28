@@ -27,6 +27,21 @@ class BrushEntitiesTest < Minitest::Test
     assert_vec3 Vec3.new(60.0, 0.0, 0.0), button.instance_variable_get(:@open_pos)
   end
 
+  def test_button_setmovedir_clears_quake_angles_after_spawn
+    button = entity(
+      "classname" => "func_button",
+      "model" => "*1",
+      "angle" => "90"
+    )
+
+    Quake::Game::BrushEntities.new([button], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {})
+
+    assert_vec3 Vec3.new(0.0, 1.0, 0.0), button.move_dir
+    assert_equal 0.0, button.angle
+    assert_equal Vec3::ORIGIN, button.angles
+    assert_vec3 Vec3.new(0.0, 12.0, 0.0), button.instance_variable_get(:@open_pos)
+  end
+
   def test_shootable_button_sets_quake_damageable_state
     button = entity(
       "classname" => "func_button",
@@ -423,6 +438,21 @@ class BrushEntitiesTest < Minitest::Test
     assert_in_delta 0.1, door.instance_variable_get(:@nextthink)
     assert_equal "2", door["dmg"]
     assert_vec3 Vec3.new(56.0, 0.0, 0.0), door.instance_variable_get(:@open_pos)
+  end
+
+  def test_door_setmovedir_clears_quake_angles_after_spawn
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "angles" => "0 90 0"
+    )
+
+    Quake::Game::BrushEntities.new([door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {})
+
+    assert_vec3 Vec3.new(0.0, 1.0, 0.0), door.move_dir
+    assert_equal 0.0, door.angle
+    assert_equal Vec3::ORIGIN, door.angles
+    assert_vec3 Vec3.new(0.0, 8.0, 0.0), door.instance_variable_get(:@open_pos)
   end
 
   def test_door_zero_damage_uses_quake_default_on_spawn

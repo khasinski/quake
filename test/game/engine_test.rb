@@ -1778,6 +1778,27 @@ class EngineTest < Minitest::Test
     assert_equal "", player_state.deathtype
   end
 
+  def test_zero_view_offset_skips_quake_player_prethink
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.view_offset = Quake::Math::Vec3::ORIGIN
+    player_state.deadflag = Quake::Game::PlayerState::DEAD_DEAD
+    player_state.deathtype = "rocket"
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player.velocity = Quake::Math::Vec3.new(30.0, 40.0, 0.0)
+    player.on_ground = true
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@keys, {})
+    engine.attack_pressed = false
+
+    engine.send(:update_player_control, 0.1, [])
+
+    assert_equal "rocket", player_state.deathtype
+    assert_equal Quake::Game::PlayerState::DEAD_DEAD, player_state.deadflag
+    assert_equal Quake::Math::Vec3.new(30.0, 40.0, 0.0), player.velocity
+  end
+
   def test_dead_player_think_applies_quake_friction_and_release_gate
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new

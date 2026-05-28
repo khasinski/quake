@@ -941,6 +941,8 @@ module Quake
       end
 
       def update_player_control(dt, solid_brush)
+        return if @player_state.view_offset == Math::Vec3::ORIGIN
+
         @player_state.deathtype = ""
         if @player_state.deadflag >= PlayerState::DEAD_DEAD
           player_death_think

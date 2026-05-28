@@ -725,7 +725,7 @@ module Quake
         finished && finished >= @game_time
       end
 
-      def damage_player(amount, pain_sound: false)
+      def damage_player(amount, pain_sound: false, inflictor: nil)
         if @player_state.invulnerable_to_damage?(game_time: @game_time) &&
            (@invincible_sound_finished || 0.0) < @game_time
           @invincible_sound_finished = @game_time + 2.0
@@ -736,7 +736,7 @@ module Quake
         result = @player_state.take_damage(amount, game_time: @game_time)
         if was_alive && !@player_state.alive?
           drop_player_backpack
-          apply_player_death_state
+          apply_player_death_state(inflictor: inflictor)
           @player_state.clear_powerups_on_death
           play_death_sound
           select_player_death_animation
@@ -848,7 +848,7 @@ module Quake
         @camera.pitch = @player.pitch
       end
 
-      def apply_player_death_state
+      def apply_player_death_state(inflictor: nil)
         @player_state.weapon_model = ""
         @player_state.view_offset = PlayerState::DEATH_VIEW_OFFSET
         @player_state.deadflag = PlayerState::DEAD_DYING
@@ -858,7 +858,7 @@ module Quake
         @player&.instance_variable_set(:@movetype, MOVETYPE_TOSS)
         @player&.instance_variable_set(:@takedamage, 0)
         @player.on_ground = false if @player
-        return apply_player_gib_state if @player_state.health < -40
+        return apply_player_gib_state(inflictor: inflictor) if @player_state.health < -40
         @player&.instance_variable_set(:@pitch, 0.0)
         @player&.instance_variable_set(:@roll, 0.0)
         return unless @player && @player.velocity.z < 10.0
@@ -870,7 +870,7 @@ module Quake
         )
       end
 
-      def apply_player_gib_state
+      def apply_player_gib_state(inflictor: nil)
         @player_state.view_offset = PlayerState::GIB_VIEW_OFFSET
         @player_state.deadflag = PlayerState::DEAD_DEAD
         @player&.instance_variable_set(:@movetype, MOVETYPE_BOUNCE)
@@ -882,11 +882,11 @@ module Quake
         @player.instance_variable_set(:@mins, Math::Vec3.new(-16.0, -16.0, 0.0))
         @player.instance_variable_set(:@maxs, Math::Vec3.new(16.0, 16.0, 56.0))
         @player.instance_variable_set(:@avelocity, Math::Vec3.new(0.0, crandom * 600.0, 0.0))
-        @player.velocity = gib_velocity_for_damage(@player_state.health)
+        @player.velocity = gib_velocity_for_damage(@player_state.health, inflictor: inflictor)
         @player.position = @player.position - Math::Vec3.new(0.0, 0.0, 24.0)
-        throw_player_gib("progs/gib1.mdl")
-        throw_player_gib("progs/gib2.mdl")
-        throw_player_gib("progs/gib3.mdl")
+        throw_player_gib("progs/gib1.mdl", inflictor: inflictor)
+        throw_player_gib("progs/gib2.mdl", inflictor: inflictor)
+        throw_player_gib("progs/gib3.mdl", inflictor: inflictor)
       end
 
       def select_player_death_animation
@@ -1146,8 +1146,16 @@ module Quake
         @player.instance_variable_set(:@pain_nextthink, @game_time.to_f + 0.1)
       end
 
-      def gib_velocity_for_damage(damage)
-        velocity = Math::Vec3.new(100.0 * crandom, 100.0 * crandom, 200.0 + 100.0 * rand)
+      def gib_velocity_for_damage(damage, inflictor: nil)
+        velocity = if moving_damage_inflictor?(inflictor)
+                     base = inflictor.velocity * 0.5
+                     push = (@player.position - inflictor.position).normalize * 25.0
+                     velocity = base + push
+                     z = 100.0 + 240.0 * rand
+                     Math::Vec3.new(velocity.x + 200.0 * crandom, velocity.y + 200.0 * crandom, z)
+                   else
+                     Math::Vec3.new(100.0 * crandom, 100.0 * crandom, 200.0 + 100.0 * rand)
+                   end
         scale = if damage > -50
                   0.7
                 elsif damage > -200
@@ -1158,13 +1166,18 @@ module Quake
         velocity * scale
       end
 
-      def throw_player_gib(model)
+      def moving_damage_inflictor?(inflictor)
+        @player && inflictor&.respond_to?(:velocity) && inflictor.respond_to?(:position) &&
+          inflictor.velocity.length.positive?
+      end
+
+      def throw_player_gib(model, inflictor: nil)
         return unless @entities && @player_state && @player
 
         gib = Entity.new("origin" => vec3_string(@player.position), "model" => model)
         gib.instance_variable_set(:@mins, Math::Vec3::ORIGIN)
         gib.instance_variable_set(:@maxs, Math::Vec3::ORIGIN)
-        gib.velocity = gib_velocity_for_damage(@player_state.health)
+        gib.velocity = gib_velocity_for_damage(@player_state.health, inflictor: inflictor)
         gib.instance_variable_set(:@movetype, MOVETYPE_BOUNCE)
         gib.instance_variable_set(:@solid, SOLID_NOT)
         gib.instance_variable_set(:@avelocity, Math::Vec3.new(rand * 600.0, rand * 600.0, rand * 600.0))
@@ -2305,7 +2318,7 @@ module Quake
             player_points = player_damage(points)
             apply_player_damage_momentum(player_points, inflictor || origin)
             @player_state.deathtype = deathtype if deathtype
-            damage_player(player_points)
+            damage_player(player_points, inflictor: inflictor || origin)
           end
         end
 

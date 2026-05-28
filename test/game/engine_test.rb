@@ -2247,6 +2247,46 @@ class EngineTest < Minitest::Test
     assert_equal [:udeath], sound_events.player_events
   end
 
+  def test_gib_velocity_uses_quake_moving_damage_inflictor_branch
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    inflictor = Struct.new(:position, :velocity).new(
+      Quake::Math::Vec3.new(10.0, 0.0, 0.0),
+      Quake::Math::Vec3.new(100.0, 20.0, 0.0)
+    )
+    engine.instance_variable_set(:@player, player)
+    random_values = [0.25, 0.75, 0.5]
+
+    velocity = engine.stub(:rand, proc { random_values.shift }) do
+      engine.send(:gib_velocity_for_damage, -60, inflictor: inflictor)
+    end
+
+    assert_equal Quake::Math::Vec3.new(250.0, 20.0, 320.0), velocity
+    assert_empty random_values
+  end
+
+  def test_player_gib_death_uses_moving_damage_inflictor_velocity
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player_state = Quake::Game::PlayerState.new
+    player_state.ammo.each_key { |type| player_state.ammo[type] = 0 }
+    inflictor = Struct.new(:position, :velocity).new(
+      Quake::Math::Vec3.new(10.0, 0.0, 0.0),
+      Quake::Math::Vec3.new(100.0, 20.0, 0.0)
+    )
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@entities, [])
+    random_values = [0.5, 0.25, 0.75, 0.5] + Array.new(30, 0.5)
+
+    engine.stub(:rand, proc { random_values.shift }) do
+      engine.send(:damage_player, 160, inflictor: inflictor)
+    end
+
+    assert_equal(-60, player_state.health)
+    assert_equal Quake::Math::Vec3.new(250.0, 20.0, 320.0), player.velocity
+  end
+
   private
 
   def build_engine

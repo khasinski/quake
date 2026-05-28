@@ -1727,6 +1727,7 @@ module Quake
             points *= 0.5 if attacker_player
             player_points = player_damage(points)
             apply_player_damage_momentum(player_points, inflictor || origin)
+            @player_state.deathtype = deathtype if deathtype
             damage_player(player_points)
           end
         end

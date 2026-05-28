@@ -1563,6 +1563,7 @@ class WeaponDamageTest < Minitest::Test
     engine.send(:update_projectiles, 0.1)
 
     assert_equal 52, engine.player_state.health
+    assert_equal "rocket", engine.player_state.deathtype
   end
 
   def test_rocket_projectile_expires_after_quake_lifetime_without_exploding

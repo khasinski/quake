@@ -87,6 +87,16 @@ class PlayerStateTest < Minitest::Test
     assert_nil @ps.megahealth_rot_time
   end
 
+  def test_megahealth_rot_clears_when_damage_returns_player_to_max_health
+    @ps.add_health(100, mega: true, game_time: 0.0)
+    @ps.health = 100
+
+    @ps.update_megahealth(4.0)
+
+    assert_equal 100, @ps.health
+    assert_nil @ps.megahealth_rot_time
+  end
+
   def test_add_armor
     assert @ps.add_armor(100, 1)
     assert_equal 100, @ps.armor

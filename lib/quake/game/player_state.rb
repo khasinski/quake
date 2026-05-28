@@ -320,7 +320,10 @@ module Quake
 
       def update_megahealth(game_time)
         return unless @megahealth_rot_time
-        return if @health <= MAX_HEALTH
+        if @health <= MAX_HEALTH
+          @megahealth_rot_time = nil
+          return
+        end
         return if game_time < @megahealth_rot_time
 
         ticks = ((game_time - @megahealth_rot_time).floor + 1).to_i

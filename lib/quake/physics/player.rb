@@ -18,7 +18,7 @@ module Quake
       AIR_ACCELERATE = 0.7
       JUMP_SPEED    = 270.0
       STEP_SIZE     = 18.0
-      WATER_FRICTION = 1.0
+      WATER_FRICTION = 4.0
       WATER_ACCELERATE = 10.0
 
       # Camera
@@ -188,50 +188,51 @@ module Quake
       end
 
       def water_move(dt, wish_dir, wish_speed, keys, level)
-        # Water friction
+        # WinQuake SV_WaterMove builds a full wish velocity first, then
+        # applies water friction and accelerates toward that wish velocity.
+        swim_wish = Math::Vec3::ORIGIN
+        if keys[SDL::SCANCODE_W]
+          swim_wish = swim_wish + forward * MAX_SPEED
+        end
+        if keys[SDL::SCANCODE_S]
+          swim_wish = swim_wish - forward * MAX_SPEED
+        end
+        if keys[SDL::SCANCODE_D]
+          swim_wish = swim_wish + right * MAX_SPEED
+        end
+        if keys[SDL::SCANCODE_A]
+          swim_wish = swim_wish - right * MAX_SPEED
+        end
+
+        if swim_wish == Math::Vec3::ORIGIN && !keys[SDL::SCANCODE_SPACE] && !keys[SDL::SCANCODE_C]
+          swim_wish = Math::Vec3.new(0.0, 0.0, -60.0)
+        else
+          swim_wish = Math::Vec3.new(swim_wish.x, swim_wish.y, swim_wish.z + MAX_SPEED) if keys[SDL::SCANCODE_SPACE]
+          swim_wish = Math::Vec3.new(swim_wish.x, swim_wish.y, swim_wish.z - MAX_SPEED) if keys[SDL::SCANCODE_C]
+        end
+
+        wish_len = swim_wish.length
+        if wish_len > MAX_SPEED
+          swim_wish = swim_wish * (MAX_SPEED / wish_len)
+          wish_len = MAX_SPEED
+        end
+        wish_speed2 = wish_len * 0.7
+
         speed = @velocity.length
-        if speed > 0
-          new_speed = [speed - dt * speed * WATER_FRICTION * @water_level, 0.0].max
+        new_speed = 0.0
+        if speed.positive?
+          new_speed = [speed - dt * speed * WATER_FRICTION, 0.0].max
           @velocity = @velocity * (new_speed / speed)
         end
 
-        # Build wish velocity from horizontal input + vertical keys
-        has_horizontal = wish_speed > 0.001
-        has_up = keys[SDL::SCANCODE_SPACE]
-        has_down = keys[SDL::SCANCODE_C]
+        return if wish_speed2.zero?
 
-        # Use forward direction including pitch when swimming
-        swim_wish = Math::Vec3::ORIGIN
-        if keys[SDL::SCANCODE_W]
-          swim_wish = swim_wish + forward
-        end
-        if keys[SDL::SCANCODE_S]
-          swim_wish = swim_wish - forward
-        end
-        if keys[SDL::SCANCODE_D]
-          swim_wish = swim_wish + right
-        end
-        if keys[SDL::SCANCODE_A]
-          swim_wish = swim_wish - right
-        end
-
-        # Vertical movement
-        if has_up
-          swim_wish = Math::Vec3.new(swim_wish.x, swim_wish.y, swim_wish.z + 1.0)
-        elsif has_down
-          swim_wish = Math::Vec3.new(swim_wish.x, swim_wish.y, swim_wish.z - 1.0)
-        end
-
-        swim_len = swim_wish.length
-        if swim_len < 0.001
-          # No input at all: drift down slowly
-          @velocity = Math::Vec3.new(@velocity.x, @velocity.y, @velocity.z - 60.0 * dt)
-          return
-        end
+        add_speed = wish_speed2 - new_speed
+        return if add_speed <= 0
 
         wish_dir2 = swim_wish.normalize
-        wish_spd = MAX_SPEED * 0.7 # water reduces max speed to 70%
-        accelerate(wish_dir2, wish_spd, WATER_ACCELERATE, dt)
+        accel_speed = [WATER_ACCELERATE * wish_speed2 * dt, add_speed].min
+        @velocity = @velocity + wish_dir2 * accel_speed
       end
 
       def categorize_position(level)

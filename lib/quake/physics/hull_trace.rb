@@ -138,6 +138,10 @@ module Quake
           return
         end
 
+        if node_index >= clipnodes.size
+          raise "SV_RecursiveHullCheck: bad node number"
+        end
+
         node = clipnodes[node_index]
         plane = planes[node.plane_index]
 

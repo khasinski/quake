@@ -65,6 +65,19 @@ class HullTraceTest < Minitest::Test
     assert result.end_pos.x <= 50.0, "should stop at or before wall"
   end
 
+  def test_trace_rejects_bad_node_number_like_quake
+    planes = [Plane.new(normal: Vec3.new(1.0, 0.0, 0.0), dist: 50.0, type: 0)]
+    clipnodes = [ClipNode.new(plane_index: 0, children: [-1, -1])]
+
+    error = assert_raises(RuntimeError) do
+      HullTrace.trace(
+        clipnodes, planes, 1, Vec3::ORIGIN, Vec3.new(100.0, 0.0, 0.0)
+      )
+    end
+
+    assert_equal "SV_RecursiveHullCheck: bad node number", error.message
+  end
+
   def test_trace_with_real_data
     level = load_level
     skip "pak0.pak not found" unless level

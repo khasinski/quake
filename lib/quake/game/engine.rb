@@ -692,7 +692,7 @@ module Quake
       end
 
       def run_pending_changelevel
-        next_map = @pending_changelevel
+        next_map = changelevel_destination_map(@pending_changelevel)
         @pending_changelevel = nil
         @pending_changelevel_time = nil
 
@@ -701,6 +701,15 @@ module Quake
         # those transition rules, while player/camera reset to the new start.
         @player_state.apply_changelevel_parms
         load_map(next_map)
+      end
+
+      def changelevel_destination_map(next_map)
+        if @samelevel.to_i == 1
+          normalize_map_name(current_quake_mapname)
+        else
+          override = world_info_value(current_quake_mapname)
+          normalize_map_name(override.nil? || override.empty? ? next_map : override)
+        end
       end
 
       def teleport_trigger(trigger)
@@ -2761,6 +2770,11 @@ module Quake
         (world&.[]("worldtype") || "0").to_i
       end
 
+      def world_info_value(key)
+        world = @entities&.find { |ent| ent.classname == "worldspawn" }
+        world&.[](key)
+      end
+
       def configure_world_gravity(map_name)
         @gravity = map_name == "maps/e1m8.bsp" ? 100.0 : GRAVITY
       end
@@ -2770,8 +2784,7 @@ module Quake
       end
 
       def world_info_enabled?(key)
-        world = @entities&.find { |ent| ent.classname == "worldspawn" }
-        value = world&.[](key)
+        value = world_info_value(key)
         value && value.to_f != 0.0
       end
 

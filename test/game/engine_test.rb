@@ -264,6 +264,37 @@ class EngineTest < Minitest::Test
     assert_in_delta 9.1, engine.instance_variable_get(:@pending_changelevel_time)
   end
 
+  def test_changelevel_destination_stays_on_current_quake_map_when_samelevel_is_one
+    engine = Quake::Game::Engine.allocate
+    engine.instance_variable_set(:@current_map, "maps/e1m3.bsp")
+    engine.instance_variable_set(:@entities, [
+                                   Quake::Entity.new("classname" => "worldspawn", "e1m3" => "e2m1")
+                                 ])
+    engine.samelevel = 1
+
+    assert_equal "maps/e1m3.bsp", engine.send(:changelevel_destination_map, "maps/e1m5.bsp")
+  end
+
+  def test_changelevel_destination_uses_quake_world_map_override
+    engine = Quake::Game::Engine.allocate
+    engine.instance_variable_set(:@current_map, "maps/e1m3.bsp")
+    engine.instance_variable_set(:@entities, [
+                                   Quake::Entity.new("classname" => "worldspawn", "e1m3" => "e2m1")
+                                 ])
+
+    assert_equal "maps/e2m1.bsp", engine.send(:changelevel_destination_map, "maps/e1m5.bsp")
+  end
+
+  def test_changelevel_destination_falls_back_to_queued_nextmap_without_world_override
+    engine = Quake::Game::Engine.allocate
+    engine.instance_variable_set(:@current_map, "maps/e1m3.bsp")
+    engine.instance_variable_set(:@entities, [
+                                   Quake::Entity.new("classname" => "worldspawn", "e1m3" => "")
+                                 ])
+
+    assert_equal "maps/e1m5.bsp", engine.send(:changelevel_destination_map, "maps/e1m5.bsp")
+  end
+
   def test_quake_check_rules_timelimit_queues_next_level_at_limit
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new

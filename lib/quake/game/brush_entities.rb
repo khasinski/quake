@@ -503,6 +503,9 @@ module Quake
         setup_bsp_push(ent)
         ent.sounds = 2 if ent.sounds.zero?
         apply_platform_noise(ent)
+        ent.instance_variable_set(:@mangle, ent.angles)
+        ent.angles = Math::Vec3::ORIGIN
+        ent.instance_variable_set(:@blocked, :plat_crush)
         ent.classname = "plat"
 
         # In Quake, the map origin is the TOP position.
@@ -523,11 +526,13 @@ module Quake
           ent.instance_variable_set(:@closed_pos, top_pos)
           ent.instance_variable_set(:@open_pos, bottom_pos)
           ent.instance_variable_set(:@targeted_platform, true)
+          ent.instance_variable_set(:@use, :plat_use)
         else
           # Normal: start at bottom, player steps on to ride up
           ent.position = bottom_pos
           ent.instance_variable_set(:@closed_pos, bottom_pos)
           ent.instance_variable_set(:@open_pos, top_pos)
+          ent.instance_variable_set(:@use, :plat_trigger_use)
         end
       end
 
@@ -567,6 +572,8 @@ module Quake
 
         setup_bsp_push(ent)
         ent.instance_variable_set(:@cnt, 1)
+        ent.instance_variable_set(:@blocked, :train_blocked)
+        ent.instance_variable_set(:@use, :train_use)
         ent.properties["dmg"] = "2" if ent["dmg"].nil? || ent["dmg"].to_f.zero?
         apply_train_noise(ent)
         ent.instance_variable_set(:@train_mins, model.mins)
@@ -586,6 +593,8 @@ module Quake
         ent.instance_variable_set(:@solid, 0)
         ent.instance_variable_set(:@movetype, 7)
         ent.instance_variable_set(:@cnt, 1)
+        ent.instance_variable_set(:@blocked, :train_blocked)
+        ent.instance_variable_set(:@use, :train_use)
         ent.instance_variable_set(:@noise, "misc/null.wav")
         ent.instance_variable_set(:@noise1, "misc/null.wav")
         ent.instance_variable_set(:@avelocity, Math::Vec3.new(100.0, 200.0, 300.0))

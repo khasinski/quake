@@ -810,6 +810,10 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal 150.0, plat.speed
     assert_equal 4, plat.instance_variable_get(:@solid)
     assert_equal 7, plat.instance_variable_get(:@movetype)
+    assert_equal Vec3::ORIGIN, plat.instance_variable_get(:@mangle)
+    assert_equal Vec3::ORIGIN, plat.angles
+    assert_equal :plat_crush, plat.instance_variable_get(:@blocked)
+    assert_equal :plat_trigger_use, plat.instance_variable_get(:@use)
     assert_vec3 Vec3.new(0.0, 0.0, 72.0), plat.position
     assert_vec3 Vec3.new(0.0, 0.0, 128.0), plat.instance_variable_get(:@open_pos)
     assert_vec3 Vec3.new(0.0, 0.0, 72.0), plat.instance_variable_get(:@closed_pos)
@@ -875,6 +879,20 @@ class BrushEntitiesTest < Minitest::Test
     assert_vec3 Vec3.new(0.0, 0.0, 128.0), plat.position
     assert_vec3 Vec3.new(0.0, 0.0, 128.0), plat.instance_variable_get(:@closed_pos)
     assert_vec3 Vec3.new(0.0, 0.0, 72.0), plat.instance_variable_get(:@open_pos)
+    assert_equal :plat_use, plat.instance_variable_get(:@use)
+  end
+
+  def test_platform_preserves_quake_mangle_and_clears_angles
+    plat = entity(
+      "classname" => "func_plat",
+      "model" => "*1",
+      "angles" => "0 90 0"
+    )
+
+    Quake::Game::BrushEntities.new([plat], level_with_model(size: Vec3.new(64.0, 64.0, 64.0)), {})
+
+    assert_vec3 Vec3.new(0.0, 90.0, 0.0), plat.instance_variable_get(:@mangle)
+    assert_equal Vec3::ORIGIN, plat.angles
   end
 
   def test_targeted_platform_lowers_once_and_stays_at_bottom_like_quake
@@ -934,6 +952,8 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal 4, train.instance_variable_get(:@solid)
     assert_equal 7, train.instance_variable_get(:@movetype)
     assert_equal 1, train.instance_variable_get(:@cnt)
+    assert_equal :train_blocked, train.instance_variable_get(:@blocked)
+    assert_equal :train_use, train.instance_variable_get(:@use)
     assert_equal "corner1", train.target
     assert_equal :opening, train.state
     assert_vec3 Vec3.new(200.0, 0.0, 0.0), train.instance_variable_get(:@open_pos)
@@ -1188,6 +1208,8 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal 0, train.instance_variable_get(:@solid)
     assert_equal 7, train.instance_variable_get(:@movetype)
     assert_equal 1, train.instance_variable_get(:@cnt)
+    assert_equal :train_blocked, train.instance_variable_get(:@blocked)
+    assert_equal :train_use, train.instance_variable_get(:@use)
     assert_equal :opening, train.state
     assert_vec3 Vec3.new(200.0, 0.0, 0.0), train.instance_variable_get(:@open_pos)
     assert_vec3 Vec3.new(100.0, 200.0, 300.0), train.instance_variable_get(:@avelocity)

@@ -3032,6 +3032,7 @@ class BrushEntitiesTest < Minitest::Test
 
     assert_equal :teleport_touch, triggers[3].instance_variable_get(:@touch)
     assert_equal :teleport_use, triggers[3].instance_variable_get(:@use)
+    assert_equal :changelevel_touch, triggers[4].instance_variable_get(:@touch)
     assert_equal :hurt_touch, triggers[5].instance_variable_get(:@touch)
     assert_equal :trigger_push_touch, triggers[6].instance_variable_get(:@touch)
     assert_equal :trigger_monsterjump_touch, triggers[7].instance_variable_get(:@touch)

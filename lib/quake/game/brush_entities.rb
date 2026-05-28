@@ -314,6 +314,7 @@ module Quake
 
       def setup_changelevel_trigger(ent)
         setup_init_trigger(ent)
+        ent.instance_variable_set(:@touch, :changelevel_touch)
         raise "chagnelevel trigger doesn't have map" if ent["map"].nil? || ent["map"].empty?
       end
 

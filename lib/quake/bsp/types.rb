@@ -32,7 +32,9 @@ module Quake
     end
     Model     = Data.define(:mins, :maxs, :origin, :head_nodes,
                             :vis_leafs, :first_face, :num_faces)
-    MipTex    = Data.define(:name, :width, :height, :offsets, :pixels)
+    MipTex    = Data.define(:name, :width, :height, :offsets, :pixels,
+                            :anim_total, :anim_min, :anim_max, :anim_next,
+                            :alternate_anims)
 
     # Pre-computed surface data for rendering
     Surface = Data.define(:vertices, :texcoords, :texinfo_index)

@@ -286,14 +286,16 @@ module Quake
             pixel_count = width * height
             pixels = data[pixel_offset, pixel_count]
             MipTex.new(name: name, width: width, height: height,
-                       offsets: mip_offsets, pixels: pixels)
+                       offsets: mip_offsets, pixels: pixels,
+                       anim_total: 0, anim_min: 0, anim_max: 0,
+                       anim_next: nil, alternate_anims: nil)
           end
         end
-        validate_texture_animations(textures)
+        sequence_texture_animations(textures)
         textures
       end
 
-      def validate_texture_animations(textures)
+      def sequence_texture_animations(textures)
         sequenced = {}
         textures.each_with_index do |texture, index|
           next unless texture&.name&.start_with?("+")
@@ -326,7 +328,39 @@ module Quake
             raise "Missing frame #{frame} of #{texture.name}" unless alt_anims[frame]
           end
 
+          link_texture_animation_frames(textures, anims, max, alt_anims, altmax)
           sequenced[suffix] = true
+        end
+      end
+
+      ANIM_CYCLE = 2
+
+      def link_texture_animation_frames(textures, anims, max, alt_anims, altmax)
+        anim_indices = anims.map { |texture| textures.index(texture) }
+        alt_anim_indices = alt_anims.map { |texture| textures.index(texture) }
+
+        max.times do |frame|
+          texture = anims[frame]
+          index = anim_indices[frame]
+          textures[index] = texture.with(
+            anim_total: max * ANIM_CYCLE,
+            anim_min: frame * ANIM_CYCLE,
+            anim_max: (frame + 1) * ANIM_CYCLE,
+            anim_next: anim_indices[(frame + 1) % max],
+            alternate_anims: altmax.positive? ? alt_anim_indices[0] : nil
+          )
+        end
+
+        altmax.times do |frame|
+          texture = alt_anims[frame]
+          index = alt_anim_indices[frame]
+          textures[index] = texture.with(
+            anim_total: altmax * ANIM_CYCLE,
+            anim_min: frame * ANIM_CYCLE,
+            anim_max: (frame + 1) * ANIM_CYCLE,
+            anim_next: alt_anim_indices[(frame + 1) % altmax],
+            alternate_anims: max.positive? ? anim_indices[0] : nil
+          )
         end
       end
 

@@ -208,6 +208,60 @@ class BspReaderValidationTest < Minitest::Test
     assert_equal "Missing frame 1 of +0slime", error.message
   end
 
+  def test_sequences_animating_texture_frames_like_quake
+    level = Quake::Bsp::Reader.new(
+      bsp_with_lump(
+        LUMP_TEXTURES,
+        texture_lump(
+          textures: [
+            { name: "+0slime", width: 16, height: 16 },
+            { name: "+1slime", width: 16, height: 16 }
+          ]
+        )
+      )
+    ).parse
+
+    first, second = level.textures
+    assert_equal [4, 0, 2, 1, nil],
+                 [first.anim_total, first.anim_min, first.anim_max,
+                  first.anim_next, first.alternate_anims]
+    assert_equal [4, 2, 4, 0, nil],
+                 [second.anim_total, second.anim_min, second.anim_max,
+                  second.anim_next, second.alternate_anims]
+  end
+
+  def test_sequences_alternate_animating_texture_frames_like_quake
+    level = Quake::Bsp::Reader.new(
+      bsp_with_lump(
+        LUMP_TEXTURES,
+        texture_lump(
+          textures: [
+            { name: "+0lava", width: 16, height: 16 },
+            { name: "+1lava", width: 16, height: 16 },
+            { name: "+Alava", width: 16, height: 16 },
+            { name: "+Blava", width: 16, height: 16 }
+          ]
+        )
+      )
+    ).parse
+
+    normal0, normal1, alternate0, alternate1 = level.textures
+    assert_equal [4, 0, 2, 1, 2],
+                 [normal0.anim_total, normal0.anim_min, normal0.anim_max,
+                  normal0.anim_next, normal0.alternate_anims]
+    assert_equal [4, 2, 4, 0, 2],
+                 [normal1.anim_total, normal1.anim_min, normal1.anim_max,
+                  normal1.anim_next, normal1.alternate_anims]
+    assert_equal [4, 0, 2, 3, 0],
+                 [alternate0.anim_total, alternate0.anim_min,
+                  alternate0.anim_max, alternate0.anim_next,
+                  alternate0.alternate_anims]
+    assert_equal [4, 2, 4, 2, 0],
+                 [alternate1.anim_total, alternate1.anim_min,
+                  alternate1.anim_max, alternate1.anim_next,
+                  alternate1.alternate_anims]
+  end
+
   def test_rejects_marksurface_index_past_loaded_faces_like_quake
     error = assert_raises(RuntimeError) do
       Quake::Bsp::Reader.new(

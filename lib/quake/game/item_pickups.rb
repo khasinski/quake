@@ -83,9 +83,10 @@ module Quake
       }.freeze
       SUB_REGEN_SOUND = "items/itembk2.wav"
 
-      def initialize(entities)
+      def initialize(entities, deathmatch: 0)
         @item_entities = entities.select { |e| ITEMS.key?(e.classname) }
         @picked_up = Set.new # entity object_ids that have been collected
+        @deathmatch = deathmatch.to_i
       end
 
       def add_entity(ent)
@@ -234,7 +235,9 @@ module Quake
           end
         when :armor
           [20.0, :sub_regen]
-        when :ammo, :legacy_weapon_ammo, :weapon
+        when :ammo, :legacy_weapon_ammo
+          [deathmatch_fast_ammo_respawn? ? 15.0 : 30.0, :sub_regen]
+        when :weapon
           [30.0, :sub_regen]
         when :powerup
           if %w[item_artifact_invulnerability item_artifact_invisibility].include?(ent.classname)
@@ -243,6 +246,10 @@ module Quake
             [60.0, :sub_regen]
           end
         end
+      end
+
+      def deathmatch_fast_ammo_respawn?
+        @deathmatch == 3 || @deathmatch == 5
       end
 
       def health_mega?(ent)

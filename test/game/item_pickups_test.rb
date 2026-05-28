@@ -369,6 +369,28 @@ class ItemPickupsTest < Minitest::Test
     assert_equal :sub_regen, ent.instance_variable_get(:@think)
   end
 
+  def test_ammo_pickup_uses_quake_deathmatch_three_fast_respawn
+    ent = make_entity("item_spikes", Vec3.new(0.0, 0.0, 0.0), "model" => "maps/b_nail0.bsp")
+    ent.instance_variable_set(:@solid, 1)
+    pickups = Quake::Game::ItemPickups.new([ent], deathmatch: 3)
+
+    pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 7.0)
+
+    assert_equal 22.0, ent.think_time
+    assert_equal :sub_regen, ent.instance_variable_get(:@think)
+  end
+
+  def test_legacy_item_weapon_ammo_uses_quake_deathmatch_five_fast_respawn
+    ent = make_entity("item_weapon", Vec3.new(0.0, 0.0, 0.0), "spawnflags" => "2", "model" => "maps/b_rock0.bsp")
+    ent.instance_variable_set(:@solid, 1)
+    pickups = Quake::Game::ItemPickups.new([ent], deathmatch: 5)
+
+    pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 4.0)
+
+    assert_equal 19.0, ent.think_time
+    assert_equal :sub_regen, ent.instance_variable_get(:@think)
+  end
+
   def test_pickup_big_ammo_uses_quake_spawnflag_amounts
     nails = make_entity("item_spikes", Vec3.new(0.0, 0.0, 0.0), "spawnflags" => "1")
     rockets = make_entity("item_rockets", Vec3.new(5.0, 0.0, 0.0), "spawnflags" => "1")

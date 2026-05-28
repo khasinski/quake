@@ -186,7 +186,7 @@ module Quake
         @player_state ||= PlayerState.new
         @player_state.reset_spawn_runtime_fields
         apply_start_map_parms
-        @item_pickups = ItemPickups.new(@entities)
+        @item_pickups = ItemPickups.new(@entities, deathmatch: deathmatch)
         @brush_game = BrushEntities.new(
           @entities, @level, @target_map,
           sound_events: @sound_events,

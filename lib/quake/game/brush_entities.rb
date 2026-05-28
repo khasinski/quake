@@ -1311,7 +1311,7 @@ module Quake
       end
 
       def notouch_trigger?(ent)
-        multi_trigger?(ent) && ent.classname != "trigger_secret" && (ent.spawnflags & 1) != 0
+        multi_trigger?(ent) && (ent.spawnflags & 1) != 0
       end
 
       def trigger_facing_allowed?(ent, player_forward)

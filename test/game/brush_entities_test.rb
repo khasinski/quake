@@ -2348,6 +2348,32 @@ class BrushEntitiesTest < Minitest::Test
     assert trigger.instance_variable_get(:@removed)
   end
 
+  def test_notouch_trigger_secret_is_not_fired_by_touch_like_quake_multi
+    trigger = entity(
+      "classname" => "trigger_secret",
+      "model" => "*1",
+      "target" => "door1",
+      "spawnflags" => "1"
+    )
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*2",
+      "targetname" => "door1"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [trigger, door], level_with_models(2, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger, door])
+    )
+
+    touched = []
+    brush.check_triggers(Vec3.new(8.0, 8.0, 8.0)) { |ent| touched << ent }
+
+    assert_nil trigger.instance_variable_get(:@touch)
+    assert_empty touched
+    assert_equal 0, brush.found_secrets
+    refute door.instance_variable_get(:@triggered)
+  end
+
   def test_trigger_secret_ignores_non_player_activator_like_quake
     trigger = entity(
       "classname" => "trigger_secret",

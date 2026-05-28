@@ -237,6 +237,22 @@ class ItemPickupsTest < Minitest::Test
     assert_equal 1, @ps.armor_type
   end
 
+  def test_armor_pickup_schedules_quake_regen_state
+    ent = make_entity("item_armor2", Vec3.new(0.0, 0.0, 0.0), "model" => "progs/armor.mdl")
+    ent.instance_variable_set(:@solid, 1)
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 7.0)
+
+    assert_equal 150, @ps.armor
+    assert_equal 2, @ps.armor_type
+    assert_equal "", ent["model"]
+    assert_equal 0, ent.instance_variable_get(:@solid)
+    assert_equal "progs/armor.mdl", ent.instance_variable_get(:@mdl)
+    assert_equal 27.0, ent.think_time
+    assert_equal :sub_regen, ent.instance_variable_get(:@think)
+  end
+
   def test_pickup_ammo
     ent = make_entity("item_shells", Vec3.new(0.0, 0.0, 0.0))
     pickups = Quake::Game::ItemPickups.new([ent])

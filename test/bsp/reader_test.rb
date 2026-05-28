@@ -172,6 +172,24 @@ class BspReaderValidationTest < Minitest::Test
     assert_equal "Bad animating texture +Kbad", error.message
   end
 
+  def test_rejects_later_bad_animating_texture_name_with_base_name_like_quake
+    error = assert_raises(RuntimeError) do
+      Quake::Bsp::Reader.new(
+        bsp_with_lump(
+          LUMP_TEXTURES,
+          texture_lump(
+            textures: [
+              { name: "+0slime", width: 16, height: 16 },
+              { name: "+Kslime", width: 16, height: 16 }
+            ]
+          )
+        )
+      ).parse
+    end
+
+    assert_equal "Bad animating texture +0slime", error.message
+  end
+
   def test_rejects_missing_animating_texture_frame_like_quake
     error = assert_raises(RuntimeError) do
       Quake::Bsp::Reader.new(

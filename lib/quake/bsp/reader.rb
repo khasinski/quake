@@ -303,7 +303,7 @@ module Quake
 
           anims = Array.new(10)
           alt_anims = Array.new(10)
-          max = add_texture_animation_frame(anims, alt_anims, texture)
+          max = add_texture_animation_frame(anims, alt_anims, texture, texture.name)
           altmax = texture_animation_alt_frame?(texture.name[1]) ? max : 0
           max = 0 if altmax.positive?
 
@@ -311,7 +311,7 @@ module Quake
             next unless other&.name&.start_with?("+")
             next unless other.name[2..] == suffix
 
-            frame = add_texture_animation_frame(anims, alt_anims, other)
+            frame = add_texture_animation_frame(anims, alt_anims, other, texture.name)
             if texture_animation_alt_frame?(other.name[1])
               altmax = frame if frame > altmax
             elsif frame > max
@@ -330,8 +330,8 @@ module Quake
         end
       end
 
-      def add_texture_animation_frame(anims, alt_anims, texture)
-        frame = texture_animation_frame(texture.name[1], texture.name)
+      def add_texture_animation_frame(anims, alt_anims, texture, error_name)
+        frame = texture_animation_frame(texture.name[1], error_name)
         if texture_animation_alt_frame?(texture.name[1])
           alt_anims[frame] = texture
         else

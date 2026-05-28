@@ -1017,6 +1017,8 @@ class EngineTest < Minitest::Test
     player.instance_variable_set(:@pitch, 18.0)
     player.instance_variable_set(:@roll, -12.0)
     engine.instance_variable_set(:@player, player)
+    camera = Quake::Camera.new
+    engine.instance_variable_set(:@camera, camera)
     engine.instance_variable_set(:@entities, [])
     engine.instance_variable_set(:@item_pickups, Quake::Game::ItemPickups.new([]))
     engine.instance_variable_set(:@sound_events, FakeSoundEvents.new)
@@ -1051,6 +1053,8 @@ class EngineTest < Minitest::Test
     assert_equal 0.0, player.instance_variable_get(:@roll)
     refute player.on_ground
     assert_equal Quake::Math::Vec3.new(1.0, 2.0, 80.0), player.velocity
+    engine.send(:sync_camera)
+    assert_equal Quake::Math::Vec3.new(10.0, 20.0, 22.0), camera.position
 
     receiver = Quake::Game::PlayerState.new
     events = engine.item_pickups.check_pickups(backpack.position, receiver, game_time: 8.0)
@@ -1547,6 +1551,8 @@ class EngineTest < Minitest::Test
     sound_events = FakeSoundEvents.new
     engine.instance_variable_set(:@player, player)
     engine.instance_variable_set(:@player_state, player_state)
+    camera = Quake::Camera.new
+    engine.instance_variable_set(:@camera, camera)
     engine.instance_variable_set(:@sound_events, sound_events)
     engine.game_time = 1.0
 
@@ -1568,6 +1574,8 @@ class EngineTest < Minitest::Test
     assert_in_delta 0.0, avelocity.x, 0.001
     assert_in_delta 120.0, avelocity.y, 0.001
     assert_in_delta 0.0, avelocity.z, 0.001
+    engine.send(:sync_camera)
+    assert_equal Quake::Math::Vec3.new(10.0, 20.0, 14.0), camera.position
     assert_equal [:udeath], sound_events.player_events
   end
 

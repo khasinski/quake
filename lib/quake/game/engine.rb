@@ -149,7 +149,7 @@ module Quake
 
         # Player + camera (reset position to start)
         @player = Physics::Player.new(position: @player_start, yaw: @player_yaw)
-        @camera = Camera.new(position: @player.eye_position, yaw: @player_yaw)
+        @camera = Camera.new(position: player_eye_position, yaw: @player_yaw)
 
         build_renderers if @enable_render
       end
@@ -213,12 +213,7 @@ module Quake
           @viewmodel.update(dt, speed)
         end
 
-        # Sync camera
-        eye = @player.eye_position
-        bob = @viewmodel ? @viewmodel.bob : 0.0
-        @camera.position = Math::Vec3.new(eye.x, eye.y, eye.z + bob)
-        @camera.yaw = @player.yaw
-        @camera.pitch = @player.pitch
+        sync_camera
 
         return unless @enable_render
 
@@ -292,9 +287,7 @@ module Quake
         @player.velocity = Math::Vec3::ORIGIN
         @player.instance_variable_set(:@yaw, yaw.to_f) if yaw
         @player.instance_variable_set(:@pitch, pitch.to_f) if pitch
-        @camera.position = @player.eye_position
-        @camera.yaw = @player.yaw
-        @camera.pitch = @player.pitch
+        sync_camera
       end
 
       # ---------------------- debug output -----------------------
@@ -789,6 +782,20 @@ module Quake
       def backpack_origin_string
         origin = @player.position - Math::Vec3.new(0.0, 0.0, 24.0)
         "#{origin.x} #{origin.y} #{origin.z}"
+      end
+
+      def player_eye_position
+        return @player.eye_position unless @player_state&.view_offset
+
+        @player.position + @player_state.view_offset
+      end
+
+      def sync_camera
+        eye = player_eye_position
+        bob = @viewmodel ? @viewmodel.bob : 0.0
+        @camera.position = Math::Vec3.new(eye.x, eye.y, eye.z + bob)
+        @camera.yaw = @player.yaw
+        @camera.pitch = @player.pitch
       end
 
       def apply_player_death_state

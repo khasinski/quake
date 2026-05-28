@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "opengl"
+require_relative "gl_alias_model"
 
 module Quake
   module Renderer
@@ -77,6 +78,34 @@ module Quake
         GL.PointSize(1.0)
         GL.Disable(GL::BLEND)
         GL.Color4f(1.0, 1.0, 1.0, 1.0)
+      end
+
+      # Quake R_EntityParticles: EF_BRIGHTFIELD particles orbit each alias normal.
+      def entity_particles(pos, time:)
+        entity_particle_avelocities.each_with_index do |velocities, index|
+          yaw = time.to_f * velocities[0]
+          pitch = time.to_f * velocities[1]
+          roll = time.to_f * velocities[2]
+          sy = ::Math.sin(yaw)
+          cy = ::Math.cos(yaw)
+          sp = ::Math.sin(pitch)
+          cp = ::Math.cos(pitch)
+          sr = ::Math.sin(roll)
+          cr = ::Math.cos(roll)
+          forward = [cp * cy, cp * sy, -sp]
+          normal = GLAliasModel::ANORMS[index]
+          color = @palette.rgb(0x6f)
+
+          emit(
+            x: pos.x + normal[0] * 64.0 + forward[0] * 16.0,
+            y: pos.y + normal[1] * 64.0 + forward[1] * 16.0,
+            z: pos.z + normal[2] * 64.0 + forward[2] * 16.0,
+            vx: 0.0, vy: 0.0, vz: 0.0,
+            r: color[0] / 255.0, g: color[1] / 255.0, b: color[2] / 255.0,
+            life: 0.01,
+            ramp_type: :explosion
+          )
+        end
       end
 
       # Quake R_RocketTrail: projectile, blood, tracer, and voor trails.
@@ -357,6 +386,16 @@ module Quake
             r: color[0] / 255.0, g: color[1] / 255.0, b: color[2] / 255.0,
             life: 0.3
           )
+        end
+      end
+
+      def entity_particle_avelocities
+        @entity_particle_avelocities ||= GLAliasModel::ANORMS.map do
+          [
+            (rand * 256.0).to_i * 0.01,
+            (rand * 256.0).to_i * 0.01,
+            (rand * 256.0).to_i * 0.01
+          ]
         end
       end
 

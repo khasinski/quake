@@ -157,6 +157,37 @@ class GLParticlesTest < Minitest::Test
     assert_equal 3, particles.particle_count
   end
 
+  def test_entity_particles_match_quake_brightfield_normals
+    particles = Quake::Renderer::GLParticles.new(@palette)
+    pos = Vec3.new(10.0, 20.0, 30.0)
+
+    particles.stub(:rand, 0.0) do
+      particles.entity_particles(pos, time: 0.0)
+    end
+
+    emitted = particles.instance_variable_get(:@particles)
+    first = emitted.first
+    normal = Quake::Renderer::GLAliasModel::ANORMS.first
+    assert_equal Quake::Renderer::GLAliasModel::ANORMS.size, emitted.size
+    assert_in_delta pos.x + normal[0] * 64.0 + 16.0, first.x
+    assert_in_delta pos.y + normal[1] * 64.0, first.y
+    assert_in_delta pos.z + normal[2] * 64.0, first.z
+    assert_equal 0.01, first.life
+    assert_equal :explosion, first.ramp_type
+    assert_in_delta 0x6f / 255.0, first.r
+  end
+
+  def test_entity_particles_reuse_quake_random_avelocities
+    particles = Quake::Renderer::GLParticles.new(@palette)
+
+    particles.stub(:rand, 0.5) { particles.entity_particles(Vec3::ORIGIN, time: 1.0) }
+    velocities = particles.instance_variable_get(:@entity_particle_avelocities)
+    particles.stub(:rand, 0.0) { particles.entity_particles(Vec3::ORIGIN, time: 2.0) }
+
+    assert_same velocities, particles.instance_variable_get(:@entity_particle_avelocities)
+    assert_equal [1.28, 1.28, 1.28], velocities.first
+  end
+
   def test_blood_rocket_trail_matches_quake_blood_colors_and_gravity
     particles = Quake::Renderer::GLParticles.new(@palette)
 

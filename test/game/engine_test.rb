@@ -880,6 +880,65 @@ class EngineTest < Minitest::Test
     end
   end
 
+  def test_render_emits_quake_brightfield_entity_particles
+    engine = Quake::Game::Engine.allocate
+    particles = FakeParticles.new
+    brightfield = Quake::Entity.new(
+      "classname" => "brightfield",
+      "origin" => "10 20 30",
+      "effects" => Quake::Game::Engine::ENTITY_EFFECT_BRIGHTFIELD.to_s
+    )
+    normal = Quake::Entity.new(
+      "classname" => "normal",
+      "origin" => "1 2 3",
+      "effects" => "0"
+    )
+    engine.instance_variable_set(:@world_renderer, FakeWorldRenderer.new)
+    engine.instance_variable_set(:@brush_renderer, FakeBrushRenderer.new)
+    engine.instance_variable_set(:@item_pickups, FakeItemPickups.new)
+    engine.instance_variable_set(:@entities, [brightfield, normal])
+    engine.instance_variable_set(:@mdl_renderers, {})
+    engine.instance_variable_set(:@camera, Quake::Camera.new)
+    engine.instance_variable_set(:@window, FakeWindow.new)
+    engine.instance_variable_set(:@game_time, 4.0)
+    engine.instance_variable_set(:@projectiles, [])
+    engine.instance_variable_set(:@temporary_beams, [])
+    engine.instance_variable_set(:@viewmodel, nil)
+    engine.instance_variable_set(:@hud, nil)
+    engine.instance_variable_set(:@particles, particles)
+
+    engine.render
+
+    assert_equal [{ position: Quake::Math::Vec3.new(10.0, 20.0, 30.0), time: 4.0 }],
+                 particles.entity_particle_calls
+  end
+
+  def test_render_skips_quake_brightfield_particles_for_picked_up_entities
+    engine = Quake::Game::Engine.allocate
+    particles = FakeParticles.new
+    brightfield = Quake::Entity.new(
+      "classname" => "brightfield",
+      "effects" => Quake::Game::Engine::ENTITY_EFFECT_BRIGHTFIELD.to_s
+    )
+    engine.instance_variable_set(:@world_renderer, FakeWorldRenderer.new)
+    engine.instance_variable_set(:@brush_renderer, FakeBrushRenderer.new)
+    engine.instance_variable_set(:@item_pickups, FakeItemPickups.new(picked_up: true))
+    engine.instance_variable_set(:@entities, [brightfield])
+    engine.instance_variable_set(:@mdl_renderers, {})
+    engine.instance_variable_set(:@camera, Quake::Camera.new)
+    engine.instance_variable_set(:@window, FakeWindow.new)
+    engine.instance_variable_set(:@game_time, 4.0)
+    engine.instance_variable_set(:@projectiles, [])
+    engine.instance_variable_set(:@temporary_beams, [])
+    engine.instance_variable_set(:@viewmodel, nil)
+    engine.instance_variable_set(:@hud, nil)
+    engine.instance_variable_set(:@particles, particles)
+
+    engine.render
+
+    assert_empty particles.entity_particle_calls
+  end
+
   def test_build_dynamic_lights_collects_active_entity_and_projectile_effects
     engine = Quake::Game::Engine.allocate
     engine.game_time = 2.0
@@ -3151,7 +3210,11 @@ class EngineTest < Minitest::Test
   end
 
   class FakeItemPickups
-    def picked_up?(_entity) = false
+    def initialize(picked_up: false)
+      @picked_up = picked_up
+    end
+
+    def picked_up?(_entity) = @picked_up
   end
 
   class FakeAliasRenderer
@@ -3217,15 +3280,22 @@ class EngineTest < Minitest::Test
   end
 
   class FakeParticles
-    attr_reader :teleport_splashes
+    attr_reader :teleport_splashes, :entity_particle_calls
 
     def initialize
       @teleport_splashes = []
+      @entity_particle_calls = []
     end
 
     def teleport_splash(pos)
       @teleport_splashes << pos
     end
+
+    def entity_particles(position, time:)
+      @entity_particle_calls << { position: position, time: time }
+    end
+
+    def render; end
   end
 
   class RecordingBrushGame

@@ -251,6 +251,8 @@ module Quake
         @entities.each do |ent|
           next if ent.removed?
           next if @item_pickups.picked_up?(ent)
+
+          emit_entity_effect_particles(ent)
           model_path = ent["model"]
           next unless model_path&.end_with?(".mdl")
 
@@ -2741,6 +2743,12 @@ module Quake
       def current_lightstyle_values
         @lightmap&.lightstyle_values ||
           Renderer::GLLightmap.lightstyle_values_for((@game_time || 0.0).to_f, current_lightstyles)
+      end
+
+      def emit_entity_effect_particles(ent)
+        return unless (ent.effects & ENTITY_EFFECT_BRIGHTFIELD) != 0
+
+        @particles&.entity_particles(ent.position, time: @game_time.to_f)
       end
 
       def build_dynamic_lights

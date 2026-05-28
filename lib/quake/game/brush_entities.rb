@@ -763,10 +763,11 @@ module Quake
         when STATE_IDLE, STATE_CLOSED
           # Check if player is near or if targeted
           near_player = near_entity?(ent, player_pos, 128.0)
+          trigger_touch = door_trigger_field_touch?(ent, player_pos)
           triggered = ent.instance_variable_get(:@triggered)
-          touch_allowed = !near_player || door_touch_allowed?(ent, player_state)
+          touch_allowed = !(near_player || trigger_touch) || door_touch_allowed?(ent, player_state)
           touch_door_message(ent, player_state) if near_player && touch_allowed
-          if triggered || (touch_activated_door?(ent) && near_player && touch_allowed && unlock_door?(ent, player_state))
+          if triggered || (touch_activated_door?(ent) && trigger_touch && touch_allowed && unlock_door?(ent, player_state))
             activator = ent.instance_variable_get(:@trigger_activator) || player_state || ent
             trigger_linked_doors(ent, activator: activator)
             ent.state = STATE_OPENING
@@ -967,6 +968,37 @@ module Quake
         dy = player_pos.y - center.y
         dz = player_pos.z - center.z
         (dx * dx + dy * dy + dz * dz) < radius * radius
+      end
+
+      def door_trigger_field_touch?(ent, player_pos)
+        return false unless touch_activated_door?(ent)
+
+        mins, maxs = linked_door_group_bounds(ent)
+        return false unless mins && maxs
+
+        player_pos.x >= mins.x - 60.0 &&
+          player_pos.x <= maxs.x + 60.0 &&
+          player_pos.y >= mins.y - 60.0 &&
+          player_pos.y <= maxs.y + 60.0 &&
+          player_pos.z >= mins.z - 8.0 &&
+          player_pos.z <= maxs.z + 8.0
+      end
+
+      def linked_door_group_bounds(ent)
+        mins = nil
+        maxs = nil
+        linked_door_group(ent).each do |member|
+          model = @level.models[member.model_index]
+          next unless model
+
+          member_mins = member.position + model.mins
+          member_maxs = member.position + model.maxs
+          mins = member_mins if mins.nil?
+          maxs = member_maxs if maxs.nil?
+          mins = Math::Vec3.new([mins.x, member_mins.x].min, [mins.y, member_mins.y].min, [mins.z, member_mins.z].min)
+          maxs = Math::Vec3.new([maxs.x, member_maxs.x].max, [maxs.y, member_maxs.y].max, [maxs.z, member_maxs.z].max)
+        end
+        [mins, maxs]
       end
 
       def on_top_of?(ent, model, player_pos)

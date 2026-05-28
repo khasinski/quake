@@ -537,6 +537,36 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal :idle, door.state
   end
 
+  def test_untargeted_door_uses_quake_expanded_trigger_field_instead_of_radius
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "angle" => "90"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [door], level_with_model(size: Vec3.new(400.0, 16.0, 16.0)), {}
+    )
+
+    brush.update(0.1, Vec3.new(450.0, 8.0, 8.0))
+
+    assert_equal :opening, door.state
+  end
+
+  def test_untargeted_door_does_not_open_above_quake_trigger_field
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "angle" => "90"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {}
+    )
+
+    brush.update(0.1, Vec3.new(32.0, 8.0, 120.0))
+
+    assert_equal :idle, door.state
+  end
+
   def test_targetnamed_door_does_not_open_by_touch_like_quake
     door = entity(
       "classname" => "func_door",

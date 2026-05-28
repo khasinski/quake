@@ -479,6 +479,14 @@ class PlayerStateTest < Minitest::Test
     assert_equal :super_nailgun, @ps.best_weapon(water_level: 2)
   end
 
+  def test_best_weapon_ignores_quake_commented_rocket_fallbacks
+    @ps.give_weapon(:grenade_launcher, ammo_type: :rockets, ammo_amount: 5)
+    @ps.give_weapon(:rocket_launcher, ammo_type: :rockets, ammo_amount: 5)
+    @ps.ammo[:shells] = 0
+
+    assert_equal :axe, @ps.best_weapon
+  end
+
   def test_fire_grenade_launcher_matches_quakec_parameters
     @ps.give_weapon(:grenade_launcher, ammo_type: :rockets, ammo_amount: 5)
 

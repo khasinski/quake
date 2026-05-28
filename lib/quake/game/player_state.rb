@@ -327,6 +327,8 @@ module Quake
 
       # Add armor, returns true if picked up
       def add_armor(points, type)
+        return false unless alive?
+
         # QuakeC armor_touch compares armortype * armorvalue against
         # incoming type * value, where armortype is the save fraction.
         current_protection = ARMOR_SAVE.fetch(@armor_type, 0.0) * @armor
@@ -339,12 +341,15 @@ module Quake
       end
 
       def add_powerup(powerup, game_time:)
+        return false unless alive?
+
         duration = POWERUP_DURATIONS.fetch(powerup)
         @powerup_finished[powerup] = game_time.to_f + duration
         true
       end
 
       def add_key(key)
+        return false unless alive?
         return false if @keys_owned.include?(key)
 
         @keys_owned.add(key)
@@ -360,6 +365,8 @@ module Quake
       end
 
       def add_sigil(flags)
+        return false unless alive?
+
         sigil_flags = flags.to_i & 15
         @serverflags |= sigil_flags
         true
@@ -471,6 +478,8 @@ module Quake
 
       # Add ammo, returns true if picked up
       def add_ammo(type, amount, auto_switch: false, water_level: 0)
+        return false unless alive?
+
         cap = AMMO_CAPS[type]
         return false unless cap
         return false if @ammo[type] >= cap
@@ -482,6 +491,8 @@ module Quake
       end
 
       def add_backpack(ammo:, weapon: nil, water_level: 0)
+        return false unless alive?
+
         ammo.each do |type, amount|
           add_ammo(type, amount) if amount.positive?
         end
@@ -496,6 +507,8 @@ module Quake
 
       # Give weapon, returns true if Quake weapon_touch accepts the pickup.
       def give_weapon(weapon, ammo_type: nil, ammo_amount: 0, water_level: 0)
+        return false unless alive?
+
         @weapons_owned.add(weapon)
 
         add_ammo(ammo_type, ammo_amount) if ammo_type && ammo_amount > 0

@@ -122,6 +122,26 @@ class PlayerStateTest < Minitest::Test
     assert_equal 1, @ps.armor_type
   end
 
+  def test_dead_player_cannot_receive_quake_pickup_grants
+    @ps.health = 0
+
+    refute @ps.add_armor(100, 1)
+    refute @ps.add_ammo(:nails, 25)
+    refute @ps.give_weapon(:nailgun, ammo_type: :nails, ammo_amount: 30)
+    refute @ps.add_powerup(:quad, game_time: 1.0)
+    refute @ps.add_key(:silver)
+    refute @ps.add_sigil(1)
+    refute @ps.add_backpack(ammo: { shells: 10 }, weapon: :rocket_launcher)
+
+    assert_equal 0, @ps.armor
+    assert_equal 0, @ps.ammo[:nails]
+    refute_includes @ps.weapons_owned, :nailgun
+    refute @ps.powerup_finished.key?(:quad)
+    refute @ps.has_key?(:silver)
+    assert_equal 0, @ps.serverflags
+    refute_includes @ps.weapons_owned, :rocket_launcher
+  end
+
   def test_add_ammo
     assert @ps.add_ammo(:nails, 25)
     assert_equal 25, @ps.ammo[:nails]
@@ -591,7 +611,6 @@ class PlayerStateTest < Minitest::Test
 
   def test_apply_changelevel_parms_resets_dead_player_like_quake_setnewparms
     @ps.add_sigil(4)
-    @ps.health = 0
     @ps.armor = 75
     @ps.armor_type = 2
     @ps.ammo[:shells] = 80
@@ -599,6 +618,7 @@ class PlayerStateTest < Minitest::Test
     @ps.give_weapon(:rocket_launcher, ammo_type: :rockets, ammo_amount: 0)
     @ps.add_key(:gold)
     @ps.add_powerup(:pentagram, game_time: 10.0)
+    @ps.health = 0
 
     @ps.apply_changelevel_parms
 

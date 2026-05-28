@@ -87,6 +87,31 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal 1, button.frame
   end
 
+  def test_button_touch_uses_quake_player_activator_for_targets
+    button = entity(
+      "classname" => "func_button",
+      "model" => "*1",
+      "target" => "button_message",
+      "angle" => "0",
+      "speed" => "60"
+    )
+    message = entity(
+      "classname" => "trigger_relay",
+      "targetname" => "button_message",
+      "message" => "Button pressed"
+    )
+    player_state = Quake::Game::PlayerState.new
+    brush = Quake::Game::BrushEntities.new(
+      [button, message], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)),
+      target_map([button, message])
+    )
+
+    brush.update(0.1, Vec3.new(32.0, 8.0, 8.0), player_state: player_state)
+    brush.update(1.0, Vec3.new(32.0, 8.0, 8.0), player_state: player_state)
+
+    assert_equal "Button pressed", player_state.instance_variable_get(:@centerprint)
+  end
+
   def test_button_resets_frame_when_returning_like_quake
     button = entity(
       "classname" => "func_button",

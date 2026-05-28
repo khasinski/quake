@@ -68,7 +68,7 @@ module Quake
           when "func_plat", "plat"
             update_platform(ent, dt, player_pos, player_state)
           when "func_button"
-            update_button(ent, dt, player_pos)
+            update_button(ent, dt, player_pos, player_state)
           when "func_train", "train", "misc_teleporttrain"
             update_train(ent, dt, player_pos, player_state)
           when "func_door_secret"
@@ -857,11 +857,12 @@ module Quake
         end
       end
 
-      def update_button(ent, dt, player_pos)
+      def update_button(ent, dt, player_pos, player_state = nil)
         case ent.state
         when STATE_IDLE, STATE_CLOSED
-          if (!shootable_button?(ent) && near_entity?(ent, player_pos, 64.0)) ||
-             ent.instance_variable_get(:@triggered)
+          touched = !shootable_button?(ent) && near_entity?(ent, player_pos, 64.0)
+          if touched || ent.instance_variable_get(:@triggered)
+            ent.instance_variable_set(:@button_activator, player_state) if touched && player_state
             ent.state = STATE_OPENING
             ent.instance_variable_set(:@triggered, false)
           end
@@ -886,6 +887,7 @@ module Quake
           end
         when STATE_CLOSING
           if !shootable_button?(ent) && near_entity?(ent, player_pos, 64.0)
+            ent.instance_variable_set(:@button_activator, player_state) if player_state
             ent.state = STATE_OPENING
             ent.instance_variable_set(:@move_fraction, 0.0)
             return

@@ -2860,6 +2860,35 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal [trigger], touched
   end
 
+  def test_touch_trigger_honors_quake_multi_touch_facing_gate
+    trigger = entity(
+      "classname" => "trigger_multiple",
+      "model" => "*1",
+      "target" => "door1",
+      "angles" => "0 90 0"
+    )
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*2",
+      "targetname" => "door1"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [trigger, door], level_with_models(2, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger, door])
+    )
+    wrong_way = entity("classname" => "player", "angles" => "0 270 0")
+    right_way = entity("classname" => "player", "angles" => "0 90 0")
+
+    refute brush.touch_trigger(trigger, activator: wrong_way)
+    refute door.instance_variable_get(:@triggered)
+    assert_equal 0.0, trigger.think_time
+
+    assert brush.touch_trigger(trigger, activator: right_way)
+    assert_equal :opening, door.state
+    refute door.instance_variable_get(:@triggered)
+    assert_in_delta 0.2, trigger.think_time
+  end
+
   def test_trigger_angle_zero_has_no_facing_restriction
     trigger = entity(
       "classname" => "trigger_once",

@@ -181,12 +181,16 @@ module Quake
         case ent.classname
         when "trigger_once"
           return false unless activator&.classname == "player"
+          return false unless trigger_touch_facing_allowed?(ent, activator)
 
           activate_multi_trigger(ent, activator: activator)
         when "trigger_secret"
+          return false unless trigger_touch_facing_allowed?(ent, activator)
+
           touch_secret_trigger(ent, activator: activator)
         when "trigger_multiple"
           return false unless activator&.classname == "player"
+          return false unless trigger_touch_facing_allowed?(ent, activator)
 
           activate_multi_trigger(ent, activator: activator)
         when "trigger_onlyregistered"
@@ -1523,6 +1527,17 @@ module Quake
         return true unless trigger_has_angle_restriction?(ent)
 
         player_forward.dot(trigger_movedir(ent)) >= 0.0
+      end
+
+      def trigger_touch_facing_allowed?(ent, activator)
+        trigger_facing_allowed?(ent, activator_forward_vector(activator))
+      end
+
+      def activator_forward_vector(activator)
+        return activator.forward_flat if activator.respond_to?(:forward_flat)
+        return activator.forward_vector if activator.respond_to?(:forward_vector)
+
+        nil
       end
 
       def trigger_has_angle_restriction?(ent)

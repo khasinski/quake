@@ -38,6 +38,13 @@ module Quake
         weapon_grenadelauncher weapon_rocketlauncher weapon_lightning
       ].freeze
 
+      QUAKEWORLD_REMOVED_MONSTER_CLASSNAMES = %w[
+        monster_ogre monster_demon1 monster_shambler monster_knight
+        monster_army monster_wizard monster_dog monster_zombie
+        monster_boss monster_tarbaby monster_hell_knight monster_fish
+        monster_shalrath monster_enforcer monster_oldone
+      ].freeze
+
       PLAYER_DEATH_FRAMES = {
         axe: (41..49).to_a,
         a: (50..60).to_a,
@@ -186,7 +193,7 @@ module Quake
 
         # Load MDL models referenced by entities
         @mdl_cache ||= {}
-        @entities.each { |ent| load_mdl_model(ent["model"]) }
+        @entities.each { |ent| load_mdl_model(ent["model"]) unless ent.removed? }
         TEMP_ENTITY_MODELS.each { |model_path| load_mdl_model(model_path) }
 
         # Persistent player state across level loads
@@ -2477,7 +2484,8 @@ module Quake
           when "weapon_supershotgun", "weapon_nailgun", "weapon_supernailgun",
                "weapon_grenadelauncher", "weapon_rocketlauncher", "weapon_lightning"
             setup_weapon_item(ent)
-          when "info_null", "air_bubbles", "noclass", "event_lightning"
+          when "info_null", "air_bubbles", "noclass", "event_lightning",
+               *QUAKEWORLD_REMOVED_MONSTER_CLASSNAMES
             ent.instance_variable_set(:@removed, true)
           when "light"
             if ent.targetname

@@ -833,6 +833,20 @@ class EngineTest < Minitest::Test
     assert event.removed?
   end
 
+  def test_setup_misc_entities_removes_quakeworld_monster_spawn_stubs
+    engine = Quake::Game::Engine.allocate
+    army = Quake::Entity.new("classname" => "monster_army")
+    shambler = Quake::Entity.new("classname" => "monster_shambler")
+    notnull = Quake::Entity.new("classname" => "info_notnull")
+    engine.instance_variable_set(:@entities, [army, shambler, notnull])
+
+    engine.send(:setup_misc_entities)
+
+    assert army.removed?
+    assert shambler.removed?
+    refute notnull.removed?
+  end
+
   def test_setup_misc_entities_requires_quake_path_corner_targetname
     engine = Quake::Game::Engine.allocate
     corner = Quake::Entity.new("classname" => "path_corner")
@@ -3443,13 +3457,11 @@ class EngineTest < Minitest::Test
 
     engine.load_map("maps/e1m1.bsp")
 
-    army = engine.entities.find { |ent| ent.classname == "monster_army" }
     nailgun = engine.entities.find { |ent| ent.classname == "weapon_nailgun" }
 
-    assert_equal "progs/soldier.mdl", army["model"]
-    assert_equal 30.0, army.health
+    assert engine.entities.none? { |ent| ent.classname == "monster_army" && !ent.removed? }
     assert_equal "progs/g_nail.mdl", nailgun["model"]
-    assert engine.instance_variable_get(:@mdl_cache).key?("progs/soldier.mdl")
+    refute engine.instance_variable_get(:@mdl_cache).key?("progs/soldier.mdl")
     assert engine.instance_variable_get(:@mdl_cache).key?("progs/g_nail.mdl")
   ensure
     engine&.shutdown

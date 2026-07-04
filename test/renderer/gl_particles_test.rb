@@ -92,6 +92,7 @@ class GLParticlesTest < Minitest::Test
       Enable: ->(cap) { calls << [:enable, cap] },
       TexEnvi: ->(_target, _name, param) { calls << [:texenv, param] },
       BlendFunc: ->(*_args) {},
+      DepthMask: ->(flag) { calls << [:depth_mask, flag] },
       Begin: ->(mode) { calls << [:begin, mode] },
       Color3f: ->(r, g, b) { calls << [:color, r, g, b] },
       TexCoord2f: ->(s, t) { texcoords << [s, t] },
@@ -116,6 +117,9 @@ class GLParticlesTest < Minitest::Test
       expected.zip(actual).each { |expected_coord, actual_coord| assert_in_delta expected_coord, actual_coord }
     end
     assert_includes calls, [:texenv, GL::REPLACE]
+    assert_includes calls, [:disable, GL::ALPHA_TEST]
+    assert_operator calls.index([:depth_mask, GL::FALSE]), :<, calls.index([:begin, GL::TRIANGLES])
+    assert_operator calls.index([:depth_mask, GL::TRUE]), :>, calls.index(:end)
   end
 
   def test_fire_particles_use_quake_ramp3_and_time1_rate

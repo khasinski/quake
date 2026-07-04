@@ -45,6 +45,9 @@ module Quake
 
       GL.Viewport(0, 0, width, height)
       GL.Enable(GL::DEPTH_TEST)
+      GL.DepthFunc(GL::LEQUAL) # R_Clear
+      # Quake's axis flip reverses winding, so front faces are culled (R_SetupGL)
+      GL.CullFace(GL::FRONT)
       GL.ClearColor(0.0, 0.0, 0.0, 1.0)
 
       SDL.SetRelativeMouseMode(SDL::TRUE) if visible

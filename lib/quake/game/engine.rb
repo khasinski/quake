@@ -18,6 +18,21 @@ module Quake
         quad: :quad_expiring
       }.freeze
 
+      # CheckPowerups sprints (client.qc) shown when a powerup has less
+      # than three seconds left.
+      POWERUP_EXPIRING_MESSAGES = {
+        ring: "Ring of Shadows magic is fading",
+        pentagram: "Protection is almost burned out",
+        biosuit: "Air supply in Biosuit expiring",
+        quad: "Quad Damage is wearing off"
+      }.freeze
+
+      # scr_centertime (screen.c) and con_notifytime (console.c) defaults.
+      CENTERPRINT_TIME = 2.0
+      CON_NOTIFYTIME = 3.0
+      # NUM_CON_TIMES notify lines shown at once (console.c Con_DrawNotify).
+      MAX_NOTIFY_LINES = 4
+
       START_ITEM_CLASSNAMES = %w[
         item_health item_armor1 item_armor2 item_armorInv
         weapon_supershotgun weapon_nailgun weapon_supernailgun
@@ -119,6 +134,11 @@ module Quake
         @timelimit = 0
         @fraglimit = 0
         @current_map = nil
+        @killed_monsters = 0
+        @total_monsters = 0
+        @level_name = nil
+        @intermission_running = false
+        @intermission_start_time = nil
         @gravity = GRAVITY
         @projectiles = []
         @temporary_dynamic_lights = []
@@ -149,6 +169,9 @@ module Quake
         @view_pitch_laststop = 0.0
         @jump_flag = 0.0
         @game_time = 0.0
+        @notify_lines = []
+        @centerprint = nil
+        @centerprint_expire = nil
       end
 
       # Load a BSP map and (re)build all per-level state.
@@ -186,8 +209,23 @@ module Quake
         @view_pitch_laststop = 0.0
         @attack_finished = @game_time
         @jump_flag = 0.0
+        @notify_lines = []
+        @centerprint = nil
+        @centerprint_expire = nil
         setup_misc_entities
         setup_ambient_sounds
+
+        # Level stats for the HUD scoreboard/intermission (Quake's
+        # total_monsters / killed_monsters, sbar.c STAT_* values).
+        # Monsters count only entities that actually spawned (the
+        # QuakeWorld-style monster stubs remove themselves at spawn).
+        @killed_monsters = 0
+        @total_monsters = @entities.count do |ent|
+          ent.classname.to_s.start_with?("monster_") && !ent.removed?
+        end
+        message = world_info_value("message")
+        @level_name = message && !message.empty? ? message : File.basename(map_name, ".bsp")
+        @intermission_start_time = nil
 
         set_player_spawn_point(select_spawn_point)
 
@@ -292,11 +330,11 @@ module Quake
 
         @view_frame_dt = dt
         sync_camera
+        update_screen_messages
 
         return unless @enable_render
 
         @world_renderer.update(dt) if @world_renderer.respond_to?(:update)
-        @lightmap&.update(@game_time, lightstyles: current_lightstyles)
         @particles&.update(dt)
         update_view_cshifts(dt)
 
@@ -305,8 +343,10 @@ module Quake
 
       def render
         build_dynamic_lights
+        @lightmap&.update(@game_time, lightstyles: current_lightstyles, dynamic_lights: @dynamic_lights)
         @world_renderer.render(@camera, @window.aspect_ratio, time: @game_time)
-        @brush_renderer&.render(@entities, view_origin: @camera.position, time: @game_time)
+        @brush_renderer&.render(@entities, view_origin: @camera.position, time: @game_time,
+                                frustum: @camera.frustum_planes(@window.aspect_ratio))
 
         @entities.each do |ent|
           next if ent.removed?
@@ -328,7 +368,7 @@ module Quake
             pitch: -ent.angles.x,
             roll: ent.angles.z,
             skin_index: ent.skin,
-            time: @game_time,
+            time: @game_time + entity_sync_base(ent, gl_model),
             ambient_light: ambient_light,
             shade_light: shade_light
           )
@@ -338,8 +378,82 @@ module Quake
         render_temp_beams
         @particles&.render(camera: @camera)
         render_viewmodel
+        @world_renderer.render_water
         @view_blend&.render(current_view_blend)
-        @hud&.render(@player_state, time: @game_time)
+        @hud&.render(@player_state, time: @game_time, stats: hud_stats)
+      end
+
+      # Level statistics for the HUD (Quake's cl.stats STAT_MONSTERS /
+      # STAT_SECRETS etc. plus intermission state, sbar.c).
+      def hud_stats
+        {
+          monsters: @killed_monsters.to_i,
+          total_monsters: @total_monsters.to_i,
+          secrets: @brush_game&.found_secrets.to_i,
+          total_secrets: @brush_game&.total_secrets.to_i,
+          time: @game_time,
+          level_name: @level_name,
+          intermission: !!@intermission_running,
+          completed_time: @intermission_start_time,
+          sb_lines: sb_lines,
+          centerprint: active_centerprint,
+          notify_lines: active_notify_lines
+        }
+      end
+
+      # QuakeC sprint(): queue a console notify line (top-left text,
+      # console.c Con_Print + Con_DrawNotify). Multi-line messages become
+      # one notify line each; only the last MAX_NOTIFY_LINES are kept.
+      def sprint(text)
+        @notify_lines ||= []
+        text.to_s.split("\n").each do |line|
+          next if line.empty?
+
+          @notify_lines << { text: line, expire: @game_time + CON_NOTIFYTIME }
+          @notify_lines.shift while @notify_lines.length > MAX_NOTIFY_LINES
+        end
+      end
+
+      # Latch centerprints written to the player (QuakeC centerprint())
+      # and drop expired on-screen text. Runs once per tick.
+      def update_screen_messages
+        message = @player_state&.centerprint
+        if message && !message.to_s.empty?
+          @centerprint = message
+          @centerprint_expire = @game_time + CENTERPRINT_TIME
+          @player_state.centerprint = nil
+        end
+        @centerprint = nil if @centerprint && @centerprint_expire.to_f <= @game_time
+        @notify_lines&.reject! { |line| line[:expire] <= @game_time }
+      end
+
+      def active_centerprint
+        return nil unless @centerprint
+        return nil if @centerprint_expire.to_f <= @game_time
+
+        @centerprint
+      end
+
+      def active_notify_lines
+        (@notify_lines || []).select { |line| line[:expire] > @game_time }
+                             .map { |line| line[:text] }
+      end
+
+      # viewsize like Quake's +/- keys: 120 hides the bar, 110 shows the
+      # status bar only (default), 100 adds the inventory bar. Sub-100
+      # sizes (shrunk 3D view) are not supported.
+      def adjust_viewsize(delta)
+        @viewsize = ((@viewsize || DEFAULT_VIEWSIZE) + delta).clamp(100, 120)
+        puts "viewsize #{@viewsize}"
+        @viewsize
+      end
+
+      def sb_lines
+        size = @viewsize || DEFAULT_VIEWSIZE
+        return 0 if size >= 120
+        return 24 if size >= 110
+
+        40
       end
 
       def swap_buffers
@@ -465,11 +579,13 @@ module Quake
       MOVETYPE_BOUNCE = 10
       MOVETYPE_PUSH = 7
       SOLID_NOT = 0
+      SOLID_BBOX = 2
       SOLID_SLIDEBOX = 3
       DAMAGE_AIM = 2
       FL_ONGROUND = 512
       GRENADE_FUSE = 2.5
       ROCKET_LIFETIME = 5.0
+      DEFAULT_VIEWSIZE = 110 # status bar only; 100 adds the inventory bar
       SPIKE_LIFETIME = 6.0
       LASER_LIFETIME = 5.0
       EF_ROCKET = 1
@@ -573,7 +689,7 @@ module Quake
         @viewmodel = Renderer::GLViewmodel.new(@pak, @palette)
         @viewmodel.set_weapon(@player_state.current_weapon_model)
 
-        @hud = Renderer::GLHud.new(@wad, @palette, @window.width, @window.height) if @wad
+        @hud = Renderer::GLHud.new(@wad, @palette, @window.width, @window.height, pak: @pak) if @wad
         @particles = Renderer::GLParticles.new(@palette)
         @view_blend = Renderer::GLViewBlend.new
       end
@@ -697,6 +813,7 @@ module Quake
       end
 
       def process_item_pickup_feedback(event)
+        sprint(event[:message]) if event[:message]
         @sound_events&.on_pickup(event)
         trigger_bonus_flash
         @particles&.pickup_effect(event[:entity].position)
@@ -718,6 +835,7 @@ module Quake
 
       def execute_changelevel
         @intermission_running = true
+        @intermission_start_time = @game_time.to_f
         @intermission_exittime = @game_time.to_f + 5.0
         @intermission_spot = find_intermission_spot
         @intermission_origin = @intermission_spot.position
@@ -875,7 +993,9 @@ module Quake
         trigger.instance_variable_set(:@touch_disabled, true)
         trigger.instance_variable_set(:@solid, 0)
         trigger.instance_variable_set(:@think, :hurt_on)
-        trigger.think_time = @game_time.to_f + 1.0
+        # hurt_touch re-arms 1s later; update_trigger_cooldown counts
+        # think_time down as a duration, so store the delay, not a time
+        trigger.think_time = 1.0
       end
 
       def player_takedamage?
@@ -901,6 +1021,29 @@ module Quake
           end
         end
         trigger.instance_variable_set(:@removed, true) if (trigger.spawnflags & 1) != 0
+      end
+
+      # trigger_push_touch pushes grenades too: velocity = movedir*speed*10
+      def grenade_push_trigger_velocity(position)
+        (@entities || []).each do |trigger|
+          next unless trigger.classname == "trigger_push"
+          next if trigger.removed?
+          next unless trigger.model_index
+
+          model = @level&.models&.[](trigger.model_index)
+          next unless model
+          next unless position.x >= trigger.position.x + model.mins.x &&
+                      position.x <= trigger.position.x + model.maxs.x &&
+                      position.y >= trigger.position.y + model.mins.y &&
+                      position.y <= trigger.position.y + model.maxs.y &&
+                      position.z >= trigger.position.z + model.mins.z &&
+                      position.z <= trigger.position.z + model.maxs.z
+
+          velocity = trigger_movedir(trigger) * trigger.speed * 10.0
+          trigger.instance_variable_set(:@removed, true) if (trigger.spawnflags & 1) != 0
+          return velocity
+        end
+        nil
       end
 
       def trigger_movedir(trigger)
@@ -1290,6 +1433,11 @@ module Quake
       end
 
       def sync_camera
+        # Mouse look is always active in this port. With +mlook Quake calls
+        # V_StopPitchDrift every frame (in_win.c IN_MouseMove), and the
+        # laststop == cl.time guard in V_StartPitchDrift then keeps the
+        # view from auto-centering while running forward.
+        stop_pitch_drift
         drift_view_pitch
         eye = player_eye_position
         bob = @viewmodel ? @viewmodel.bob : 0.0
@@ -1583,8 +1731,19 @@ module Quake
         play_jump_sounds
         apply_player_pausetime
         @player.update(dt, @level, quake_player_movement_keys, brush_entities: solid_brush)
+        sync_water_jump_flag
         apply_fall_damage
         apply_environment_damage(dt)
+      end
+
+      # Mirror the physics player's FL_WATERJUMP state into the QuakeC-style
+      # player flags so jump sounds and water drag see it.
+      def sync_water_jump_flag
+        if @player.water_jump
+          @player_state.flags |= PlayerState::FL_WATERJUMP
+        else
+          @player_state.flags &= ~PlayerState::FL_WATERJUMP
+        end
       end
 
       def player_postthink_active?
@@ -1681,12 +1840,22 @@ module Quake
         (@player_start || Math::Vec3::ORIGIN) + Math::Vec3.new(0.0, 0.0, 1.0)
       end
 
+      # SelectSpawnPoint (client.qc): deathmatch spots only in deathmatch;
+      # single player uses info_player_start2 on episode returns
+      # (serverflags set), else info_player_start.
       def select_spawn_point
         test_start = @entities&.find { |ent| ent.classname == "testplayerstart" }
         return test_start if test_start
 
-        deathmatch_spots = @entities&.select { |ent| ent.classname == "info_player_deathmatch" } || []
-        return select_deathmatch_spawn_point(deathmatch_spots) unless deathmatch_spots.empty?
+        if @deathmatch.to_i.positive?
+          deathmatch_spots = @entities&.select { |ent| ent.classname == "info_player_deathmatch" } || []
+          return select_deathmatch_spawn_point(deathmatch_spots) unless deathmatch_spots.empty?
+        end
+
+        if @player_state&.serverflags.to_i.positive?
+          episode_return = @entities&.find { |ent| ent.classname == "info_player_start2" }
+          return episode_return if episode_return
+        end
 
         @entities&.find { |ent| ent.classname == "info_player_start" }
       end
@@ -2068,6 +2237,7 @@ module Quake
           warning_time = @player_state.powerup_warning_time[powerup].to_f
           if warning_time == 1.0
             @player_state.powerup_warning_time[powerup] = @game_time.to_f + 1.0
+            sprint(powerup_expiring_message(powerup))
             trigger_bonus_flash
             @sound_events&.on_player(event)
           elsif warning_time < @game_time
@@ -2075,6 +2245,14 @@ module Quake
             trigger_bonus_flash
           end
         end
+      end
+
+      # client.qc CheckPowerups sprints; deathmatch 4 renames the quad to
+      # OctaPower.
+      def powerup_expiring_message(powerup)
+        return "OctaPower is wearing off" if powerup == :quad && @deathmatch.to_i == 4
+
+        POWERUP_EXPIRING_MESSAGES[powerup]
       end
 
       def play_ring_idle_sound
@@ -2150,6 +2328,7 @@ module Quake
         trigger_weapon_punch(event)
         play_weapon_fire_sound(event)
         @viewmodel&.play_attack(viewmodel_attack_frames(event))
+        add_muzzle_flash_dynamic_light unless event.kind == :axe
         case event.kind
         when :axe
           fire_axe(event)
@@ -2570,13 +2749,22 @@ module Quake
         true
       end
 
+      HULL1_CLIP_MINS = Math::Vec3.new(-16.0, -16.0, -24.0)
+
       def trace_entity_floor(ent)
-        start_pos = ent.position
+        # SV_ClipMoveToEntity aligns the moving entity's box with the
+        # clipping hull: offset = hull.clip_mins - ent.mins. Items have
+        # mins.z = 0, so without this the player-hull trace starts 24
+        # units inside the floor and reports all_solid ("bonus item fell
+        # out of level" removes the item).
+        ent_mins = ent.instance_variable_get(:@mins)
+        offset = ent_mins ? HULL1_CLIP_MINS - ent_mins : Math::Vec3::ORIGIN
+        start_pos = ent.position - offset
         end_pos = start_pos + Math::Vec3.new(0.0, 0.0, -256.0)
         trace = Physics::HullTrace.trace_world_and_entities(@level, start_pos, end_pos, @entities)
         return nil if trace.fraction == 1.0 || trace.all_solid
 
-        trace.end_pos
+        trace.end_pos + offset
       end
 
       def setup_key_item(ent)
@@ -3133,6 +3321,11 @@ module Quake
           velocity = projectile.velocity
           avelocity = projectile.avelocity
           angles = projectile.angles + avelocity * dt
+          # trigger_push_touch also redirects grenades (triggers.qc)
+          if projectile.kind == :grenade
+            push = grenade_push_trigger_velocity(projectile.position)
+            velocity = push if push
+          end
           velocity += Math::Vec3.new(0.0, 0.0, -current_gravity * dt) if toss_projectile?(projectile)
           desired = projectile.position + velocity * dt
           if projectile.voided
@@ -3159,18 +3352,17 @@ module Quake
                        end
           if entity_hit
             ent, hit_pos = entity_hit
-            if spike_projectile?(projectile) && ent.instance_variable_get(:@solid) == 1
-              next_projectiles << projectile.with(position: hit_pos, velocity: velocity, voided: true)
-              next
-            end
-
             if projectile.kind == :grenade && !grenade_explodes_on_touch?(ent)
               @sound_events&.on_grenade_bounce
+              # SV_Physics_Toss reflects off the contact plane (backoff 1.5);
+              # approximate the entity-box face normal from the hit point
+              normal = aabb_face_normal(ent, hit_pos)
+              bounced = normal ? bounce_velocity(velocity, normal) : velocity
               next_projectiles << projectile.with(
                 position: hit_pos,
-                velocity: velocity,
+                velocity: bounced,
                 angles: angles,
-                avelocity: grenade_bounce_avelocity(projectile, velocity)
+                avelocity: grenade_bounce_avelocity(projectile, bounced)
               )
               next
             end
@@ -3353,9 +3545,23 @@ module Quake
         return 255 if @level.lighting.nil? || @level.lighting.empty?
         return 0 if @level.nodes.empty? || @level.planes.empty?
 
-        finish = point - Math::Vec3.new(0.0, 0.0, 2048.0)
-        light = recursive_light_point(0, point, finish)
-        light == -1 ? 0 : light
+        # Static geometry means a static answer per position; most callers
+        # (items, torches, the view entity) barely move, so memoize. Sampled
+        # light also depends on the lightstyle values, so the cache drops
+        # whenever they change (style animation or entity-driven styles).
+        styles = current_lightstyle_values
+        if @light_point_cache_level != @level || @light_point_cache_styles != styles ||
+           @light_point_cache.size > 4096
+          @light_point_cache = {}
+          @light_point_cache_level = @level
+          @light_point_cache_styles = styles.dup
+        end
+        key = [point.x.round, point.y.round, point.z.round]
+        @light_point_cache.fetch(key) do
+          finish = point - Math::Vec3.new(0.0, 0.0, 8192.0 + 2.0)
+          light = recursive_light_point(0, point, finish)
+          @light_point_cache[key] = (light == -1 ? 0 : light)
+        end
       end
 
       def recursive_light_point(node_index, start, finish)
@@ -3438,7 +3644,8 @@ module Quake
       end
 
       def emit_entity_effect_particles(ent)
-        return unless (ent.effects & ENTITY_EFFECT_BRIGHTFIELD) != 0
+        # NOTE: effects may be nil, and nil & 1 == false in Ruby, which != 0
+        return unless (ent.effects.to_i & ENTITY_EFFECT_BRIGHTFIELD) != 0
 
         @particles&.entity_particles(ent.position, time: @game_time.to_f)
       end
@@ -3569,6 +3776,23 @@ module Quake
         @dynamic_lights = lights
       end
 
+      # CL_MuzzleFlash: dlight 18 units ahead of the eyes, radius
+      # 200 + rand&31, minlight 32, dies after 0.1s
+      def add_muzzle_flash_dynamic_light
+        return unless @player
+
+        origin = player_eye_position + @player.forward * 18.0
+        @temporary_dynamic_lights ||= []
+        @temporary_dynamic_lights << TemporaryDynamicLight.new(
+          origin: origin,
+          radius: 200.0 + rand * 32.0,
+          minlight: 32.0,
+          start_time: @game_time.to_f,
+          die: @game_time.to_f + 0.1,
+          decay: 0.0
+        )
+      end
+
       def add_temp_explosion_dynamic_light(origin)
         @temporary_dynamic_lights ||= []
         @temporary_dynamic_lights << TemporaryDynamicLight.new(
@@ -3667,6 +3891,15 @@ module Quake
         return quake_anglemod(100.0 * @game_time.to_f) if flags && (flags & EF_ROTATE) != 0
 
         ent.angles == Math::Vec3::ORIGIN ? ent.angle : ent.angles.y
+      end
+
+      # Per-entity random animation phase (entity_t.syncbase) so identical
+      # ST_RAND models (torches, flames) don't animate in lockstep.
+      def entity_sync_base(ent, gl_model)
+        return 0.0 unless gl_model.random_sync?
+
+        @entity_sync_bases ||= {}
+        @entity_sync_bases[ent.object_id] ||= rand
       end
 
       def model_flags(model_path)
@@ -3854,6 +4087,22 @@ module Quake
           stop_epsilon_component(velocity.y - normal.y * backoff),
           stop_epsilon_component(velocity.z - normal.z * backoff)
         )
+      end
+
+      # Nearest box face to the hit point approximates the contact normal
+      # for projectiles bouncing off bbox entities.
+      def aabb_face_normal(ent, hit_pos)
+        mins, maxs = damageable_bounds(ent)
+        return nil unless mins && maxs
+
+        [
+          [(hit_pos.x - mins.x).abs, Math::Vec3.new(-1.0, 0.0, 0.0)],
+          [(maxs.x - hit_pos.x).abs, Math::Vec3.new(1.0, 0.0, 0.0)],
+          [(hit_pos.y - mins.y).abs, Math::Vec3.new(0.0, -1.0, 0.0)],
+          [(maxs.y - hit_pos.y).abs, Math::Vec3.new(0.0, 1.0, 0.0)],
+          [(hit_pos.z - mins.z).abs, Math::Vec3.new(0.0, 0.0, -1.0)],
+          [(maxs.z - hit_pos.z).abs, Math::Vec3.new(0.0, 0.0, 1.0)]
+        ].min_by(&:first).last
       end
 
       def stop_epsilon_component(value)
@@ -4089,6 +4338,11 @@ module Quake
 
         dir = (@player.position - center).normalize
         @player.velocity = @player.velocity + dir * amount.to_f * 8.0
+        # T_Damage adds dir*damage*rj for self-inflicted player damage
+        # (rocket jumps) when the rj server setting exceeds 1
+        return unless rj.to_f > 1.0
+
+        @player.velocity = @player.velocity + dir * amount.to_f * rj.to_f
       end
 
       def apply_damage_momentum(ent, amount, inflictor, attacker = nil)
@@ -4240,7 +4494,9 @@ module Quake
         @entities.each do |ent|
           next if ent.removed?
           next if ent.equal?(ignore)
-          next unless ent.damageable? || ent.instance_variable_get(:@solid).to_i.positive?
+          # Traces never collide with SOLID_TRIGGER (1) pickups -- only
+          # damageable or genuinely solid (SOLID_BBOX and up) entities
+          next unless ent.damageable? || ent.instance_variable_get(:@solid).to_i >= SOLID_BBOX
 
           mins, maxs = damageable_bounds(ent)
           next unless mins && maxs

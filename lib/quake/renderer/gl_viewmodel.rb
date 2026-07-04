@@ -61,10 +61,15 @@ module Quake
         # Compress depth range so weapon always appears in front of world
         GL.DepthRange(0.0, 0.3)
         # Weapon origin = view origin + forward*bob*0.4 plus the default
-        # scr_viewsize 100 Z fudge from Quake's V_CalcRefdef.
+        # scr_viewsize 100 fudge from Quake's V_CalcRefdef. The camera
+        # position already carries the vertical bob, and in C the gun's
+        # own +bob cancels against the camera's, so none is added here.
+        # The fudge is applied along the view's up axis (not world Z as in
+        # the C source): a world-Z offset swings the gun down/away as the
+        # view pitches, while the reference's gun stays glued to the view.
         pos = camera.position +
               camera.forward * (@bob * 0.4) +
-              Quake::Math::Vec3.new(0.0, 0.0, VIEWMODEL_Z_FUDGE)
+              camera.up * VIEWMODEL_Z_FUDGE
 
         GL.Enable(GL::TEXTURE_2D)
 
@@ -72,8 +77,11 @@ module Quake
           frame_index: current_frame,
           lerp: 0.0,
           position: pos,
+          # CalcGunAngle sets viewent pitch to -viewpitch and
+          # R_RotateForEntity negates it again, so the gun's world rotation
+          # is +viewpitch -- it pitches with the view.
           yaw: camera.yaw,
-          pitch: -camera.pitch,
+          pitch: camera.pitch,
           roll: camera.roll,
           ambient_light: ambient_light,
           shade_light: shade_light,

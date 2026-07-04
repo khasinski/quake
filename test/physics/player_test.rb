@@ -129,8 +129,11 @@ class PlayerTest < Minitest::Test
     )
     traced = nil
 
-    trace_edge = lambda do |_level, from, to, _brush_entities|
+    traced_hull = nil
+
+    trace_edge = lambda do |_level, from, to, _brush_entities, opts = {}|
       traced = [from, to]
+      traced_hull = opts[:hull_num]
       no_ground
     end
 
@@ -139,6 +142,8 @@ class PlayerTest < Minitest::Test
     end
 
     assert_equal [Vec3.new(26.0, 20.0, 6.0), Vec3.new(26.0, 20.0, -28.0)], traced
+    # SV_UserFriction uses SV_TraceLine: a point trace through hull 0
+    assert_equal 0, traced_hull
     assert_equal Vec3.new(40.0, 0.0, 10.0), player.velocity
   end
 
@@ -176,7 +181,7 @@ class PlayerTest < Minitest::Test
     assert_equal Vec3.new(2000.0, -2000.0, 0.0), player.velocity
   end
 
-  def test_wall_slide_zeros_tiny_components_like_quake_clipvelocity
+  def test_fly_move_zeros_tiny_components_like_quake_clipvelocity
     player = Quake::Physics::Player.new(position: Vec3::ORIGIN)
     player.velocity = Vec3.new(100.0, 0.05, 0.0)
     level = Object.new
@@ -190,26 +195,16 @@ class PlayerTest < Minitest::Test
       plane_normal: Vec3.new(1.0, 0.0, 0.0),
       plane_dist: nil
     )
-    clear = Quake::Physics::TraceResult.new(
-      all_solid: false,
-      start_solid: false,
-      in_open: true,
-      in_water: false,
-      fraction: 1.0,
-      end_pos: Vec3::ORIGIN,
-      plane_normal: nil,
-      plane_dist: nil
-    )
 
-    Quake::Physics::HullTrace.stub(:trace_world_and_entities, clear) do
-      player.send(:slide_along_wall, hit, 0.1, level)
+    Quake::Physics::HullTrace.stub(:trace_world_and_entities, hit) do
+      player.send(:fly_move, 0.1, level)
     end
 
     assert_equal Vec3::ORIGIN, player.velocity
     assert_equal Vec3::ORIGIN, player.position
   end
 
-  def test_wall_slide_clips_velocity_again_on_later_bump_like_quake_flymove
+  def test_fly_move_clips_velocity_again_on_later_bump_like_quake_flymove
     player = Quake::Physics::Player.new(position: Vec3::ORIGIN)
     player.velocity = Vec3.new(100.0, 100.0, 0.0)
     level = Object.new
@@ -233,12 +228,119 @@ class PlayerTest < Minitest::Test
       plane_normal: Vec3.new(0.0, 1.0, 0.0),
       plane_dist: nil
     )
+    traces = []
+    results = [first_hit, second_hit]
 
-    Quake::Physics::HullTrace.stub(:trace_world_and_entities, second_hit) do
-      player.send(:slide_along_wall, first_hit, 0.1, level)
+    trace_move = lambda do |_level, _from, _to, _brush_entities, _opts = {}|
+      traces << true
+      results.fetch(traces.length - 1)
+    end
+
+    Quake::Physics::HullTrace.stub(:trace_world_and_entities, trace_move) do
+      player.send(:fly_move, 0.1, level)
     end
 
     assert_equal Vec3.new(5.0, 2.5, 0.0), player.position
+    assert_equal Vec3::ORIGIN, player.velocity
+  end
+
+  def test_fly_move_slides_along_crease_between_two_walls_like_quake
+    player = Quake::Physics::Player.new(position: Vec3::ORIGIN)
+    player.velocity = Vec3.new(100.0, 0.0, -50.0)
+    level = Object.new
+    sq = ::Math.sqrt(0.5)
+    # Wedge corner: two walls whose single-plane clips each violate the
+    # other plane, forcing the crease (cross product) case.
+    first_wall = Quake::Physics::TraceResult.new(
+      all_solid: false,
+      start_solid: false,
+      in_open: true,
+      in_water: false,
+      fraction: 0.0,
+      end_pos: Vec3::ORIGIN,
+      plane_normal: Vec3.new(-sq, sq, 0.0),
+      plane_dist: nil
+    )
+    second_wall = Quake::Physics::TraceResult.new(
+      all_solid: false,
+      start_solid: false,
+      in_open: true,
+      in_water: false,
+      fraction: 0.0,
+      end_pos: Vec3::ORIGIN,
+      plane_normal: Vec3.new(-sq, -sq, 0.0),
+      plane_dist: nil
+    )
+    clear = Quake::Physics::TraceResult.new(
+      all_solid: false,
+      start_solid: false,
+      in_open: true,
+      in_water: false,
+      fraction: 1.0,
+      end_pos: Vec3.new(0.0, 0.0, -5.0),
+      plane_normal: nil,
+      plane_dist: nil
+    )
+    traces = []
+    results = [first_wall, second_wall, clear]
+
+    trace_move = lambda do |_level, _from, _to, _brush_entities, _opts = {}|
+      traces << true
+      results.fetch(traces.length - 1)
+    end
+
+    clip = nil
+    Quake::Physics::HullTrace.stub(:trace_world_and_entities, trace_move) do
+      clip = player.send(:fly_move, 0.1, level)
+    end
+
+    # crease dir = cross(n0, n1) = (0, 0, 1): velocity slides down the crease
+    assert_in_delta 0.0, player.velocity.x
+    assert_in_delta 0.0, player.velocity.y
+    assert_in_delta(-50.0, player.velocity.z)
+    assert_equal Quake::Physics::Player::CLIP_WALL,
+                 clip & Quake::Physics::Player::CLIP_WALL
+  end
+
+  def test_fly_move_stops_dead_when_clipped_against_original_velocity
+    player = Quake::Physics::Player.new(position: Vec3::ORIGIN)
+    player.velocity = Vec3.new(100.0, 0.0, 0.0)
+    level = Object.new
+    sq = ::Math.sqrt(0.5)
+    first_wall = Quake::Physics::TraceResult.new(
+      all_solid: false,
+      start_solid: false,
+      in_open: true,
+      in_water: false,
+      fraction: 0.0,
+      end_pos: Vec3::ORIGIN,
+      plane_normal: Vec3.new(-sq, sq, 0.0),
+      plane_dist: nil
+    )
+    second_wall = Quake::Physics::TraceResult.new(
+      all_solid: false,
+      start_solid: false,
+      in_open: true,
+      in_water: false,
+      fraction: 0.0,
+      end_pos: Vec3::ORIGIN,
+      plane_normal: Vec3.new(-sq, -sq, 0.0),
+      plane_dist: nil
+    )
+    traces = []
+    results = [first_wall, second_wall]
+
+    trace_move = lambda do |_level, _from, _to, _brush_entities, _opts = {}|
+      traces << true
+      results.fetch(traces.length - 1)
+    end
+
+    Quake::Physics::HullTrace.stub(:trace_world_and_entities, trace_move) do
+      player.send(:fly_move, 0.1, level)
+    end
+
+    # Horizontal velocity has no component along the vertical crease:
+    # dot(velocity, primal_velocity) <= 0 stops the player dead
     assert_equal Vec3::ORIGIN, player.velocity
   end
 
@@ -495,6 +597,16 @@ class PlayerTest < Minitest::Test
       plane_normal: Vec3.new(1.0, 0.0, 0.0),
       plane_dist: nil
     )
+    stuck_forward_slide = Quake::Physics::TraceResult.new(
+      all_solid: false,
+      start_solid: false,
+      in_open: true,
+      in_water: false,
+      fraction: 1.0,
+      end_pos: Vec3.new(0.0, 0.0, 18.0),
+      plane_normal: nil,
+      plane_dist: nil
+    )
     push_right = Quake::Physics::TraceResult.new(
       all_solid: false,
       start_solid: false,
@@ -526,9 +638,10 @@ class PlayerTest < Minitest::Test
       plane_dist: nil
     )
     traces = []
-    results = [wall_hit, no_step_slide, clear_up, stuck_forward, push_right, retry_clear, down_hit]
+    results = [wall_hit, no_step_slide, clear_up, stuck_forward, stuck_forward_slide,
+               push_right, retry_clear, down_hit]
 
-    trace_move = lambda do |_level, from, to, _brush_entities|
+    trace_move = lambda do |_level, from, to, _brush_entities, _opts = {}|
       traces << [from, to]
       results.fetch(traces.length - 1)
     end
@@ -537,8 +650,8 @@ class PlayerTest < Minitest::Test
       player.send(:walk_move, 0.1, level)
     end
 
-    assert_equal [Vec3.new(0.0, 0.0, 18.0), Vec3.new(2.0, 0.0, 18.0)], traces.fetch(4)
-    assert_equal [Vec3.new(2.0, 0.0, 18.0), Vec3.new(12.0, 2.0, 18.0)], traces.fetch(5)
+    assert_equal [Vec3.new(0.0, 0.0, 18.0), Vec3.new(2.0, 0.0, 18.0)], traces.fetch(5)
+    assert_equal [Vec3.new(2.0, 0.0, 18.0), Vec3.new(12.0, 2.0, 18.0)], traces.fetch(6)
     assert_equal Vec3.new(12.0, 2.0, 0.0), player.position
     assert_equal Vec3.new(100.0, 20.0, 0.0), player.velocity
   end
@@ -802,20 +915,30 @@ class PlayerTest < Minitest::Test
       plane_normal: Vec3.new(1.0, 0.0, 0.0),
       plane_dist: nil
     )
+    step_wall_slide = Quake::Physics::TraceResult.new(
+      all_solid: false,
+      start_solid: false,
+      in_open: true,
+      in_water: false,
+      fraction: 1.0,
+      end_pos: Vec3.new(7.5, 2.5, 15.5),
+      plane_normal: nil,
+      plane_dist: nil
+    )
     down_hit = Quake::Physics::TraceResult.new(
       all_solid: false,
       start_solid: false,
       in_open: true,
       in_water: false,
       fraction: 0.5,
-      end_pos: Vec3.new(7.5, 1.5, 0.0),
+      end_pos: Vec3.new(7.5, 2.5, 0.0),
       plane_normal: Vec3.new(0.0, 0.0, 1.0),
       plane_dist: nil
     )
     traces = []
-    results = [wall_hit, no_step_slide, clear_up, step_wall_hit, down_hit]
+    results = [wall_hit, no_step_slide, clear_up, step_wall_hit, step_wall_slide, down_hit]
 
-    trace_move = lambda do |_level, from, to, _brush_entities|
+    trace_move = lambda do |_level, from, to, _brush_entities, _opts = {}|
       traces << [from, to]
       results.fetch(traces.length - 1)
     end
@@ -872,20 +995,30 @@ class PlayerTest < Minitest::Test
       plane_normal: Vec3.new(1.0, 0.0, 0.0),
       plane_dist: nil
     )
+    step_wall_slide = Quake::Physics::TraceResult.new(
+      all_solid: false,
+      start_solid: false,
+      in_open: true,
+      in_water: false,
+      fraction: 1.0,
+      end_pos: Vec3.new(7.5, 2.5, 15.5),
+      plane_normal: nil,
+      plane_dist: nil
+    )
     down_hit = Quake::Physics::TraceResult.new(
       all_solid: false,
       start_solid: false,
       in_open: true,
       in_water: false,
       fraction: 0.5,
-      end_pos: Vec3.new(7.5, 1.5, 0.0),
+      end_pos: Vec3.new(7.5, 2.5, 0.0),
       plane_normal: Vec3.new(0.0, 0.0, 1.0),
       plane_dist: nil
     )
     traces = []
-    results = [wall_hit, no_step_slide, clear_up, step_wall_hit, down_hit]
+    results = [wall_hit, no_step_slide, clear_up, step_wall_hit, step_wall_slide, down_hit]
 
-    trace_move = lambda do |_level, from, to, _brush_entities|
+    trace_move = lambda do |_level, from, to, _brush_entities, _opts = {}|
       traces << [from, to]
       results.fetch(traces.length - 1)
     end
@@ -897,5 +1030,174 @@ class PlayerTest < Minitest::Test
     assert_in_delta 0.0, player.velocity.x
     assert_in_delta 10.0, player.velocity.y
     assert_in_delta 0.0, player.velocity.z
+  end
+
+  def test_jump_adds_270_to_vertical_velocity_like_quakec_playerjump
+    player = Quake::Physics::Player.new(position: Vec3::ORIGIN)
+    player.velocity = Vec3.new(0.0, 0.0, 50.0)
+    player.on_ground = true
+
+    player.stub(:categorize_position, nil) do
+      player.stub(:walk_move, nil) do
+        player.update(0.1, nil, { SDL::SCANCODE_SPACE => true })
+      end
+    end
+
+    # QuakeC PlayerJump: self.velocity_z = self.velocity_z + 270
+    assert_equal 320.0, player.velocity.z
+    refute player.on_ground
+  end
+
+  def test_categorize_position_has_no_upward_velocity_ground_gate
+    # NQ has no QuakeWorld-style "vz > 180 means airborne" rule
+    player = Quake::Physics::Player.new(position: Vec3::ORIGIN)
+    player.velocity = Vec3.new(0.0, 0.0, 200.0)
+    level = Object.new
+    floor_hit = Quake::Physics::TraceResult.new(
+      all_solid: false,
+      start_solid: false,
+      in_open: true,
+      in_water: false,
+      fraction: 0.5,
+      end_pos: Vec3.new(0.0, 0.0, -0.5),
+      plane_normal: Vec3.new(0.0, 0.0, 1.0),
+      plane_dist: nil
+    )
+
+    Quake::Physics::HullTrace.stub(:trace_world_and_entities, floor_hit) do
+      player.stub(:leaf_contents, Quake::Physics::CONTENTS_EMPTY) do
+        player.send(:categorize_position, level)
+      end
+    end
+
+    assert player.on_ground
+  end
+
+  def test_check_water_jump_sets_flag_movedir_and_225_up_velocity
+    player = Quake::Physics::Player.new(position: Vec3.new(10.0, 20.0, 30.0))
+    player.water_level = 2
+    player.velocity = Vec3.new(60.0, 0.0, -10.0)
+    level = Object.new
+    waist_hit = Quake::Physics::TraceResult.new(
+      all_solid: false,
+      start_solid: false,
+      in_open: true,
+      in_water: false,
+      fraction: 0.5,
+      end_pos: Vec3.new(22.0, 20.0, 38.0),
+      plane_normal: Vec3.new(-1.0, 0.0, 0.0),
+      plane_dist: nil
+    )
+    eye_clear = Quake::Physics::TraceResult.new(
+      all_solid: false,
+      start_solid: false,
+      in_open: true,
+      in_water: false,
+      fraction: 1.0,
+      end_pos: Vec3.new(34.0, 20.0, 62.0),
+      plane_normal: nil,
+      plane_dist: nil
+    )
+    traces = []
+    results = [waist_hit, eye_clear]
+
+    trace_line = lambda do |_level, from, to, _brush_entities, opts = {}|
+      traces << [from, to, opts[:hull_num]]
+      results.fetch(traces.length - 1)
+    end
+
+    Quake::Physics::HullTrace.stub(:trace_world_and_entities, trace_line) do
+      player.send(:check_water_jump, level)
+    end
+
+    # Waist probe: origin + 8 up, 24 forward; eye probe: origin + maxs_z (32)
+    assert_equal [Vec3.new(10.0, 20.0, 38.0), Vec3.new(34.0, 20.0, 38.0), 0], traces.fetch(0)
+    assert_equal [Vec3.new(10.0, 20.0, 62.0), Vec3.new(34.0, 20.0, 62.0), 0], traces.fetch(1)
+    assert player.water_jump
+    assert_equal 225.0, player.velocity.z
+    # self.movedir = trace_plane_normal * -50
+    assert_equal Vec3.new(50.0, 0.0, 0.0), player.water_jump_movedir
+    assert_equal 2.0, player.water_jump_time
+  end
+
+  def test_check_water_jump_requires_open_space_at_eye_level
+    player = Quake::Physics::Player.new(position: Vec3::ORIGIN)
+    player.water_level = 2
+    level = Object.new
+    wall_hit = Quake::Physics::TraceResult.new(
+      all_solid: false,
+      start_solid: false,
+      in_open: true,
+      in_water: false,
+      fraction: 0.5,
+      end_pos: Vec3.new(12.0, 0.0, 8.0),
+      plane_normal: Vec3.new(-1.0, 0.0, 0.0),
+      plane_dist: nil
+    )
+
+    Quake::Physics::HullTrace.stub(:trace_world_and_entities, wall_hit) do
+      player.send(:check_water_jump, level)
+    end
+
+    refute player.water_jump
+    assert_equal 0.0, player.velocity.z
+  end
+
+  def test_water_jump_move_forces_horizontal_velocity_from_movedir
+    player = Quake::Physics::Player.new(position: Vec3::ORIGIN)
+    player.water_jump = true
+    player.water_jump_movedir = Vec3.new(50.0, 10.0, 0.0)
+    player.water_jump_time = 1.0
+    player.water_level = 2
+    player.velocity = Vec3.new(-5.0, -5.0, 100.0)
+
+    player.send(:water_jump_move)
+
+    # SV_WaterJump: velocity x/y come from movedir every frame
+    assert_equal Vec3.new(50.0, 10.0, 100.0), player.velocity
+    assert player.water_jump
+  end
+
+  def test_water_jump_move_clears_flag_once_out_of_water
+    player = Quake::Physics::Player.new(position: Vec3::ORIGIN)
+    player.water_jump = true
+    player.water_jump_movedir = Vec3.new(50.0, 10.0, 0.0)
+    player.water_jump_time = 1.0
+    player.water_level = 0
+    player.velocity = Vec3.new(0.0, 0.0, 100.0)
+
+    player.send(:water_jump_move)
+
+    refute player.water_jump
+    assert_equal 0.0, player.water_jump_time
+    # C still forces x/y on the clearing frame
+    assert_equal Vec3.new(50.0, 10.0, 100.0), player.velocity
+  end
+
+  def test_water_jump_move_clears_flag_after_safety_time
+    player = Quake::Physics::Player.new(position: Vec3::ORIGIN)
+    player.water_jump = true
+    player.water_jump_movedir = Vec3.new(50.0, 10.0, 0.0)
+    player.water_jump_time = -0.01
+    player.water_level = 2
+
+    player.send(:water_jump_move)
+
+    refute player.water_jump
+  end
+
+  def test_ground_wish_velocity_scales_forward_by_third_of_pitch
+    player = Quake::Physics::Player.new(position: Vec3::ORIGIN)
+    player.send(:rotate, 0, 0) # consume ignored mouse deltas
+    player.send(:rotate, 0, 0)
+    player.instance_variable_set(:@pitch, 60.0)
+
+    wish_dir, wish_speed = player.send(:compute_wish_velocity, { SDL::SCANCODE_W => true })
+
+    # SV_AirMove: AngleVectors with pitch = -v_angle/3, wishvel z zeroed;
+    # forward wishspeed scales by cos(60/3 degrees)
+    assert_in_delta 1.0, wish_dir.x
+    assert_in_delta 0.0, wish_dir.y
+    assert_in_delta 200.0 * ::Math.cos(20.0 * ::Math::PI / 180.0), wish_speed
   end
 end

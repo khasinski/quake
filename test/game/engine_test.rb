@@ -490,6 +490,114 @@ class EngineTest < Minitest::Test
     assert_equal 50.0, engine.instance_variable_get(:@bonus_cshift_percent)
   end
 
+  def test_item_pickup_feedback_sprints_quake_message_to_notify_lines
+    engine = Quake::Game::Engine.allocate
+    engine.game_time = 1.0
+    item = Quake::Entity.new("classname" => "item_armor1", "origin" => "0 0 0")
+    engine.instance_variable_set(:@sound_events, FakeSoundEvents.new)
+    engine.instance_variable_set(:@player_state, Quake::Game::PlayerState.new)
+
+    engine.send(:process_item_pickup_feedback,
+                { entity: item, type: :armor, sound: "items/armor1.wav", message: "You got armor" })
+
+    assert_equal ["You got armor"], engine.send(:hud_stats)[:notify_lines]
+  end
+
+  def test_sprint_notify_lines_expire_after_quake_con_notifytime
+    engine = Quake::Game::Engine.allocate
+    engine.game_time = 10.0
+
+    engine.sprint("You got the nailgun")
+
+    assert_equal ["You got the nailgun"], engine.send(:hud_stats)[:notify_lines]
+
+    engine.game_time = 12.99
+    assert_equal ["You got the nailgun"], engine.send(:hud_stats)[:notify_lines]
+
+    engine.game_time = 13.0
+    assert_empty engine.send(:hud_stats)[:notify_lines]
+  end
+
+  def test_sprint_keeps_only_last_four_notify_lines_like_quake_console
+    engine = Quake::Game::Engine.allocate
+    engine.game_time = 0.0
+
+    %w[one two three four five].each { |line| engine.sprint(line) }
+
+    assert_equal %w[two three four five], engine.send(:hud_stats)[:notify_lines]
+  end
+
+  def test_sprint_splits_multiline_messages_into_notify_lines
+    engine = Quake::Game::Engine.allocate
+    engine.game_time = 0.0
+
+    engine.sprint("You receive 25 health\n")
+
+    assert_equal ["You receive 25 health"], engine.send(:hud_stats)[:notify_lines]
+  end
+
+  def test_centerprint_latches_from_player_state_and_expires_after_scr_centertime
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.game_time = 5.0
+    player_state.centerprint = "You got the rune!"
+
+    engine.send(:update_screen_messages)
+
+    assert_nil player_state.centerprint
+    assert_equal "You got the rune!", engine.send(:hud_stats)[:centerprint]
+
+    engine.game_time = 6.99
+    assert_equal "You got the rune!", engine.send(:hud_stats)[:centerprint]
+
+    engine.game_time = 7.0
+    assert_nil engine.send(:hud_stats)[:centerprint]
+  end
+
+  def test_resetting_centerprint_refreshes_quake_scr_centertime
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.game_time = 5.0
+    player_state.centerprint = "Find the switch"
+    engine.send(:update_screen_messages)
+
+    engine.game_time = 6.5
+    player_state.centerprint = "Find the switch"
+    engine.send(:update_screen_messages)
+
+    engine.game_time = 8.4
+    assert_equal "Find the switch", engine.send(:hud_stats)[:centerprint]
+  end
+
+  def test_powerup_expiring_warning_sprints_quake_wearing_off_message
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.add_powerup(:quad, game_time: 0.0)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, FakeSoundEvents.new)
+    engine.game_time = 27.5
+
+    engine.send(:check_powerup_warnings)
+
+    assert_includes engine.send(:hud_stats)[:notify_lines], "Quad Damage is wearing off"
+  end
+
+  def test_deathmatch_four_powerup_warning_uses_quake_octapower_message
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.add_powerup(:quad, game_time: 0.0)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, FakeSoundEvents.new)
+    engine.deathmatch = 4
+    engine.game_time = 27.5
+
+    engine.send(:check_powerup_warnings)
+
+    assert_includes engine.send(:hud_stats)[:notify_lines], "OctaPower is wearing off"
+  end
+
   def test_quake_bonus_flash_cshift_decays_at_view_palette_rate
     engine = Quake::Game::Engine.allocate
     engine.instance_variable_set(:@bonus_cshift_percent, 50.0)
@@ -619,8 +727,19 @@ class EngineTest < Minitest::Test
     assert_same test_start, engine.send(:select_spawn_point)
   end
 
-  def test_select_spawn_point_uses_quake_deathmatch_spots_before_normal_start
+  def test_select_spawn_point_ignores_deathmatch_spots_in_single_player
     engine = Quake::Game::Engine.allocate
+    start = Quake::Entity.new("classname" => "info_player_start", "origin" => "10 0 0")
+    dm = Quake::Entity.new("classname" => "info_player_deathmatch", "origin" => "20 0 0")
+    engine.instance_variable_set(:@deathmatch, 0)
+    engine.instance_variable_set(:@entities, [dm, start])
+
+    assert_same start, engine.send(:select_spawn_point)
+  end
+
+  def test_select_spawn_point_uses_quake_deathmatch_spots_in_deathmatch_mode
+    engine = Quake::Game::Engine.allocate
+    engine.instance_variable_set(:@deathmatch, 1)
     start = Quake::Entity.new("classname" => "info_player_start", "origin" => "10 0 0")
     first = Quake::Entity.new("classname" => "info_player_deathmatch", "origin" => "20 0 0")
     second = Quake::Entity.new("classname" => "info_player_deathmatch", "origin" => "30 0 0")
@@ -633,6 +752,7 @@ class EngineTest < Minitest::Test
 
   def test_select_spawn_point_skips_occupied_quake_deathmatch_spots
     engine = Quake::Game::Engine.allocate
+    engine.instance_variable_set(:@deathmatch, 1)
     occupied = Quake::Entity.new("classname" => "info_player_deathmatch", "origin" => "20 0 0")
     open = Quake::Entity.new("classname" => "info_player_deathmatch", "origin" => "200 0 0")
     player = Quake::Entity.new("classname" => "player", "origin" => "50 0 0")
@@ -645,6 +765,7 @@ class EngineTest < Minitest::Test
 
   def test_select_spawn_point_falls_back_to_random_quake_deathmatch_spot_when_all_occupied
     engine = Quake::Game::Engine.allocate
+    engine.instance_variable_set(:@deathmatch, 1)
     first = Quake::Entity.new("classname" => "info_player_deathmatch", "origin" => "20 0 0")
     second = Quake::Entity.new("classname" => "info_player_deathmatch", "origin" => "200 0 0")
     first_player = Quake::Entity.new("classname" => "player", "origin" => "50 0 0")
@@ -2753,7 +2874,7 @@ class EngineTest < Minitest::Test
     assert_equal 95, engine.player_state.health
   end
 
-  def test_trigger_hurt_retouch_delay_uses_quake_absolute_time
+  def test_trigger_hurt_rearms_after_one_second_like_quake_hurt_touch
     engine = Quake::Game::Engine.allocate
     engine.game_time = 3.25
     engine.instance_variable_set(:@player_state, Quake::Game::PlayerState.new)
@@ -2764,7 +2885,9 @@ class EngineTest < Minitest::Test
 
     engine.send(:hurt_trigger, trigger)
 
-    assert_in_delta 4.25, trigger.think_time
+    # update_trigger_cooldown counts think_time down as a duration, so the
+    # QC "nextthink = time + 1" becomes a 1-second delay, not a timestamp
+    assert_in_delta 1.0, trigger.think_time
   end
 
   def test_trigger_hurt_adds_quake_direct_damage_momentum
@@ -2987,12 +3110,32 @@ class EngineTest < Minitest::Test
     assert_in_delta ::Math.sin(0.5) * 0.1, camera.roll, 0.0001
   end
 
-  def test_sync_camera_drifts_pitch_toward_quake_idealpitch
+  def test_drift_view_pitch_drifts_toward_quake_idealpitch
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player.on_ground = true
+    player.instance_variable_set(:@pitch, 20.0)
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@view_idealpitch, 0.0)
+    engine.instance_variable_set(:@view_pitch_velocity, 500.0)
+    engine.instance_variable_set(:@view_pitch_nodrift, false)
+    engine.instance_variable_set(:@view_frame_dt, 0.02)
+
+    engine.send(:drift_view_pitch)
+
+    assert_in_delta 10.0, player.pitch, 0.0001
+    assert_in_delta 510.0, engine.instance_variable_get(:@view_pitch_velocity), 0.0001
+  end
+
+  def test_sync_camera_stops_pitch_drift_like_quake_mouse_look
+    # With +mlook Quake calls V_StopPitchDrift every frame, so the view
+    # never auto-centers; mouse look is always active in this port.
     engine = Quake::Game::Engine.allocate
     player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
     player.on_ground = true
     player.instance_variable_set(:@pitch, 20.0)
     camera = Quake::Camera.new
+    engine.game_time = 1.0
     engine.instance_variable_set(:@player, player)
     engine.instance_variable_set(:@player_state, Quake::Game::PlayerState.new)
     engine.instance_variable_set(:@camera, camera)
@@ -3003,29 +3146,24 @@ class EngineTest < Minitest::Test
 
     engine.send(:sync_camera)
 
-    assert_in_delta 10.0, player.pitch, 0.0001
-    assert_in_delta 10.0, camera.pitch, 0.0001
-    assert_in_delta 510.0, engine.instance_variable_get(:@view_pitch_velocity), 0.0001
+    assert_in_delta 20.0, player.pitch, 0.0001
+    assert_equal true, engine.instance_variable_get(:@view_pitch_nodrift)
   end
 
-  def test_sync_camera_clamps_quake_pitch_drift_at_idealpitch
+  def test_drift_view_pitch_clamps_at_quake_idealpitch
     engine = Quake::Game::Engine.allocate
     player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
     player.on_ground = true
     player.instance_variable_set(:@pitch, 3.0)
-    camera = Quake::Camera.new
     engine.instance_variable_set(:@player, player)
-    engine.instance_variable_set(:@player_state, Quake::Game::PlayerState.new)
-    engine.instance_variable_set(:@camera, camera)
     engine.instance_variable_set(:@view_idealpitch, 0.0)
     engine.instance_variable_set(:@view_pitch_velocity, 500.0)
     engine.instance_variable_set(:@view_pitch_nodrift, false)
     engine.instance_variable_set(:@view_frame_dt, 0.02)
 
-    engine.send(:sync_camera)
+    engine.send(:drift_view_pitch)
 
     assert_equal 0.0, player.pitch
-    assert_equal 0.0, camera.pitch
     assert_equal 0.0, engine.instance_variable_get(:@view_pitch_velocity)
   end
 
@@ -5453,10 +5591,12 @@ class EngineTest < Minitest::Test
     def render(camera, _aspect_ratio, time: 0.0)
       @camera_pitches << camera.pitch
     end
+
+    def render_water(alpha: 1.0); end
   end
 
   class FakeBrushRenderer
-    def render(_entities, view_origin: nil, time: 0.0); end
+    def render(_entities, view_origin: nil, time: 0.0, frustum: nil); end
   end
 
   class FakeItemPickups
@@ -5472,6 +5612,10 @@ class EngineTest < Minitest::Test
 
     def initialize
       @calls = []
+    end
+
+    def random_sync?
+      false
     end
 
     def render(**kwargs)
@@ -5523,7 +5667,7 @@ class EngineTest < Minitest::Test
       @log = log
     end
 
-    def render(_player_state, time: nil)
+    def render(_player_state, time: nil, stats: nil)
       @log << :hud
     end
   end

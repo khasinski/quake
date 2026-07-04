@@ -7,8 +7,8 @@ module Quake
   module Renderer
     # Renders Quake sky using the two-layer scrolling technique.
     # Sky textures are 256x128, split into:
-    #   - Left half (128x128): solid background layer
-    #   - Right half (128x128): alpha foreground layer (index 0 = transparent)
+    #   - Right half (128x128): solid background layer
+    #   - Left half (128x128): alpha foreground layer (index 0 = transparent)
     class GLSky
       include GLWarpSubdivision
 
@@ -124,32 +124,85 @@ module Quake
           alpha_pixels << miptex.pixels[src_offset, half_w]
         end
 
-        transparent_rgb = average_rgb(solid_pixels)
         @solid_tex = upload_texture(solid_pixels, half_w, h, transparent: false)
-        @alpha_tex = upload_texture(alpha_pixels, half_w, h, transparent: true, transparent_rgb: transparent_rgb)
+        @alpha_tex = upload_texture(alpha_pixels, half_w, h, transparent: true)
       end
 
-      def average_rgb(pixels)
-        r = g = b = 0
-        pixels.each_byte do |idx|
-          pr, pg, pb = @palette.rgb(idx)
-          r += pr
-          g += pg
-          b += pb
+      # Ruby port of tyrquake's QPic32_AlphaFix (qpic.c). Gives each fully
+      # transparent texel the average RGB of its non-transparent neighbours
+      # (wrapping around at the texture edges) to avoid wrong-colored fringes
+      # from GL_LINEAR blending. Alpha stays 0; texels with no non-transparent
+      # neighbours keep RGB 0.
+      def alpha_fix(rgba, width, height)
+        height.times do |y|
+          width.times do |x|
+            current = y * width + x
+
+            # Only modify completely transparent texels
+            next unless rgba.getbyte(current * 4 + 3) == 0
+
+            # Neighbour texel indexes are left to right:
+            #   0 1 2
+            #   3 * 4
+            #   5 6 7
+            neighbours = [
+              current - width - 1, current - width, current - width + 1,
+              current - 1, current + 1,
+              current + width - 1, current + width, current + width + 1
+            ]
+
+            # Handle edge cases (wrap around)
+            if x == 0
+              neighbours[0] += width
+              neighbours[3] += width
+              neighbours[5] += width
+            elsif x == width - 1
+              neighbours[2] -= width
+              neighbours[4] -= width
+              neighbours[7] -= width
+            end
+            if y == 0
+              neighbours[0] += width * height
+              neighbours[1] += width * height
+              neighbours[2] += width * height
+            elsif y == height - 1
+              neighbours[5] -= width * height
+              neighbours[6] -= width * height
+              neighbours[7] -= width * height
+            end
+
+            # Find the average colour of non-transparent neighbours
+            r = g = b = count = 0
+            neighbours.each do |n|
+              next if rgba.getbyte(n * 4 + 3) == 0
+
+              r += rgba.getbyte(n * 4)
+              g += rgba.getbyte(n * 4 + 1)
+              b += rgba.getbyte(n * 4 + 2)
+              count += 1
+            end
+
+            # Skip if no non-transparent neighbours
+            next if count == 0
+
+            rgba.setbyte(current * 4, r / count)
+            rgba.setbyte(current * 4 + 1, g / count)
+            rgba.setbyte(current * 4 + 2, b / count)
+          end
         end
-
-        count = pixels.bytesize
-        [r / count, g / count, b / count]
       end
 
-      def upload_texture(pixels, width, height, transparent:, transparent_rgb: nil)
+      def upload_texture(pixels, width, height, transparent:)
         rgba = String.new(capacity: width * height * 4)
         pixels.each_byte do |idx|
-          is_transparent = transparent && idx == 0
-          r, g, b = is_transparent ? transparent_rgb : @palette.rgb(idx)
-          a = is_transparent ? 0 : 255
-          rgba << r << g << b << a
+          if transparent && idx == 0
+            rgba << 0 << 0 << 0 << 0
+          else
+            r, g, b = @palette.rgb(idx)
+            rgba << r << g << b << 255
+          end
         end
+        alpha_fix(rgba, width, height) if transparent
 
         buf = "\0" * 4
         GL.GenTextures(1, buf)

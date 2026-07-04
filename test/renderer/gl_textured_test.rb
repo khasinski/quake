@@ -4,7 +4,7 @@ require_relative "../test_helper"
 require_relative "../../lib/quake/renderer/gl_textured"
 
 class GLTexturedTest < Minitest::Test
-  def test_render_uses_glquake_default_opaque_water_alpha
+  def test_render_defers_water_to_render_water_with_glquake_default_alpha
     renderer = Quake::Renderer::GLTextured.allocate
     water = FakeWater.new
     renderer.instance_variable_set(:@water, water)
@@ -20,6 +20,10 @@ class GLTexturedTest < Minitest::Test
       Color3f: ->(_r, _g, _b) {}
     ) do
       renderer.render(FakeCamera.new, 1.0)
+      # Water is drawn late (R_DrawWaterSurfaces), not in the world pass
+      assert_equal [], water.alphas
+
+      renderer.render_water
     end
 
     assert_equal [1.0], water.alphas
@@ -67,10 +71,10 @@ class GLTexturedTest < Minitest::Test
 
     assert_includes calls, [:blend_func, GL::SRC_ALPHA, GL::ONE_MINUS_SRC_ALPHA]
     assert_includes calls, [:depth_mask, GL::FALSE]
-    assert_includes calls, [:depth_func, GL::LEQUAL]
+    # depth func stays at the global GL_LEQUAL (set once in Window)
+    refute_includes calls, [:depth_func, GL::LESS]
     assert_includes calls, [:bind_texture, 99]
     assert_includes calls, [:depth_mask, GL::TRUE]
-    assert_includes calls, [:depth_func, GL::LESS]
   end
 
   def test_texture_pass_uses_quake_animation_time
@@ -130,6 +134,10 @@ class GLTexturedTest < Minitest::Test
 
     def initialize
       @bound = []
+    end
+
+    def fence?(_miptex_index)
+      false
     end
 
     def bind(miptex_index, time: 0.0, alternate: false)

@@ -5,6 +5,7 @@ module Quake
     # Manages brush entity behavior: doors, platforms, buttons, triggers.
     # Each entity has a state machine and moves between positions.
     class BrushEntities
+      BUTTON_TOUCH_RADIUS = 40.0
       # Entity states
       STATE_IDLE     = :idle
       STATE_OPENING  = :opening
@@ -83,9 +84,11 @@ module Quake
       # position snapped to the platform's top surface (so on_ground stays
       # true and the player rides smoothly). Returns nil if not on a
       # moving platform.
+      VERTICAL_RIDER_CLASSNAMES = %w[func_plat plat func_door door].freeze
+
       def snap_to_platform(player_pos)
         @brush_entities.each do |ent|
-          next unless ent.classname == "func_plat" || ent.classname == "plat"
+          next unless VERTICAL_RIDER_CLASSNAMES.include?(ent.classname)
           model = @level.models[ent.model_index]
           next unless model
 
@@ -93,21 +96,25 @@ module Quake
           next unless prev
 
           ent_delta_z = ent.position.z - prev.z
+          # Doors join the rider check only while actually moving
+          # vertically (elevators like e1m1's t1 are vertical func_doors --
+          # SV_PushMove carries riders for every pusher, not just plats).
+          next if ent.classname.include?("door") && ent_delta_z.zero?
 
           # Use the OLD platform position for the on_top check, since
           # player_pos hasn't been updated for this frame's movement yet.
+          # The player origin rides 24 above the surface (hull mins.z -24).
           old_top_z = prev.z + model.maxs.z
-          next unless player_pos.z >= old_top_z - 8 && player_pos.z <= old_top_z + 24
+          next unless player_pos.z >= old_top_z + 16 && player_pos.z <= old_top_z + 48
           next unless player_pos.x >= ent.position.x + model.mins.x &&
                       player_pos.x <= ent.position.x + model.maxs.x &&
                       player_pos.y >= ent.position.y + model.mins.y &&
                       player_pos.y <= ent.position.y + model.maxs.y
 
-          # Snap to the new platform top surface, slightly above so the
-          # trace-down ground check can detect it cleanly (avoid epsilon
-          # edge case at exact plane boundary).
-          new_top_z = ent.position.z + model.maxs.z + 0.5
-          return Math::Vec3.new(player_pos.x, player_pos.y, new_top_z)
+          # Snap the origin to 24 above the new top surface (feet slightly
+          # above it so the trace-down ground check detects it cleanly).
+          new_top_z = ent.position.z + model.maxs.z
+          return Math::Vec3.new(player_pos.x, player_pos.y, new_top_z + 24.5)
         end
         nil
       end
@@ -931,7 +938,11 @@ module Quake
       def update_button(ent, dt, player_pos, player_state = nil)
         case ent.state
         when STATE_IDLE, STATE_CLOSED
-          touched = !shootable_button?(ent) && near_entity?(ent, player_pos, 64.0)
+          # button_touch fires on brush contact. The expansion is wider than
+          # the 16-unit player half-width because this port's wall collision
+          # can hold the player a bit off flush surfaces; still much tighter
+          # than a center-distance sphere.
+          touched = !shootable_button?(ent) && door_model_touch?(ent, player_pos, player_radius: BUTTON_TOUCH_RADIUS)
           if touched || ent.instance_variable_get(:@triggered)
             ent.instance_variable_set(:@button_activator, player_state) if touched && player_state
             fire_button(ent)
@@ -952,7 +963,9 @@ module Quake
           end
         when STATE_OPEN
           ent.think_time -= dt
-          if ent.think_time <= 0 && ent.wait >= 0
+          # QC button_wait schedules the return even for wait -1 (the time is
+          # already in the past), so such buttons pop back out immediately
+          if ent.think_time <= 0
             ent.state = STATE_CLOSING
             ent.frame = 0
             if shootable_button?(ent)
@@ -961,7 +974,7 @@ module Quake
             end
           end
         when STATE_CLOSING
-          if !shootable_button?(ent) && near_entity?(ent, player_pos, 64.0)
+          if !shootable_button?(ent) && door_model_touch?(ent, player_pos, player_radius: BUTTON_TOUCH_RADIUS)
             ent.instance_variable_set(:@button_activator, player_state) if player_state
             fire_button(ent)
             ent.instance_variable_set(:@move_fraction, 0.0)
@@ -1160,7 +1173,7 @@ module Quake
         # Tolerance: -8 to +24 units above the surface (player feet within
         # one stair step of the platform top).
         top_z = ent.position.z + model.maxs.z
-        player_pos.z >= top_z - 8 && player_pos.z <= top_z + 24 &&
+        player_pos.z >= top_z + 16 && player_pos.z <= top_z + 48 &&
           player_pos.x >= ent.position.x + model.mins.x &&
           player_pos.x <= ent.position.x + model.maxs.x &&
           player_pos.y >= ent.position.y + model.mins.y &&
@@ -1223,6 +1236,9 @@ module Quake
 
       def door_blocked(ent, player_pos, player_state)
         return unless player_state&.alive?
+        # A player standing on top rides the pusher (SV_PushMove), same as
+        # for plats -- vertical doors are Quake's elevators.
+        return if riding_on_top?(ent, player_pos)
         return unless player_blocking_brush?(ent, player_pos)
 
         damage = (ent["dmg"] || "2").to_f
@@ -1237,6 +1253,10 @@ module Quake
 
       def platform_blocked(ent, player_pos, player_state)
         return unless player_state&.alive?
+        # A player standing on top is a rider carried with the pusher
+        # (SV_PushMove), not a blocker. player_pos is pre-carry here, so
+        # judge "on top" against the platform's pre-move position.
+        return if riding_on_top?(ent, player_pos)
         return unless player_blocking_brush?(ent, player_pos)
 
         player_state.deathtype = "squish" if player_state.respond_to?(:deathtype=)
@@ -1244,6 +1264,21 @@ module Quake
         ent.state = ent.state == STATE_CLOSING ? STATE_OPENING : STATE_CLOSING
         play_brush_noise(ent, :@noise)
         ent.instance_variable_set(:@move_fraction, 0.0)
+      end
+
+      def riding_on_top?(ent, player_pos)
+        model = @level.models[ent.model_index]
+        return false unless model
+
+        prev = ent.instance_variable_get(:@prev_pos) || ent.position
+        old_top_z = prev.z + model.maxs.z
+        # Rider origins sit ~24 above the surface; a player squeezed from
+        # the side has an origin below the top
+        player_pos.z >= old_top_z + 16 &&
+          player_pos.x >= ent.position.x + model.mins.x &&
+          player_pos.x <= ent.position.x + model.maxs.x &&
+          player_pos.y >= ent.position.y + model.mins.y &&
+          player_pos.y <= ent.position.y + model.maxs.y
       end
 
       def train_blocked(ent, player_pos, player_state)

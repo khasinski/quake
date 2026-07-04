@@ -347,7 +347,10 @@ class WeaponDamageTest < Minitest::Test
       engine.send(:setup_misc_entities)
     end
 
-    assert_equal Vec3.new(10.0, 20.0, 12.0), box.position
+    # The stubbed trace endpoint is in hull space; the final position is
+    # shifted back by the hull-alignment offset (clip_mins - ent mins),
+    # (-16, -16, -24) for the explobox's 0-based bounds
+    assert_equal Vec3.new(-6.0, 4.0, -12.0), box.position
     assert_equal Quake::Game::Engine::FL_ONGROUND, box.flags & Quake::Game::Engine::FL_ONGROUND
     refute box.removed?
   end
@@ -1453,7 +1456,7 @@ class WeaponDamageTest < Minitest::Test
     assert_in_delta 10.0, projectile.position.x
   end
 
-  def test_spike_projectile_voids_after_touching_quake_solid_trigger
+  def test_spike_projectile_passes_through_quake_solid_trigger
     engine = build_engine
     trigger = Quake::Entity.new(
       "classname" => "trigger_once",
@@ -1471,19 +1474,13 @@ class WeaponDamageTest < Minitest::Test
     engine.send(:fire_spike, spike_event(:nailgun))
     engine.send(:update_projectiles, 0.1)
 
+    # spike_touch returns on SOLID_TRIGGER; the nail keeps its trajectory
+    # and hits whatever is behind the trigger field
     assert_equal 10.0, trigger.health
-    assert_equal 30.0, target.health
-    projectile = engine.instance_variable_get(:@projectiles).first
-    assert_equal :spike, projectile.kind
-    assert projectile.voided
-
-    engine.send(:update_projectiles, 0.1)
-
-    assert_equal 30.0, target.health
-    refute_empty engine.instance_variable_get(:@projectiles)
+    assert_equal 21.0, target.health
   end
 
-  def test_spike_projectile_voids_on_solid_trigger_without_health_like_quake
+  def test_spike_projectile_ignores_solid_trigger_without_health_like_quake
     engine = build_engine
     trigger = Quake::Entity.new(
       "classname" => "trigger_once",
@@ -1500,10 +1497,8 @@ class WeaponDamageTest < Minitest::Test
     engine.send(:fire_spike, spike_event(:nailgun))
     engine.send(:update_projectiles, 0.1)
 
-    assert_equal 30.0, target.health
-    projectile = engine.instance_variable_get(:@projectiles).first
-    assert projectile.voided
-    assert_in_delta 24.0, projectile.position.x
+    assert_equal 21.0, target.health
+    assert_empty engine.instance_variable_get(:@projectiles)
   end
 
   def test_spike_projectile_expires_after_quake_lifetime_without_damage
@@ -1829,7 +1824,7 @@ class WeaponDamageTest < Minitest::Test
     assert_equal ["enforcer/enfstop.wav"], sound_events.weapon_sounds
   end
 
-  def test_laser_projectile_removes_on_solid_trigger_touch_like_quake
+  def test_laser_projectile_passes_through_quake_solid_trigger
     engine = build_engine
     particles = FakeParticles.new
     trigger = Quake::Entity.new(
@@ -1860,10 +1855,12 @@ class WeaponDamageTest < Minitest::Test
 
     engine.send(:update_projectiles, 0.1)
 
-    assert_empty engine.instance_variable_get(:@projectiles)
-    assert_equal 1, particles.gunshots.size
-    assert_vec3_in_delta Vec3.new(16.0, 0.0, 0.0), particles.gunshots.first.fetch(:position)
-    assert_equal 5, particles.gunshots.first.fetch(:count)
+    # SOLID_TRIGGER entities never block missiles; the pickup/trigger's own
+    # touch fires instead (and ignores non-players), so the laser flies on
+    projectile = engine.instance_variable_get(:@projectiles).first
+    refute_nil projectile
+    assert_in_delta 60.0, projectile.position.x
+    assert_empty particles.gunshots
   end
 
   def test_trap_shooter_fires_after_quake_wait_and_repeats
@@ -2135,7 +2132,7 @@ class WeaponDamageTest < Minitest::Test
     assert_empty engine.instance_variable_get(:@projectiles)
   end
 
-  def test_fireball_projectile_removes_on_solid_trigger_touch_like_quake
+  def test_fireball_projectile_passes_through_quake_solid_trigger
     engine = build_engine
     trigger = Quake::Entity.new(
       "classname" => "trigger_once",
@@ -2164,7 +2161,9 @@ class WeaponDamageTest < Minitest::Test
 
     engine.send(:update_projectiles, 0.1)
 
-    assert_empty engine.instance_variable_get(:@projectiles)
+    projectile = engine.instance_variable_get(:@projectiles).first
+    refute_nil projectile
+    assert_in_delta 60.0, projectile.position.x
     refute trigger.removed?
   end
 
@@ -3649,7 +3648,10 @@ class WeaponDamageTest < Minitest::Test
   def open_level
     plane = Quake::Bsp::Plane.new(normal: Vec3.new(1.0, 0.0, 0.0), dist: 10_000.0, type: 0)
     clipnode = Quake::Bsp::ClipNode.new(plane_index: 0, children: [-1, -1])
-    level_with(planes: [plane], clipnodes: [clipnode])
+    # Render-node mirror for point (hull 0) traces: empty leaf on both sides
+    node = node_with_children([~0, ~0])
+    empty_leaf = leaf_with_contents(Quake::Physics::CONTENTS_EMPTY)
+    level_with(planes: [plane], clipnodes: [clipnode], nodes: [node], leafs: [empty_leaf])
   end
 
   def open_level_with_trigger_model
@@ -3669,23 +3671,31 @@ class WeaponDamageTest < Minitest::Test
   def blocked_level
     plane = Quake::Bsp::Plane.new(normal: Vec3.new(1.0, 0.0, 0.0), dist: 50.0, type: 0)
     clipnode = Quake::Bsp::ClipNode.new(plane_index: 0, children: [-2, -1])
-    level_with(planes: [plane], clipnodes: [clipnode])
+    # Render-node mirror for point (hull 0) traces: solid front, empty back
+    node = node_with_children([~0, ~1])
+    solid_leaf = leaf_with_contents(Quake::Physics::CONTENTS_SOLID)
+    empty_leaf = leaf_with_contents(Quake::Physics::CONTENTS_EMPTY)
+    level_with(planes: [plane], clipnodes: [clipnode], nodes: [node], leafs: [solid_leaf, empty_leaf])
   end
 
   def sky_blocked_level
     plane = Quake::Bsp::Plane.new(normal: Vec3.new(1.0, 0.0, 0.0), dist: 50.0, type: 0)
     clipnode = Quake::Bsp::ClipNode.new(plane_index: 0, children: [-2, -1])
-    node = Quake::Bsp::Node.new(
+    node = node_with_children([~0, ~1])
+    solid_leaf = leaf_with_contents(Quake::Physics::CONTENTS_SOLID)
+    sky_leaf = leaf_with_contents(Quake::Physics::CONTENTS_SKY)
+    level_with(planes: [plane], clipnodes: [clipnode], nodes: [node], leafs: [solid_leaf, sky_leaf])
+  end
+
+  def node_with_children(children)
+    Quake::Bsp::Node.new(
       plane_index: 0,
-      children: [~0, ~1],
+      children: children,
       mins: Vec3::ORIGIN,
       maxs: Vec3::ORIGIN,
       first_face: 0,
       num_faces: 0
     )
-    solid_leaf = leaf_with_contents(Quake::Physics::CONTENTS_SOLID)
-    sky_leaf = leaf_with_contents(Quake::Physics::CONTENTS_SKY)
-    level_with(planes: [plane], clipnodes: [clipnode], nodes: [node], leafs: [solid_leaf, sky_leaf])
   end
 
   def leaf_with_contents(contents)

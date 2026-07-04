@@ -46,13 +46,17 @@ class GLAliasModelTest < Minitest::Test
     assert_equal "pose0", Quake::Renderer::GLAliasModel.resolve_frame_entry(group, time: 0.31).name
   end
 
-  def test_resolves_alias_frame_group_using_glquake_first_interval_only
+  def test_resolves_alias_frame_group_with_cumulative_intervals_like_mod_findinterval
     frames = %w[pose0 pose1 pose2].map do |name|
       Quake::Mdl::Frame.new(name: name, vertices: [], bbox_min: nil, bbox_max: nil)
     end
-    group = Quake::Mdl::FrameGroup.new(frames: frames, intervals: [0.1, 9.0, 9.0])
+    group = Quake::Mdl::FrameGroup.new(frames: frames, intervals: [0.1, 0.5, 9.0])
 
-    assert_equal "pose2", Quake::Renderer::GLAliasModel.resolve_frame_entry(group, time: 0.29).name
+    # Non-uniform poses: pose0 holds 0.1s, pose1 holds until 0.5s
+    assert_equal "pose0", Quake::Renderer::GLAliasModel.resolve_frame_entry(group, time: 0.09).name
+    assert_equal "pose1", Quake::Renderer::GLAliasModel.resolve_frame_entry(group, time: 0.29).name
+    assert_equal "pose2", Quake::Renderer::GLAliasModel.resolve_frame_entry(group, time: 0.51).name
+    assert_equal "pose0", Quake::Renderer::GLAliasModel.resolve_frame_entry(group, time: 9.05).name
   end
 
   def test_resolves_invalid_alias_frame_index_like_glquake
@@ -72,11 +76,19 @@ class GLAliasModelTest < Minitest::Test
     assert_equal 0, Quake::Renderer::GLAliasModel.resolve_skin_variant_index(1, time: 12.0)
   end
 
-  def test_resolves_more_than_four_alias_skin_variants_like_glquake_slots
-    assert_equal 4, Quake::Renderer::GLAliasModel.resolve_skin_variant_index(5, time: 0.0)
+  def test_resolves_more_than_four_alias_skin_variants_without_intervals
+    assert_equal 0, Quake::Renderer::GLAliasModel.resolve_skin_variant_index(5, time: 0.0)
     assert_equal 1, Quake::Renderer::GLAliasModel.resolve_skin_variant_index(5, time: 0.1)
     assert_equal 2, Quake::Renderer::GLAliasModel.resolve_skin_variant_index(5, time: 0.2)
     assert_equal 3, Quake::Renderer::GLAliasModel.resolve_skin_variant_index(5, time: 0.3)
+  end
+
+  def test_resolves_skin_variant_with_intervals_like_mod_findinterval
+    intervals = [0.2, 1.0]
+
+    assert_equal 0, Quake::Renderer::GLAliasModel.resolve_skin_variant_index(2, time: 0.1, intervals: intervals)
+    assert_equal 1, Quake::Renderer::GLAliasModel.resolve_skin_variant_index(2, time: 0.5, intervals: intervals)
+    assert_equal 0, Quake::Renderer::GLAliasModel.resolve_skin_variant_index(2, time: 1.1, intervals: intervals)
   end
 
   def test_resolves_invalid_alias_skin_index_like_quake

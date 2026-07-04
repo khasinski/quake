@@ -83,6 +83,54 @@ module Quake
       }.freeze
       SUB_REGEN_SOUND = "items/itembk2.wav"
 
+      # QuakeC items.qc netnames used by the "You got the ..." sprints.
+      WEAPON_NETNAMES = {
+        super_shotgun: "Double-barrelled Shotgun",
+        nailgun: "nailgun",
+        super_nailgun: "Super Nailgun",
+        grenade_launcher: "Grenade Launcher",
+        rocket_launcher: "Rocket Launcher",
+        lightning_gun: "Thunderbolt"
+      }.freeze
+
+      AMMO_NETNAMES = {
+        shells: "shells",
+        nails: "nails",
+        rockets: "rockets",
+        cells: "cells"
+      }.freeze
+
+      # Legacy item_weapon boxes use "spikes" for nails (items.qc).
+      LEGACY_AMMO_NETNAMES = {
+        shells: "shells",
+        nails: "spikes",
+        rockets: "rockets"
+      }.freeze
+
+      POWERUP_NETNAMES = {
+        quad: "Quad Damage",
+        pentagram: "Pentagram of Protection",
+        ring: "Ring of Shadows",
+        biosuit: "Biosuit"
+      }.freeze
+
+      KEY_NETNAMES = {
+        silver: "silver key",
+        gold: "gold key"
+      }.freeze
+
+      # items.qc BackpackTouch netnames (set in DropBackpack spawns).
+      BACKPACK_WEAPON_NETNAMES = {
+        axe: "Axe",
+        shotgun: "Shotgun",
+        super_shotgun: "Double-barrelled Shotgun",
+        nailgun: "Nailgun",
+        super_nailgun: "Super Nailgun",
+        grenade_launcher: "Grenade Launcher",
+        rocket_launcher: "Rocket Launcher",
+        lightning_gun: "Thunderbolt"
+      }.freeze
+
       def initialize(entities, deathmatch: 0)
         @item_entities = entities.select { |e| ITEMS.key?(e.classname) }
         @picked_up = Set.new # entity object_ids that have been collected
@@ -134,6 +182,9 @@ module Quake
           defn = ITEMS[ent.classname]
           next unless defn
 
+          # Built before try_pickup mutates PlayerState (QuakeC prints
+          # from pre-pickup state, e.g. BackpackTouch weapon ownership).
+          message = pickup_message(defn, ent, player_state)
           picked = try_pickup(player_state, defn, ent, game_time: game_time, water_level: water_level)
           if picked
             leaves_item = leave_weapon_pickup?(defn)
@@ -147,7 +198,8 @@ module Quake
               entity: ent,
               sound: pickup_sound(defn, ent),
               extra_sounds: ent.instance_variable_get(:@extra_pickup_sounds),
-              use_targets: !leaves_item
+              use_targets: !leaves_item,
+              message: message
             }
           end
         end
@@ -182,12 +234,18 @@ module Quake
 
       private
 
+      # SV_LinkEdict expands FL_ITEM entities' trigger bounds by 15 units
+      # in x/y so items are easier to grab.
+      FL_ITEM_EXPANSION = Math::Vec3.new(15.0, 15.0, 0.0)
+
       def touches_item?(player_pos, ent)
         mins = ent.instance_variable_get(:@mins)
         maxs = ent.instance_variable_get(:@maxs)
         return radius_touch?(player_pos, ent.position) unless mins && maxs
 
-        boxes_overlap?(player_pos + PLAYER_MINS, player_pos + PLAYER_MAXS, ent.position + mins, ent.position + maxs)
+        boxes_overlap?(player_pos + PLAYER_MINS, player_pos + PLAYER_MAXS,
+                       ent.position + mins - FL_ITEM_EXPANSION,
+                       ent.position + maxs + FL_ITEM_EXPANSION)
       end
 
       def radius_touch?(player_pos, item_pos)
@@ -471,6 +529,59 @@ module Quake
                when 3 then :rockets
                end
         type && { type: type, amount: amount }
+      end
+
+      # QuakeC items.qc pickup sprints ("You receive 25 health",
+      # "You got the nailgun", ...). Sigils use a centerprint instead.
+      def pickup_message(defn, ent, ps)
+        case defn[:type]
+        when :health
+          amount, = health_pickup_fields(defn, ent)
+          "You receive #{amount} health"
+        when :armor
+          "You got armor"
+        when :ammo
+          "You got the #{AMMO_NETNAMES[ammo_type(defn, ent)]}"
+        when :legacy_weapon_ammo
+          ammo = legacy_weapon_ammo(ent)
+          ammo && "You got the #{LEGACY_AMMO_NETNAMES[ammo[:type]]}"
+        when :weapon
+          "You got the #{WEAPON_NETNAMES[defn[:weapon]]}"
+        when :powerup
+          "You got the #{powerup_netname(defn, ent)}"
+        when :key
+          "You got the #{key_netname(defn, ent)}"
+        when :backpack
+          backpack_message(ent, ps)
+        end
+      end
+
+      def powerup_netname(defn, ent)
+        powerup = powerup_type(defn, ent)
+        return "OctaPower" if powerup == :quad && deathmatch_four?
+
+        ent.instance_variable_get(:@netname) || POWERUP_NETNAMES[powerup]
+      end
+
+      def key_netname(defn, ent)
+        ent.instance_variable_get(:@netname) || KEY_NETNAMES[key_type(defn, ent)]
+      end
+
+      # items.qc BackpackTouch: "You get " + optional "the <weapon>" +
+      # comma-separated ammo counts. Deathmatch 4 backpacks just give
+      # health.
+      def backpack_message(ent, ps)
+        return "You get 10 additional health" if deathmatch_four?
+
+        parts = []
+        weapon = backpack_weapon(ent)
+        if weapon && !ps.weapons_owned.include?(weapon)
+          parts << "the #{BACKPACK_WEAPON_NETNAMES[weapon]}"
+        end
+        backpack_ammo(ent).each do |type, amount|
+          parts << "#{amount} #{type}" if amount.positive?
+        end
+        "You get #{parts.join(', ')}"
       end
 
       def pickup_sound(defn, ent)

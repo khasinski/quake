@@ -65,8 +65,11 @@ keys = {}
 running = true
 last_time = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
-puts "Controls: WASD = move, Mouse = look, Space = jump, C = crouch, N = noclip, 1-8/scroll = weapons, ESC = quit"
+puts "Controls: WASD = move, Mouse = look, LMB/Ctrl = fire, Space = jump, C = crouch, N = noclip, 1-8/scroll = weapons, +/- = HUD size, ESC = quit"
 puts "Movement mode: #{noclip ? 'noclip' : 'normal'}"
+
+mouse_attack = false
+key_attack = false
 
 while running
   now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
@@ -106,6 +109,12 @@ while running
              "shot=#{shot}"
       end
 
+      if scancode == SDL::SCANCODE_EQUALS
+        engine.adjust_viewsize(10) # sizeup: less HUD
+      elsif scancode == SDL::SCANCODE_MINUS
+        engine.adjust_viewsize(-10) # sizedown: more HUD
+      end
+
       weapon_slot = case scancode
                     when SDL::SCANCODE_1 then 1
                     when SDL::SCANCODE_2 then 2
@@ -133,11 +142,15 @@ while running
     when SDL::MOUSEMOTION
       engine.player.rotate(event[:motion][:xrel], event[:motion][:yrel])
     when SDL::MOUSEBUTTONDOWN
-      engine.set_attack(true) if event[:button][:button] == SDL::BUTTON_LEFT
+      mouse_attack = true if event[:button][:button] == SDL::BUTTON_LEFT
     when SDL::MOUSEBUTTONUP
-      engine.set_attack(false) if event[:button][:button] == SDL::BUTTON_LEFT
+      mouse_attack = false if event[:button][:button] == SDL::BUTTON_LEFT
     end
   end
+
+  # Ctrl is Quake's classic +attack; combine with the mouse button
+  key_attack = keys[SDL::SCANCODE_LCTRL] || keys[SDL::SCANCODE_RCTRL] || false
+  engine.set_attack(mouse_attack || key_attack)
 
   engine.set_keys(keys)
   engine.tick(dt)

@@ -2,6 +2,8 @@
 
 require "opengl"
 
+require_relative "anorm_dots"
+
 module Quake
   module Renderer
     # Renders Quake MDL (alias) models with texture mapping and frame animation.
@@ -174,6 +176,8 @@ module Quake
         [-0.688191, -0.587785, -0.425325]
       ].freeze
 
+      ST_RAND = 1 # sync_type: entities get a random animation phase
+
       def initialize(model, palette, model_name: nil)
         @model = model
         @palette = palette
@@ -181,6 +185,10 @@ module Quake
         @skin_textures = []
         @translated_skin_textures = {}
         upload_skins
+      end
+
+      def random_sync?
+        @model.sync_type == ST_RAND
       end
 
       def self.alias_texcoord(stvert, triangle, skin_width:, skin_height:)
@@ -197,10 +205,23 @@ module Quake
         when Mdl::Frame
           entry
         when Mdl::FrameGroup
-          interval = entry.intervals.first.to_f
-          pose = (time.to_f / interval).to_i % entry.frames.size
-          entry.frames[pose]
+          entry.frames[find_interval_index(entry.intervals, time)]
         end
+      end
+
+      # Mod_FindInterval: intervals are cumulative timestamps, so groups may
+      # hold poses for different durations.
+      def self.find_interval_index(intervals, time)
+        return 0 if intervals.nil? || intervals.empty?
+
+        full = intervals.last.to_f
+        return 0 if full <= 0.0
+
+        target = time.to_f % full
+        intervals.each_with_index do |value, i|
+          return i if value.to_f > target
+        end
+        intervals.size - 1
       end
 
       def self.resolve_frame_index(num_frames, frame_index)
@@ -210,13 +231,14 @@ module Quake
         index
       end
 
-      def self.resolve_skin_variant_index(variant_count, time: 0.0)
+      def self.resolve_skin_variant_index(variant_count, time: 0.0, intervals: nil)
         return 0 if variant_count <= 1
 
-        slot = (time.to_f * 10.0).to_i & 3
-        return slot % variant_count if variant_count <= 4
-
-        slot + 4 * ((variant_count - 1 - slot) / 4)
+        if intervals && !intervals.empty?
+          find_interval_index(intervals, time).clamp(0, variant_count - 1)
+        else
+          ((time.to_f * 10.0).to_i & 3) % variant_count
+        end
       end
 
       def self.resolve_skin_index(num_skins, skin_index)
@@ -272,17 +294,8 @@ module Quake
       end
 
       def self.alias_shadedot(yaw:, normal_index:)
-        normal = ANORMS[normal_index.to_i]
-        return 1.0 unless normal
-
         quantized = ((yaw.to_f * (SHADEDOT_QUANT / 360.0)).to_i) & (SHADEDOT_QUANT - 1)
-        an = quantized * (2.0 * ::Math::PI / SHADEDOT_QUANT)
-        shade_x = ::Math.cos(-an)
-        shade_y = ::Math.sin(-an)
-        shade_z = 1.0
-        length = ::Math.sqrt(shade_x * shade_x + shade_y * shade_y + shade_z * shade_z)
-
-        1.0 + (normal.fetch(0) * shade_x + normal.fetch(1) * shade_y + normal.fetch(2) * shade_z) / length
+        ANORM_DOTS[quantized].fetch(normal_index.to_i, 1.0)
       end
 
       def self.alias_vertex_position(model, vertex, model_name: nil)
@@ -325,7 +338,9 @@ module Quake
         GL.Enable(GL::TEXTURE_2D)
         resolved_skin_index = self.class.resolve_skin_index(@skin_textures.size, skin_index)
         skin_textures = @skin_textures[resolved_skin_index]
-        variant = self.class.resolve_skin_variant_index(skin_textures.size, time: time)
+        variant = self.class.resolve_skin_variant_index(
+          skin_textures.size, time: time, intervals: @model.skin_intervals[resolved_skin_index]
+        )
         skin_texture = if player_colors
                          translated_player_skin_texture(resolved_skin_index, variant, player_colors)
                        else
@@ -335,40 +350,26 @@ module Quake
         GL.ShadeModel(GL::SMOOTH)
         GL.TexEnvi(GL::TEXTURE_ENV, GL::TEXTURE_ENV_MODE, GL::MODULATE)
 
+        quantized = ((yaw.to_f * (SHADEDOT_QUANT / 360.0)).to_i) & (SHADEDOT_QUANT - 1)
+        dots = ANORM_DOTS[quantized]
+        mesh = pose_mesh(frame)
+        next_mesh = pose_mesh(next_frame) if lerp > 0.0 && next_frame
+
         GL.Begin(GL::TRIANGLES)
-        @model.triangles.each do |tri|
-          tri.vertex_indices.each_with_index do |vi, _ti|
-            # Texture coordinates
-            stvert = @model.stverts[vi]
-            s, t = self.class.alias_texcoord(
-              stvert, tri, skin_width: @model.skin_width, skin_height: @model.skin_height
-            )
-            GL.TexCoord2f(s, t)
-
-            # Decompress vertex position
-            v1 = frame.vertices[vi]
-            x1, y1, z1 = self.class.alias_vertex_position(@model, v1, model_name: @model_name)
-
-            if lerp > 0.0 && next_frame
-              v2 = next_frame.vertices[vi]
-              x2, y2, z2 = self.class.alias_vertex_position(@model, v2, model_name: @model_name)
-
-              x = x1 + (x2 - x1) * lerp
-              y = y1 + (y2 - y1) * lerp
-              z = z1 + (z2 - z1) * lerp
-            else
-              x = x1
-              y = y1
-              z = z1
-            end
-
-            GL.Color3f(*self.class.alias_shade_color(
-                         v1,
-                         shade_scale: shade_scale,
-                         shadedot: self.class.alias_shadedot(yaw: yaw, normal_index: v1.normal_index)
-                       ))
-            GL.Vertex3f(x * scale, y * scale, z * scale)
+        i = 0
+        size = mesh.size
+        while i < size
+          GL.TexCoord2f(mesh[i], mesh[i + 1])
+          light = dots[mesh[i + 2]] * shade_scale
+          GL.Color3f(light, light, light)
+          if next_mesh
+            GL.Vertex3f((mesh[i + 3] + (next_mesh[i + 3] - mesh[i + 3]) * lerp) * scale,
+                        (mesh[i + 4] + (next_mesh[i + 4] - mesh[i + 4]) * lerp) * scale,
+                        (mesh[i + 5] + (next_mesh[i + 5] - mesh[i + 5]) * lerp) * scale)
+          else
+            GL.Vertex3f(mesh[i + 3] * scale, mesh[i + 4] * scale, mesh[i + 5] * scale)
           end
+          i += 6
         end
         GL.End
         GL.TexEnvi(GL::TEXTURE_ENV, GL::TEXTURE_ENV_MODE, GL::REPLACE)
@@ -381,7 +382,34 @@ module Quake
         @model.frames.size
       end
 
+      # Flat per-pose mesh [s, t, normal_index, x, y, z] per emitted vertex,
+      # precomputed once: texcoords and scale/scale_origin baking don't
+      # change between frames.
+      def pose_mesh(frame)
+        @pose_meshes ||= {}
+        @pose_meshes[frame.object_id] ||= build_pose_mesh(frame)
+      end
+
       private
+
+      def build_pose_mesh(frame)
+        mesh = []
+        @model.triangles.each do |tri|
+          # Original MDL winding, like BuildTris' strip emission -- the
+          # visible side is GL-back-facing under Quake's axis flip, same
+          # as world polys, so glCullFace(GL_FRONT) keeps the outside.
+          tri.vertex_indices.each do |vi|
+            stvert = @model.stverts[vi]
+            s, t = self.class.alias_texcoord(
+              stvert, tri, skin_width: @model.skin_width, skin_height: @model.skin_height
+            )
+            vertex = frame.vertices[vi]
+            x, y, z = self.class.alias_vertex_position(@model, vertex, model_name: @model_name)
+            mesh << s << t << vertex.normal_index << x << y << z
+          end
+        end
+        mesh
+      end
 
       def resolve_frame(index, time: 0.0)
         return nil if @model.frames.empty?

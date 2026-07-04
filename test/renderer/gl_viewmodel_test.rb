@@ -87,6 +87,8 @@ class GLViewmodelTest < Minitest::Test
       viewmodel.render(camera, 1.6)
     end
 
+    # forward*bob*0.4 on x, plus the viewsize-100 fudge on z; the camera
+    # position already carries the vertical bob (V_CalcRefdef)
     assert_equal Quake::Math::Vec3.new(11.6, 20.0, 32.0), renderer.calls.fetch(0).fetch(:position)
   end
 
@@ -110,7 +112,9 @@ class GLViewmodelTest < Minitest::Test
 
     call = renderer.calls.fetch(0)
     assert_equal 90.0, call.fetch(:yaw)
-    assert_equal(-12.0, call.fetch(:pitch))
+    # CalcGunAngle: viewent pitch = -viewpitch, negated again by
+    # R_RotateForEntity -- the renderer receives +viewpitch
+    assert_equal(12.0, call.fetch(:pitch))
     assert_equal 3.0, call.fetch(:roll)
   end
 

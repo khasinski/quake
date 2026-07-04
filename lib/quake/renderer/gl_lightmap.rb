@@ -77,21 +77,31 @@ module Quake
         @lightstyle_values
       end
 
-      def update(time, lightstyles: nil)
+      def update(time, lightstyles: nil, dynamic_lights: nil)
         self.lightstyles = lightstyles if lightstyles
         old_values = @lightstyle_values || Array.new(MAX_LIGHTSTYLES, 256)
         new_values = animate_lightstyles(time)
         changed_styles = (0...MAX_LIGHTSTYLES).select { |style| old_values[style] != new_values[style] }
-        return false if changed_styles.empty?
+
+        # R_MarkLights: faces touched by dynamic lights this frame, plus faces
+        # lit last frame (which must be re-baked back to their static light).
+        dlit_faces = mark_dynamic_faces(Array(dynamic_lights))
+        previously_dlit = @dlit_faces || {}
+        @dlit_faces = dlit_faces
+        return false if changed_styles.empty? && dlit_faces.empty? && previously_dlit.empty?
 
         changed_blocks = {}
         @face_lightmap_faces.each do |face_index, face|
-          next unless face_uses_styles?(face, changed_styles)
+          lights = dlit_faces[face_index]
+          needs_rebake = lights ||
+                         previously_dlit.key?(face_index) ||
+                         (!changed_styles.empty? && face_uses_styles?(face, changed_styles))
+          next unless needs_rebake
 
           info = @face_lightmaps[face_index]
           next unless info
 
-          write_face_lightmap(face, info)
+          write_face_lightmap(face, info, face_index: face_index, dlights: lights)
           changed_blocks[info.block_index] = true
         end
         upload_changed_blocks(changed_blocks.keys) if @uploaded
@@ -106,7 +116,10 @@ module Quake
           texinfo = @level.texinfo[face.texinfo_index]
           next if texinfo.nil?
           next if texinfo.flags & 1 != 0 # TEX_SPECIAL (sky/turb)
-          next if face.light_offset < 0
+          # Faces with no samples (light_offset < 0) still get a lightmap: all
+          # zeros renders them black, matching R_BuildLightMap. Only a missing
+          # lighting lump means fullbright.
+          next if @level.lighting.nil? || @level.lighting.empty?
 
           build_face_lightmap(face, face_index)
         end
@@ -131,15 +144,16 @@ module Quake
         s = vertex.dot(texinfo.s_vec) + texinfo.s_offset
         t = vertex.dot(texinfo.t_vec) + texinfo.t_offset
 
-        # Convert to lightmap UV: subtract texture mins, scale by 1/16, offset by 0.5
-        # Then convert to atlas UV
+        # Convert to lightmap UV: subtract texture mins, scale by 1/16.
+        # The half-luxel centering is applied once, as the +0.5 texel below
+        # (C adds +8 texture units before the /16 -- same thing).
         extents = face_extents(face_index)
         return [0.0, 0.0] unless extents
 
         tex_mins_s, tex_mins_t, _, _ = extents
 
-        ls = (s - tex_mins_s + 8.0) / (info.width * 16.0)
-        lt = (t - tex_mins_t + 8.0) / (info.height * 16.0)
+        ls = (s - tex_mins_s) / (info.width * 16.0)
+        lt = (t - tex_mins_t) / (info.height * 16.0)
 
         # Map into atlas block coordinates
         atlas_s = (info.s_offset + ls * info.width + 0.5) / LIGHTMAP_BLOCK_WIDTH
@@ -262,26 +276,30 @@ module Quake
 
         @face_lightmaps[face_index] = info
         @face_lightmap_faces[face_index] = face
-        write_face_lightmap(face, info)
+        write_face_lightmap(face, info, face_index: face_index)
       end
 
-      def write_face_lightmap(face, info)
+      def write_face_lightmap(face, info, face_index: nil, dlights: nil)
         lm_size = info.width * info.height
         lighting = @level.lighting
         offset = face.light_offset
         blocklights = Array.new(lm_size, 0)
 
-        4.times do |style_idx|
-          style = face.styles[style_idx]
-          break if style == 255 # end of styles
+        if offset >= 0
+          4.times do |style_idx|
+            style = face.styles[style_idx]
+            break if style == 255 # end of styles
 
-          scale = @lightstyle_values.fetch(style, 256)
-          lm_size.times do |j|
-            byte = lighting.getbyte(offset + j)
-            blocklights[j] += byte * scale if byte
+            scale = @lightstyle_values.fetch(style, 256)
+            lm_size.times do |j|
+              byte = lighting.getbyte(offset + j)
+              blocklights[j] += byte * scale if byte
+            end
+            offset += lm_size
           end
-          offset += lm_size
         end
+
+        add_dynamic_lights(face, face_index, info, blocklights, dlights) if dlights && face_index
 
         pixels = @block_pixels[info.block_index]
         info.height.times do |row|
@@ -293,6 +311,76 @@ module Quake
             dst_y = info.t_offset + row
             dst_idx = (dst_y * LIGHTMAP_BLOCK_WIDTH + dst_x) * 4
             pixels.setbyte(dst_idx + 3, val)
+          end
+        end
+      end
+
+      # R_MarkLights: walk the BSP tree per light, collecting faces on nodes
+      # the light sphere straddles. Returns face_index -> [lights].
+      def mark_dynamic_faces(dlights)
+        return {} if dlights.empty? || @level.nodes.empty? || @level.planes.empty?
+
+        marked = {}
+        dlights.each { |light| mark_light(light, 0, marked) }
+        marked
+      end
+
+      def mark_light(light, node_index, marked)
+        return if node_index.negative? # leaf
+
+        node = @level.nodes[node_index]
+        return unless node
+
+        plane = @level.planes[node.plane_index]
+        return unless plane
+
+        radius = light.radius.to_f
+        dist = light.origin.dot(plane.normal) - plane.dist
+        return mark_light(light, node.children[0], marked) if dist > radius
+        return mark_light(light, node.children[1], marked) if dist < -radius
+
+        node.num_faces.times do |i|
+          face_index = node.first_face + i
+          (marked[face_index] ||= []) << light
+        end
+
+        mark_light(light, node.children[0], marked)
+        mark_light(light, node.children[1], marked)
+      end
+
+      # R_AddDynamicLights: project each light onto the face plane and add
+      # (rad - dist) * 256 per luxel inside the light's falloff.
+      def add_dynamic_lights(face, face_index, info, blocklights, dlights)
+        extents = @extents_cache&.[](face_index)
+        return unless extents
+
+        tex_mins_s, tex_mins_t, = extents
+        texinfo = @level.texinfo[face.texinfo_index]
+        plane = @level.planes[face.plane_index]
+        return unless texinfo && plane
+
+        smax = info.width
+        tmax = info.height
+
+        dlights.each do |light|
+          rad = light.radius.to_f
+          dist = light.origin.dot(plane.normal) - plane.dist
+          rad -= dist.abs
+          minlight = light.minlight.to_f
+          next if rad < minlight
+
+          minlight = rad - minlight
+          impact = light.origin - plane.normal * dist
+          local_s = impact.dot(texinfo.s_vec) + texinfo.s_offset - tex_mins_s
+          local_t = impact.dot(texinfo.t_vec) + texinfo.t_offset - tex_mins_t
+
+          tmax.times do |t|
+            td = (local_t - t * 16).abs
+            smax.times do |s|
+              sd = (local_s - s * 16).abs
+              d = sd > td ? sd + td / 2 : td + sd / 2
+              blocklights[t * smax + s] += ((rad - d) * 256).to_i if d < minlight
+            end
           end
         end
       end

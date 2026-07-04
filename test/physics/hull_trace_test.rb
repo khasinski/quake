@@ -167,6 +167,17 @@ class HullTraceTest < Minitest::Test
       ClipNode.new(plane_index: 0, children: [-1, -1]),
       ClipNode.new(plane_index: 0, children: [-2, -1])
     ]
+    # Render-node mirror of the clipnodes: hull 0 (point) traces build their
+    # clipnodes from nodes/leafs, like Quake's Mod_MakeHull0.
+    # Node child < 0 encodes leaf -(child + 1).
+    nodes = [
+      node_with_children([-1, -1]), # world: leaf 0 (empty) on both sides
+      node_with_children([-2, -1])  # submodel: leaf 1 (solid) in front
+    ]
+    leafs = [
+      leaf_with_contents(Quake::Physics::CONTENTS_EMPTY),
+      leaf_with_contents(Quake::Physics::CONTENTS_SOLID)
+    ]
     models = [
       Quake::Bsp::Model.new(
         mins: Vec3::ORIGIN,
@@ -193,8 +204,8 @@ class HullTraceTest < Minitest::Test
       faces: [],
       surfedges: [],
       planes: planes,
-      nodes: [],
-      leafs: [],
+      nodes: nodes,
+      leafs: leafs,
       clipnodes: clipnodes,
       texinfo: [],
       models: models,
@@ -203,6 +214,22 @@ class HullTraceTest < Minitest::Test
       visibility: "",
       lighting: "",
       textures: []
+    )
+  end
+
+  def node_with_children(children)
+    Quake::Bsp::Node.new(
+      plane_index: 0, children: children,
+      mins: Vec3::ORIGIN, maxs: Vec3::ORIGIN,
+      first_face: 0, num_faces: 0
+    )
+  end
+
+  def leaf_with_contents(contents)
+    Quake::Bsp::Leaf.new(
+      contents: contents, vis_offset: -1,
+      mins: Vec3::ORIGIN, maxs: Vec3::ORIGIN,
+      first_marksurface: 0, num_marksurfaces: 0, ambient_levels: [0, 0, 0, 0]
     )
   end
 

@@ -165,7 +165,7 @@ module Quake
 
       attr_accessor :health, :armor, :armor_type, :current_weapon, :flags, :deathtype,
                     :deadflag, :view_offset, :weapon_model, :face_anim_time, :frags,
-                    :show_hostile, :b_switch, :w_switch
+                    :show_hostile, :b_switch, :w_switch, :centerprint
       attr_reader :ammo, :weapons_owned, :keys_owned, :serverflags, :powerup_finished,
                   :powerup_warning_time, :megahealth_rot_time, :effects, :weapon_gettime
 
@@ -193,6 +193,7 @@ module Quake
         @show_hostile = 0.0
         @b_switch = 8
         @w_switch = 8
+        @centerprint = nil
       end
 
       def current_ammo_type
@@ -338,7 +339,11 @@ module Quake
         0 => 0.0,
         1 => 0.3,
         2 => 0.6,
-        3 => 0.8
+        3 => 0.8,
+        0.0 => 0.0,
+        0.3 => 0.3,
+        0.6 => 0.6,
+        0.8 => 0.8
       }.freeze
 
       AMMO_CAPS = {

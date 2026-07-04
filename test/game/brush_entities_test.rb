@@ -214,7 +214,7 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal 0, button.frame
   end
 
-  def test_button_wait_minus_one_never_returns_like_quake
+  def test_button_wait_minus_one_returns_immediately_like_quake_button_wait
     button = entity(
       "classname" => "func_button",
       "model" => "*1",
@@ -229,9 +229,12 @@ class BrushEntitiesTest < Minitest::Test
     brush.update(0.1, Vec3.new(32.0, 8.0, 8.0))
     brush.update(1.0, Vec3.new(32.0, 8.0, 8.0))
     brush.update(10.0, Vec3.new(128.0, 128.0, 128.0))
+    brush.update(10.0, Vec3.new(128.0, 128.0, 128.0))
 
-    assert_equal :open, button.state
-    assert_equal 1, button.frame
+    # QC button_wait schedules the return even with wait -1 (nextthink is
+    # already in the past), so the button pops back out
+    assert_equal :closed, button.state
+    assert_equal 0, button.frame
   end
 
   def test_button_use_reopens_while_returning_like_quake_button_fire
@@ -299,7 +302,10 @@ class BrushEntitiesTest < Minitest::Test
 
     assert_equal :closing, button.state
 
-    brush.update(0.1, Vec3.new(32.0, 8.0, 8.0))
+    # The button has travelled toward its open position; touching means
+    # contacting the brush where it currently is (button_touch), not a
+    # radius around its spawn spot
+    brush.update(0.1, Vec3.new(96.0, 8.0, 8.0))
 
     assert_equal :opening, button.state
     assert_equal 0.0, button.instance_variable_get(:@move_fraction)
@@ -1906,7 +1912,8 @@ class BrushEntitiesTest < Minitest::Test
     brush.update(1.0, Vec3.new(32.0, 32.0, 136.0))
     assert_equal :open, plat.state
 
-    brush.update(2.5, Vec3.new(32.0, 32.0, 200.0))
+    # A settled rider's origin sits 24 above the 192 top surface
+    brush.update(2.5, Vec3.new(32.0, 32.0, 216.5))
 
     assert_equal :open, plat.state
     assert_in_delta 1.0, plat.think_time

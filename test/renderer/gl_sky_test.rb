@@ -19,7 +19,7 @@ class GLSkyTest < Minitest::Test
     assert_equal [0], surfaces.map { |surf| surf[:face_index] }.uniq
   end
 
-  def test_upload_sky_halves_matches_glquake_layer_order_and_transparent_average
+  def test_upload_sky_halves_matches_glquake_layer_order_and_alpha_fix
     sky = Quake::Renderer::GLSky.allocate
     sky.instance_variable_set(:@palette, FakePalette.new)
     texture = Quake::Bsp::MipTex.new(
@@ -54,11 +54,13 @@ class GLSkyTest < Minitest::Test
       30, 30, 30, 255,
       40, 40, 40, 255
     ], uploads.fetch(0)
+    # Transparent texels take the average RGB of their non-transparent
+    # neighbours (QPic32_AlphaFix): here (1+1+2+2)/4 = 1, alpha stays 0.
     assert_equal [
-      25, 25, 25, 0,
+      1, 1, 1, 0,
       1, 1, 1, 255,
       2, 2, 2, 255,
-      25, 25, 25, 0
+      1, 1, 1, 0
     ], uploads.fetch(1)
     assert_equal 1, sky.instance_variable_get(:@solid_tex)
     assert_equal 2, sky.instance_variable_get(:@alpha_tex)

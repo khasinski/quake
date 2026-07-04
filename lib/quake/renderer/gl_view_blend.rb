@@ -103,6 +103,7 @@ module Quake
         GL.LoadIdentity
 
         GL.Disable(GL::DEPTH_TEST)
+        GL.Disable(GL::CULL_FACE) # 2D pass; scene re-enables culling next frame
         GL.Disable(GL::TEXTURE_2D)
         GL.Enable(GL::BLEND)
         GL.BlendFunc(GL::SRC_ALPHA, GL::ONE_MINUS_SRC_ALPHA)

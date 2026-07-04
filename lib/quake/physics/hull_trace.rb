@@ -95,11 +95,29 @@ module Quake
         TraceResult.new(**result)
       end
 
+      # Quake's Mod_MakeHull0: duplicate the render node tree as clipnodes so
+      # point traces (hull 0) can reuse the same recursive hull check.  A node
+      # child < 0 encodes leaf -(child + 1); hull 0 replaces it with the leaf
+      # contents, exactly like the C loader.
+      def self.hull0_clipnodes(level)
+        return @hull0_clipnodes if @hull0_level&.equal?(level)
+
+        @hull0_level = level
+        @hull0_clipnodes = level.nodes.map do |node|
+          children = node.children.map do |child|
+            child >= 0 ? child : level.leafs[-child - 1].contents
+          end
+          Quake::Bsp::ClipNode.new(plane_index: node.plane_index, children: children)
+        end
+      end
+
       # Trace against the world AND all solid brush entities, returning the
       # nearest hit.  Brush entity traces are done in entity-local space
       # (subtract origin, trace sub-model hull, transform back).
+      # hull_num 0 is a point trace through the render-node hull, matching
+      # Quake's SV_TraceLine with MOVE_NOMONSTERS (world + SOLID_BSP only).
       def self.trace_world_and_entities(level, p1, p2, brush_entities, hull_num: 1)
-        clipnodes = level.clipnodes
+        clipnodes = hull_num.zero? ? hull0_clipnodes(level) : level.clipnodes
         planes = level.planes
 
         # World trace

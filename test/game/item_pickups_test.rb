@@ -1420,6 +1420,134 @@ class ItemPickupsTest < Minitest::Test
     assert pickups.picked_up?(ent)
   end
 
+  def test_health_pickup_event_carries_quake_receive_health_message
+    ent = make_entity("item_health", Vec3.new(0.0, 0.0, 0.0))
+    pickups = Quake::Game::ItemPickups.new([ent])
+    @ps.health = 75
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+
+    assert_equal "You receive 25 health", events[0][:message]
+  end
+
+  def test_armor_pickup_event_carries_quake_got_armor_message
+    ent = make_entity("item_armor1", Vec3.new(0.0, 0.0, 0.0))
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+
+    assert_equal "You got armor", events[0][:message]
+  end
+
+  def test_weapon_pickup_event_uses_quake_weapon_netname
+    ent = make_entity("weapon_supershotgun", Vec3.new(0.0, 0.0, 0.0))
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+
+    assert_equal "You got the Double-barrelled Shotgun", events[0][:message]
+  end
+
+  def test_ammo_pickup_event_uses_quake_ammo_netname
+    ent = make_entity("item_spikes", Vec3.new(0.0, 0.0, 0.0))
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+
+    assert_equal "You got the nails", events[0][:message]
+  end
+
+  def test_legacy_weapon_ammo_pickup_uses_quake_spikes_netname
+    ent = make_entity("item_weapon", Vec3.new(0.0, 0.0, 0.0), "spawnflags" => "4")
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+
+    assert_equal "You got the spikes", events[0][:message]
+  end
+
+  def test_key_pickup_event_uses_quake_entity_netname
+    ent = make_entity("item_key1", Vec3.new(0.0, 0.0, 0.0))
+    ent.instance_variable_set(:@netname, "silver keycard")
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+
+    assert_equal "You got the silver keycard", events[0][:message]
+  end
+
+  def test_key_pickup_event_falls_back_to_quake_medieval_key_netname
+    ent = make_entity("item_key2", Vec3.new(0.0, 0.0, 0.0))
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+
+    assert_equal "You got the gold key", events[0][:message]
+  end
+
+  def test_powerup_pickup_event_uses_quake_powerup_netname
+    ent = make_entity("item_artifact_super_damage", Vec3.new(0.0, 0.0, 0.0))
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 1.0)
+
+    assert_equal "You got the Quad Damage", events[0][:message]
+  end
+
+  def test_deathmatch_four_quad_pickup_uses_quake_octapower_netname
+    ent = make_entity("item_artifact_super_damage", Vec3.new(0.0, 0.0, 0.0))
+    pickups = Quake::Game::ItemPickups.new([ent], deathmatch: 4)
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 1.0)
+
+    assert_equal "You got the OctaPower", events[0][:message]
+  end
+
+  def test_backpack_pickup_message_lists_quake_weapon_and_ammo
+    ent = make_entity(
+      "item_backpack",
+      Vec3.new(0.0, 0.0, 0.0),
+      "items" => "4", "ammo_shells" => "10", "ammo_nails" => "30"
+    )
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+
+    assert_equal "You get the Nailgun, 10 shells, 30 nails", events[0][:message]
+  end
+
+  def test_backpack_pickup_message_omits_already_owned_quake_weapon
+    ent = make_entity(
+      "item_backpack",
+      Vec3.new(0.0, 0.0, 0.0),
+      "items" => "1", "ammo_rockets" => "5"
+    )
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+
+    assert_equal "You get 5 rockets", events[0][:message]
+  end
+
+  def test_deathmatch_four_backpack_message_is_quake_additional_health
+    ent = make_entity("item_backpack", Vec3.new(0.0, 0.0, 0.0), "ammo_shells" => "20")
+    pickups = Quake::Game::ItemPickups.new([ent], deathmatch: 4)
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 2.0)
+
+    assert_equal "You get 10 additional health", events[0][:message]
+  end
+
+  def test_sigil_pickup_event_has_no_sprint_message
+    ent = make_entity("item_sigil", Vec3.new(0.0, 0.0, 0.0), "spawnflags" => "1")
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+
+    assert_nil events[0][:message]
+    assert_equal "You got the rune!", @ps.instance_variable_get(:@centerprint)
+  end
+
   def test_non_item_entities_ignored
     door = make_entity("func_door", Vec3.new(0.0, 0.0, 0.0))
     player = make_entity("info_player_start", Vec3.new(0.0, 0.0, 0.0))

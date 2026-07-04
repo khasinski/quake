@@ -39,7 +39,7 @@ class GLBrushModelTest < Minitest::Test
       :push,
       [:translate, 1.0, 2.0, 3.0],
       [:rotate, 20.0, 0.0, 0.0, 1.0],
-      [:rotate, -10.0, 0.0, 1.0, 0.0],
+      [:rotate, 10.0, 0.0, 1.0, 0.0],
       [:rotate, 30.0, 1.0, 0.0, 0.0],
       :pop
     ], calls
@@ -137,10 +137,10 @@ class GLBrushModelTest < Minitest::Test
 
     assert_includes calls, [:blend_func, GL::SRC_ALPHA, GL::ONE_MINUS_SRC_ALPHA]
     assert_includes calls, [:depth_mask, GL::FALSE]
-    assert_includes calls, [:depth_func, GL::LEQUAL]
+    # depth func stays at the global GL_LEQUAL (set once in Window)
+    refute_includes calls, [:depth_func, GL::LESS]
     assert_includes calls, [:bind_texture, 99]
     assert_includes calls, [:depth_mask, GL::TRUE]
-    assert_includes calls, [:depth_func, GL::LESS]
   end
 
   private
@@ -187,6 +187,10 @@ class GLBrushModelTest < Minitest::Test
 
     def initialize
       @bound = []
+    end
+
+    def fence?(_miptex_index)
+      false
     end
 
     def bind(miptex_index, time: 0.0, alternate: false)

@@ -22,7 +22,7 @@ module Quake
 
       # Render all brush entities at their current positions.
       # entities: array of Entity objects that have model_index set
-      def render(entities, view_origin: Math::Vec3::ORIGIN, time: 0.0)
+      def render(entities, view_origin: Math::Vec3::ORIGIN, time: 0.0, frustum: nil)
         GL.Enable(GL::TEXTURE_2D)
         GL.Color3f(1.0, 1.0, 1.0)
 
@@ -31,13 +31,16 @@ module Quake
           next if ent.removed?
           surfaces = @model_surfaces[ent.model_index]
           next unless surfaces
+          next if frustum && culled_by_frustum?(ent, frustum)
 
           GL.PushMatrix
           GL.Translatef(ent.position.x, ent.position.y, ent.position.z)
 
           if brush_model_rotated?(ent)
             GL.Rotatef(ent.angles.y, 0.0, 0.0, 1.0)
-            GL.Rotatef(-ent.angles.x, 0.0, 1.0, 0.0)
+            # Net +pitch: R_DrawBrushModel negates pitch before
+            # R_RotateForEntity's -pitch rotation ("stupid quake bug")
+            GL.Rotatef(ent.angles.x, 0.0, 1.0, 0.0)
             GL.Rotatef(ent.angles.z, 1.0, 0.0, 0.0)
           end
 
@@ -118,10 +121,21 @@ module Quake
         GL.TexEnvi(GL::TEXTURE_ENV, GL::TEXTURE_ENV_MODE, GL::REPLACE)
         current_miptex = -1
 
+        fence = false
         surfaces.each do |surf|
           if surf[:miptex_index] != current_miptex
             @texture_manager.bind(surf[:miptex_index], time: time, alternate: alternate)
             current_miptex = surf[:miptex_index]
+            surf_fence = @texture_manager.fence?(current_miptex)
+            if surf_fence != fence
+              fence = surf_fence
+              if fence
+                GL.AlphaFunc(GL::GREATER, 0.666)
+                GL.Enable(GL::ALPHA_TEST)
+              else
+                GL.Disable(GL::ALPHA_TEST)
+              end
+            end
           end
 
           GL.Begin(GL::TRIANGLE_FAN)
@@ -132,15 +146,18 @@ module Quake
           end
           GL.End
         end
+        GL.Disable(GL::ALPHA_TEST) if fence
 
         # Pass 2: lightmap multiply
         GL.Enable(GL::BLEND)
         GL.BlendFunc(GL::SRC_ALPHA, GL::ONE_MINUS_SRC_ALPHA)
         GL.DepthMask(GL::FALSE)
-        GL.DepthFunc(GL::LEQUAL)
 
         last_lm_tex = -1
         surfaces.each do |surf|
+          # Fences skip the light pass -- holes carry no pass-1 depth/diffuse
+          next if @texture_manager.fence?(surf[:miptex_index])
+
           face_idx = surf[:face_index]
           next unless @lightmap.face_lightmaps[face_idx]
 
@@ -150,10 +167,13 @@ module Quake
             last_lm_tex = lm_info.gl_texture
           end
 
-          texinfo = @level.texinfo[surf[:texinfo_index]]
+          lm_coords = surf[:lm_texcoords] ||= begin
+            texinfo = @level.texinfo[surf[:texinfo_index]]
+            surf[:vertices].map { |v| @lightmap.lightmap_texcoords(face_idx, v, texinfo) }
+          end
           GL.Begin(GL::TRIANGLE_FAN)
           surf[:vertices].each_with_index do |v, i|
-            ls, lt = @lightmap.lightmap_texcoords(face_idx, v, texinfo)
+            ls, lt = lm_coords[i]
             GL.TexCoord2f(ls, lt)
             GL.Vertex3f(v.x, v.y, v.z)
           end
@@ -161,9 +181,43 @@ module Quake
         end
 
         GL.DepthMask(GL::TRUE)
-        GL.DepthFunc(GL::LESS)
         GL.Disable(GL::BLEND)
         GL.TexEnvi(GL::TEXTURE_ENV, GL::TEXTURE_ENV_MODE, GL::MODULATE)
+      end
+
+      # R_CullBox against the view frustum (R_DrawBrushModel). Rotated
+      # entities use a conservative radius box like the C reference.
+      def culled_by_frustum?(ent, frustum)
+        model = @level.models[ent.model_index]
+        return false unless model&.mins && model.maxs
+
+        if brush_model_rotated?(ent)
+          radius = radius_from_bounds(model.mins, model.maxs)
+          extent = Math::Vec3.new(radius, radius, radius)
+          mins = ent.position - extent
+          maxs = ent.position + extent
+        else
+          mins = ent.position + model.mins
+          maxs = ent.position + model.maxs
+        end
+
+        cull_box?(mins, maxs, frustum)
+      end
+
+      def cull_box?(mins, maxs, frustum)
+        frustum.any? do |normal, dist|
+          px = normal.x >= 0 ? maxs.x : mins.x
+          py = normal.y >= 0 ? maxs.y : mins.y
+          pz = normal.z >= 0 ? maxs.z : mins.z
+          (normal.x * px) + (normal.y * py) + (normal.z * pz) - dist < 0
+        end
+      end
+
+      def radius_from_bounds(mins, maxs)
+        x = [mins.x.abs, maxs.x.abs].max
+        y = [mins.y.abs, maxs.y.abs].max
+        z = [mins.z.abs, maxs.z.abs].max
+        ::Math.sqrt((x * x) + (y * y) + (z * z))
       end
 
       def brush_surface_visible?(surf, modelorg)

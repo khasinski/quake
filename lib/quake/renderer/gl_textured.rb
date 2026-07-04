@@ -33,6 +33,9 @@ module Quake
         camera.apply_projection_gl(aspect)
         camera.apply_gl
 
+        # 3D scene culls front faces (Quake winding); 2D passes disable this
+        GL.Enable(GL::CULL_FACE)
+
         # Determine visible surfaces via PVS
         surfaces_by_texture = visible_surfaces(camera)
 
@@ -49,9 +52,17 @@ module Quake
         # stay enabled or sky polys render as untextured white shapes.
         @sky&.render(camera, visible_face_set: @last_visible_face_set)
 
-        # GLQuake's default r_wateralpha is 1.0.
-        @water&.render(alpha: 1.0)
+        GL.Disable(GL::TEXTURE_2D)
+      end
 
+      # Water is drawn after entities/viewmodel like R_DrawWaterSurfaces so
+      # translucent water blends over everything behind it.
+      # GLQuake's default r_wateralpha is 1.0.
+      def render_water(alpha: 1.0)
+        return unless @water
+
+        GL.Enable(GL::TEXTURE_2D)
+        @water.render(alpha: alpha)
         GL.Disable(GL::TEXTURE_2D)
       end
 
@@ -94,6 +105,8 @@ module Quake
 
         surfaces_by_texture.each do |miptex_index, surfaces|
           @texture_manager.bind(miptex_index, time: (@time || 0.0).to_f)
+          fence = @texture_manager.fence?(miptex_index)
+          enable_fence_alpha_test if fence
 
           surfaces.each do |surf|
             GL.Begin(GL::TRIANGLE_FAN)
@@ -104,6 +117,8 @@ module Quake
             end
             GL.End
           end
+
+          GL.Disable(GL::ALPHA_TEST) if fence
         end
       end
 
@@ -115,6 +130,8 @@ module Quake
 
         surfaces_by_texture.each do |miptex_index, surfaces|
           @texture_manager.bind(miptex_index, time: (@time || 0.0).to_f)
+          fence = @texture_manager.fence?(miptex_index)
+          enable_fence_alpha_test if fence
 
           surfaces.each do |surf|
             GL.Begin(GL::TRIANGLE_FAN)
@@ -125,17 +142,22 @@ module Quake
             end
             GL.End
           end
+
+          GL.Disable(GL::ALPHA_TEST) if fence
         end
 
         # Pass 2: multiply lightmap on top
         GL.Enable(GL::BLEND)
         GL.BlendFunc(GL::SRC_ALPHA, GL::ONE_MINUS_SRC_ALPHA)
         GL.DepthMask(GL::FALSE)
-        GL.DepthFunc(GL::LEQUAL)
         GL.TexEnvi(GL::TEXTURE_ENV, GL::TEXTURE_ENV_MODE, GL::REPLACE)
 
         last_lm_tex = -1
-        surfaces_by_texture.each do |_miptex_index, surfaces|
+        surfaces_by_texture.each do |miptex_index, surfaces|
+          # Fence holes carry no diffuse/depth from pass 1; the lightmap quad
+          # would darken whatever shows through, so fences skip the light pass.
+          next if @texture_manager.fence?(miptex_index)
+
           surfaces.each do |surf|
             face_idx = surf[:face_index]
             next unless face_idx && @lightmap.face_lightmaps[face_idx]
@@ -146,10 +168,13 @@ module Quake
               last_lm_tex = lm_info.gl_texture
             end
 
-            texinfo = @level.texinfo[surf[:texinfo_index]]
+            lm_coords = surf[:lm_texcoords] ||= begin
+              texinfo = @level.texinfo[surf[:texinfo_index]]
+              surf[:vertices].map { |v| @lightmap.lightmap_texcoords(face_idx, v, texinfo) }
+            end
             GL.Begin(GL::TRIANGLE_FAN)
             surf[:vertices].each_with_index do |v, i|
-              ls, lt = @lightmap.lightmap_texcoords(face_idx, v, texinfo)
+              ls, lt = lm_coords[i]
               GL.TexCoord2f(ls, lt)
               GL.Vertex3f(v.x, v.y, v.z)
             end
@@ -158,7 +183,6 @@ module Quake
         end
 
         GL.DepthMask(GL::TRUE)
-        GL.DepthFunc(GL::LESS)
         GL.Disable(GL::BLEND)
         GL.TexEnvi(GL::TEXTURE_ENV, GL::TEXTURE_ENV_MODE, GL::MODULATE)
       end
@@ -201,6 +225,11 @@ module Quake
         end
 
         grouped
+      end
+
+      def enable_fence_alpha_test
+        GL.AlphaFunc(GL::GREATER, 0.666)
+        GL.Enable(GL::ALPHA_TEST)
       end
 
       def build_face_index

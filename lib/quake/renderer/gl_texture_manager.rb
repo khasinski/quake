@@ -28,6 +28,12 @@ module Quake
         GL.BindTexture(GL::TEXTURE_2D, tex_id || 0)
       end
 
+      # Fence/grate textures ('{' prefix) have palette index 255 cut out
+      # and are drawn with alpha test (Quakespasm SURF_DRAWFENCE).
+      def fence?(miptex_index)
+        @level&.textures&.[](miptex_index)&.name&.start_with?("{") || false
+      end
+
       private
 
       def animated_miptex_index(miptex_index, time:, alternate:)
@@ -58,7 +64,8 @@ module Quake
       end
 
       def upload_texture(miptex)
-        rgba = @palette.indexed_to_rgba(miptex.pixels, transparent_index: nil)
+        transparent = miptex.name.start_with?("{") ? 255 : nil
+        rgba = @palette.indexed_to_rgba(miptex.pixels, transparent_index: transparent)
 
         buf = "\0" * 4
         GL.GenTextures(1, buf)

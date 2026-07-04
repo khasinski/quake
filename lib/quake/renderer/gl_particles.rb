@@ -82,9 +82,11 @@ module Quake
 
         GL.Enable(GL::TEXTURE_2D)
         GL.BindTexture(GL::TEXTURE_2D, @particle_texture)
+        GL.Disable(GL::ALPHA_TEST)
         GL.Enable(GL::BLEND)
         GL.TexEnvi(GL::TEXTURE_ENV, GL::TEXTURE_ENV_MODE, GL::MODULATE)
         GL.BlendFunc(GL::SRC_ALPHA, GL::ONE_MINUS_SRC_ALPHA)
+        GL.DepthMask(GL::FALSE)
 
         GL.Begin(GL::TRIANGLES)
         @particles.each do |p|
@@ -99,6 +101,7 @@ module Quake
         end
         GL.End
 
+        GL.DepthMask(GL::TRUE)
         GL.Disable(GL::BLEND)
         GL.TexEnvi(GL::TEXTURE_ENV, GL::TEXTURE_ENV_MODE, GL::REPLACE)
         GL.Color3f(1.0, 1.0, 1.0)

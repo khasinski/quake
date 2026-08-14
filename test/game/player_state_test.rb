@@ -213,13 +213,28 @@ class PlayerStateTest < Minitest::Test
     assert_equal 30, @ps.ammo[:nails]
   end
 
-  def test_give_weapon_new_does_not_switch_to_lower_rank_weapon
+  def test_deathmatch_give_weapon_new_does_not_switch_to_lower_rank_weapon
     @ps.give_weapon(:lightning_gun, ammo_type: :cells, ammo_amount: 15)
 
-    assert @ps.give_weapon(:nailgun, ammo_type: :nails, ammo_amount: 30)
+    assert @ps.give_weapon(:nailgun, ammo_type: :nails, ammo_amount: 30, deathmatch: 1)
     assert_includes @ps.weapons_owned, :nailgun
     assert_equal :lightning_gun, @ps.current_weapon
     assert_equal 30, @ps.ammo[:nails]
+  end
+
+  def test_single_player_give_weapon_always_switches_like_quake_weapon_touch
+    @ps.give_weapon(:lightning_gun, ammo_type: :cells, ammo_amount: 15)
+
+    # items.qc weapon_touch: "if (!deathmatch) self.weapon = new".
+    assert @ps.give_weapon(:nailgun, ammo_type: :nails, ammo_amount: 30)
+    assert_equal :nailgun, @ps.current_weapon
+  end
+
+  def test_single_player_give_weapon_ignores_water_and_w_switch_gates
+    @ps.w_switch = 3
+
+    assert @ps.give_weapon(:lightning_gun, ammo_type: :cells, ammo_amount: 15, water_level: 2, w_switch: 3)
+    assert_equal :lightning_gun, @ps.current_weapon
   end
 
   def test_give_weapon_already_owned
@@ -821,6 +836,25 @@ class PlayerStateTest < Minitest::Test
     refute @ps.has_key?(:gold)
     assert_empty @ps.powerup_finished
     assert_equal 4, @ps.serverflags
+  end
+
+  def test_single_player_backpack_always_switches_like_quake_backpack_touch
+    @ps.give_weapon(:super_nailgun, ammo_type: :nails, ammo_amount: 10)
+    @ps.current_weapon = :super_nailgun
+    @ps.b_switch = 3
+
+    # items.qc BackpackTouch: "if (!deathmatch) self.weapon = new" — no rank
+    # or b_switch gating in single player.
+    assert @ps.add_backpack(ammo: { shells: 5 }, weapon: :super_shotgun)
+    assert_equal :super_shotgun, @ps.current_weapon
+  end
+
+  def test_deathmatch_backpack_keeps_higher_rank_weapon
+    @ps.give_weapon(:super_nailgun, ammo_type: :nails, ammo_amount: 10)
+    @ps.current_weapon = :super_nailgun
+
+    assert @ps.add_backpack(ammo: { shells: 5 }, weapon: :super_shotgun, deathmatch: 1)
+    assert_equal :super_nailgun, @ps.current_weapon
   end
 
   def test_keys_match_quake_single_pickup_and_consumption

@@ -27,7 +27,7 @@ class ItemPickupsTest < Minitest::Test
 
   def test_pickup_health_schedules_quake_regen_state
     ent = make_entity("item_health", Vec3.new(0.0, 0.0, 0.0))
-    pickups = Quake::Game::ItemPickups.new([ent])
+    pickups = Quake::Game::ItemPickups.new([ent], deathmatch: 1)
 
     @ps.health = 75
     pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 4.0)
@@ -35,6 +35,54 @@ class ItemPickupsTest < Minitest::Test
     assert_equal 24.0, ent.think_time
     assert_equal :sub_regen, ent.instance_variable_get(:@think)
     assert_equal "maps/b_bh25.bsp", ent.instance_variable_get(:@mdl)
+  end
+
+  def test_single_player_pickups_never_schedule_quake_respawn
+    entities = [
+      make_entity("item_health", Vec3.new(0.0, 0.0, 0.0)),
+      make_entity("item_armor1", Vec3.new(5.0, 0.0, 0.0)),
+      make_entity("item_shells", Vec3.new(10.0, 0.0, 0.0)),
+      make_entity("weapon_nailgun", Vec3.new(15.0, 0.0, 0.0)),
+      make_entity("item_artifact_super_damage", Vec3.new(20.0, 0.0, 0.0))
+    ]
+    pickups = Quake::Game::ItemPickups.new(entities)
+    @ps.health = 75
+
+    events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 4.0)
+
+    assert_equal 5, events.size
+    entities.each do |ent|
+      # items.qc: nextthink is only set "if (deathmatch)" — single player
+      # items stay gone forever.
+      assert pickups.picked_up?(ent)
+      assert_equal "", ent["model"]
+      assert_equal 0.0, ent.think_time
+      assert_nil ent.instance_variable_get(:@think)
+    end
+
+    assert_empty pickups.update(10_000.0, player_state: @ps)
+    entities.each { |ent| assert pickups.picked_up?(ent) }
+  end
+
+  def test_single_player_megahealth_rots_but_never_respawns
+    ent = make_entity("item_health", Vec3.new(0.0, 0.0, 0.0), "spawnflags" => "2")
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 2.0)
+
+    # item_megahealth_rot runs in single player too...
+    assert_equal :item_megahealth_rot, ent.instance_variable_get(:@think)
+    assert_equal 7.0, ent.think_time
+
+    @ps.health = 100
+    events = pickups.update(7.0, player_state: @ps)
+
+    # ...but "if (deathmatch == 1)" gates SUB_regen, so no respawn.
+    assert_empty events
+    assert pickups.picked_up?(ent)
+    assert_nil ent.instance_variable_get(:@think)
+    assert_equal 0.0, ent.think_time
+    assert_empty pickups.update(10_000.0, player_state: @ps)
   end
 
   def test_health_pickup_in_quake_deathmatch_two_does_not_respawn
@@ -103,7 +151,7 @@ class ItemPickupsTest < Minitest::Test
 
   def test_quake_sub_regen_restores_item_model_and_trigger_solidity
     ent = make_entity("item_shells", Vec3.new(0.0, 0.0, 0.0))
-    pickups = Quake::Game::ItemPickups.new([ent])
+    pickups = Quake::Game::ItemPickups.new([ent], deathmatch: 1)
 
     pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 1.0)
     pickups.update(30.99, player_state: @ps)
@@ -154,7 +202,7 @@ class ItemPickupsTest < Minitest::Test
 
   def test_megahealth_waits_for_quake_rot_before_regen_delay
     ent = make_entity("item_health", Vec3.new(0.0, 0.0, 0.0), "spawnflags" => "2")
-    pickups = Quake::Game::ItemPickups.new([ent])
+    pickups = Quake::Game::ItemPickups.new([ent], deathmatch: 1)
 
     pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 2.0)
 
@@ -206,7 +254,7 @@ class ItemPickupsTest < Minitest::Test
 
   def test_megahealth_rot_uses_quake_owner_when_player_state_not_passed
     ent = make_entity("item_health", Vec3.new(0.0, 0.0, 0.0), "spawnflags" => "2")
-    pickups = Quake::Game::ItemPickups.new([ent])
+    pickups = Quake::Game::ItemPickups.new([ent], deathmatch: 1)
 
     pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 2.0)
 
@@ -227,7 +275,7 @@ class ItemPickupsTest < Minitest::Test
 
   def test_megahealth_rot_uses_quake_owner_instead_of_update_player_state
     ent = make_entity("item_health", Vec3.new(0.0, 0.0, 0.0), "spawnflags" => "2")
-    pickups = Quake::Game::ItemPickups.new([ent])
+    pickups = Quake::Game::ItemPickups.new([ent], deathmatch: 1)
     other = Quake::Game::PlayerState.new
 
     pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 2.0)
@@ -335,7 +383,7 @@ class ItemPickupsTest < Minitest::Test
   def test_armor_pickup_schedules_quake_regen_state
     ent = make_entity("item_armor2", Vec3.new(0.0, 0.0, 0.0), "model" => "progs/armor.mdl")
     ent.instance_variable_set(:@solid, 1)
-    pickups = Quake::Game::ItemPickups.new([ent])
+    pickups = Quake::Game::ItemPickups.new([ent], deathmatch: 1)
 
     pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 7.0)
 
@@ -493,7 +541,7 @@ class ItemPickupsTest < Minitest::Test
   def test_ammo_pickup_schedules_quake_regen_state
     ent = make_entity("item_spikes", Vec3.new(0.0, 0.0, 0.0), "model" => "maps/b_nail0.bsp")
     ent.instance_variable_set(:@solid, 1)
-    pickups = Quake::Game::ItemPickups.new([ent])
+    pickups = Quake::Game::ItemPickups.new([ent], deathmatch: 1)
 
     pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 7.0)
 
@@ -630,7 +678,7 @@ class ItemPickupsTest < Minitest::Test
   def test_weapon_pickup_honors_quake_w_switch_limit_for_auto_switch
     @ps.w_switch = 3
     ent = make_entity("weapon_rocketlauncher", Vec3.new(0.0, 0.0, 0.0))
-    pickups = Quake::Game::ItemPickups.new([ent])
+    pickups = Quake::Game::ItemPickups.new([ent], deathmatch: 1)
 
     events = pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 12.5)
 
@@ -643,7 +691,7 @@ class ItemPickupsTest < Minitest::Test
   def test_weapon_pickup_zero_quake_w_switch_defaults_to_all_weapon_switches
     @ps.w_switch = 0
     ent = make_entity("weapon_rocketlauncher", Vec3.new(0.0, 0.0, 0.0))
-    pickups = Quake::Game::ItemPickups.new([ent])
+    pickups = Quake::Game::ItemPickups.new([ent], deathmatch: 1)
 
     pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 12.5)
 
@@ -653,7 +701,7 @@ class ItemPickupsTest < Minitest::Test
   def test_weapon_pickup_schedules_quake_regen_state
     ent = make_entity("weapon_nailgun", Vec3.new(0.0, 0.0, 0.0), "model" => "progs/g_nail.mdl")
     ent.instance_variable_set(:@solid, 1)
-    pickups = Quake::Game::ItemPickups.new([ent])
+    pickups = Quake::Game::ItemPickups.new([ent], deathmatch: 1)
 
     pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 3.0)
 
@@ -724,15 +772,39 @@ class ItemPickupsTest < Minitest::Test
     assert pickups.picked_up?(ent)
   end
 
-  def test_pickup_lightning_weapon_does_not_switch_in_water_like_quake
+  def test_deathmatch_pickup_lightning_weapon_does_not_switch_in_water_like_quake
     ent = make_entity("weapon_lightning", Vec3.new(0.0, 0.0, 0.0))
-    pickups = Quake::Game::ItemPickups.new([ent])
+    pickups = Quake::Game::ItemPickups.new([ent], deathmatch: 1)
 
     pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, water_level: 1)
 
     assert_includes @ps.weapons_owned, :lightning_gun
     assert_equal 15, @ps.ammo[:cells]
     assert_equal :shotgun, @ps.current_weapon
+  end
+
+  def test_single_player_weapon_pickup_always_switches_like_quake
+    @ps.give_weapon(:lightning_gun, ammo_type: :cells, ammo_amount: 15)
+    @ps.current_weapon = :lightning_gun
+    ent = make_entity("weapon_nailgun", Vec3.new(0.0, 0.0, 0.0))
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+
+    # items.qc weapon_touch: "if (!deathmatch) self.weapon = new" — single
+    # player switches even to a lower-ranked weapon.
+    assert_equal :nailgun, @ps.current_weapon
+  end
+
+  def test_single_player_lightning_pickup_switches_even_in_water_like_quake
+    ent = make_entity("weapon_lightning", Vec3.new(0.0, 0.0, 0.0))
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, water_level: 2)
+
+    # The FL_INWATER guard is QuakeWorld-only; items.qc v1.06 single player
+    # switches unconditionally.
+    assert_equal :lightning_gun, @ps.current_weapon
   end
 
   def test_pickup_not_repeated
@@ -940,7 +1012,7 @@ class ItemPickupsTest < Minitest::Test
     quad = make_entity("item_artifact_super_damage", Vec3.new(0.0, 0.0, 0.0), "model" => "progs/quaddama.mdl")
     ring = make_entity("item_artifact_invisibility", Vec3.new(100.0, 0.0, 0.0), "model" => "progs/invisibl.mdl")
     [quad, ring].each { |ent| ent.instance_variable_set(:@solid, 1) }
-    pickups = Quake::Game::ItemPickups.new([quad, ring])
+    pickups = Quake::Game::ItemPickups.new([quad, ring], deathmatch: 1)
 
     pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, game_time: 5.0)
     pickups.check_pickups(Vec3.new(100.0, 0.0, 0.0), @ps, game_time: 5.0)
@@ -1152,12 +1224,25 @@ class ItemPickupsTest < Minitest::Test
     ent = make_entity("item_backpack", Vec3.new(0.0, 0.0, 0.0))
     ent.instance_variable_set(:@items, 4096)
     ent.instance_variable_set(:@ammo_shells, 1)
-    pickups = Quake::Game::ItemPickups.new([ent])
+    pickups = Quake::Game::ItemPickups.new([ent], deathmatch: 1)
 
     pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
 
     assert_includes @ps.weapons_owned, :axe
     assert_equal :shotgun, @ps.current_weapon
+  end
+
+  def test_single_player_backpack_switches_to_quake_axe_item_bit
+    ent = make_entity("item_backpack", Vec3.new(0.0, 0.0, 0.0))
+    ent.instance_variable_set(:@items, 4096)
+    ent.instance_variable_set(:@ammo_shells, 1)
+    pickups = Quake::Game::ItemPickups.new([ent])
+
+    pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+
+    # items.qc BackpackTouch: "if (!deathmatch) self.weapon = new" — single
+    # player switches to the backpack weapon even when it ranks lower.
+    assert_equal :axe, @ps.current_weapon
   end
 
   def test_pickup_backpack_caps_ammo_and_grants_quake_weapon_bit
@@ -1197,7 +1282,24 @@ class ItemPickupsTest < Minitest::Test
     assert_equal :lightning_gun, @ps.current_weapon
   end
 
-  def test_pickup_backpack_keeps_better_quake_weapon_selected
+  def test_deathmatch_backpack_keeps_better_quake_weapon_selected
+    @ps.give_weapon(:super_nailgun, ammo_type: :nails, ammo_amount: 10)
+    @ps.current_weapon = :super_nailgun
+    ent = make_entity(
+      "item_backpack",
+      Vec3.new(0.0, 0.0, 0.0),
+      "items" => "2",
+      "ammo_shells" => "5"
+    )
+    pickups = Quake::Game::ItemPickups.new([ent], deathmatch: 1)
+
+    pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
+
+    assert_includes @ps.weapons_owned, :super_shotgun
+    assert_equal :super_nailgun, @ps.current_weapon
+  end
+
+  def test_single_player_backpack_switches_even_from_better_quake_weapon
     @ps.give_weapon(:super_nailgun, ammo_type: :nails, ammo_amount: 10)
     @ps.current_weapon = :super_nailgun
     ent = make_entity(
@@ -1210,8 +1312,9 @@ class ItemPickupsTest < Minitest::Test
 
     pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
 
+    # items.qc BackpackTouch: "if (!deathmatch) self.weapon = new".
     assert_includes @ps.weapons_owned, :super_shotgun
-    assert_equal :super_nailgun, @ps.current_weapon
+    assert_equal :super_shotgun, @ps.current_weapon
   end
 
   def test_pickup_backpack_honors_quake_b_switch_limit_for_auto_switch
@@ -1222,7 +1325,7 @@ class ItemPickupsTest < Minitest::Test
       "items" => "32",
       "ammo_rockets" => "5"
     )
-    pickups = Quake::Game::ItemPickups.new([ent])
+    pickups = Quake::Game::ItemPickups.new([ent], deathmatch: 1)
 
     pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
 
@@ -1239,21 +1342,21 @@ class ItemPickupsTest < Minitest::Test
       "items" => "32",
       "ammo_rockets" => "5"
     )
-    pickups = Quake::Game::ItemPickups.new([ent])
+    pickups = Quake::Game::ItemPickups.new([ent], deathmatch: 1)
 
     pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps)
 
     assert_equal :rocket_launcher, @ps.current_weapon
   end
 
-  def test_pickup_backpack_does_not_switch_to_lightning_in_water_like_quake
+  def test_deathmatch_backpack_does_not_switch_to_lightning_in_water_like_quake
     ent = make_entity(
       "item_backpack",
       Vec3.new(0.0, 0.0, 0.0),
       "items" => "64",
       "ammo_cells" => "5"
     )
-    pickups = Quake::Game::ItemPickups.new([ent])
+    pickups = Quake::Game::ItemPickups.new([ent], deathmatch: 1)
 
     pickups.check_pickups(Vec3.new(0.0, 0.0, 0.0), @ps, water_level: 1)
 

@@ -275,7 +275,10 @@ module Quake
           owner.health -= 1
           ent.think_time = game_time.to_f + 1.0
         else
-          if silly_old_deathmatch?
+          # items.qc item_megahealth_rot: only deathmatch schedules SUB_regen
+          # ("if (deathmatch == 1)"; QW widens to "deathmatch != 2") — single
+          # player and deathmatch 2 leave the item gone.
+          if single_player? || silly_old_deathmatch?
             ent.instance_variable_set(:@think, nil)
             ent.think_time = 0.0
           else
@@ -293,6 +296,10 @@ module Quake
         ent.instance_variable_set(:@think, think)
       end
 
+      # QuakeC never sets nextthink on picked-up items outside deathmatch
+      # (items.qc: "if (deathmatch) self.nextthink = time + 20" and friends),
+      # so single-player items stay gone forever. Megahealth rot is the one
+      # exception — it runs in single player too.
       def regen_delay_and_think(ent, defn)
         case defn[:type]
         when :health
@@ -301,27 +308,35 @@ module Quake
 
             [5.0, :item_megahealth_rot]
           else
-            return [nil, nil] if silly_old_deathmatch?
+            return [nil, nil] if single_player? || silly_old_deathmatch?
 
             [20.0, :sub_regen]
           end
         when :armor
-          return [nil, nil] if silly_old_deathmatch?
+          return [nil, nil] if single_player? || silly_old_deathmatch?
 
           [20.0, :sub_regen]
         when :ammo, :legacy_weapon_ammo
-          return [nil, nil] if silly_old_deathmatch?
+          return [nil, nil] if single_player? || silly_old_deathmatch?
 
           [deathmatch_fast_ammo_respawn? ? 15.0 : 30.0, :sub_regen]
         when :weapon
+          return [nil, nil] if single_player?
+
           [30.0, :sub_regen]
         when :powerup
+          return [nil, nil] if single_player?
+
           if %w[item_artifact_invulnerability item_artifact_invisibility].include?(ent.classname)
             [300.0, :sub_regen]
           else
             [60.0, :sub_regen]
           end
         end
+      end
+
+      def single_player?
+        @deathmatch == 0
       end
 
       def deathmatch_fast_ammo_respawn?
@@ -389,7 +404,8 @@ module Quake
                          ammo_amount: defn[:ammo_amount],
                          water_level: water_level,
                          game_time: game_time,
-                         w_switch: ps.respond_to?(:w_switch) ? ps.w_switch : 8)
+                         w_switch: ps.respond_to?(:w_switch) ? ps.w_switch : 8,
+                         deathmatch: @deathmatch)
 
         when :powerup
           picked = ps.add_powerup(powerup_type(defn, ent), game_time: game_time, finish_time: recovered_powerup_finish_time(ent))
@@ -415,7 +431,8 @@ module Quake
             weapon: backpack_weapon(ent),
             water_level: water_level,
             game_time: game_time,
-            b_switch: ps.respond_to?(:b_switch) ? ps.b_switch : 8
+            b_switch: ps.respond_to?(:b_switch) ? ps.b_switch : 8,
+            deathmatch: @deathmatch
           )
           apply_deathmatch_rocket_backpack_minimum(ps, ent) if picked
           picked

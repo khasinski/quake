@@ -580,7 +580,7 @@ module Quake
         true
       end
 
-      def add_backpack(ammo:, weapon: nil, water_level: 0, game_time: nil, b_switch: nil)
+      def add_backpack(ammo:, weapon: nil, water_level: 0, game_time: nil, b_switch: nil, deathmatch: 0)
         return false unless alive?
 
         ammo.each do |type, amount|
@@ -589,8 +589,14 @@ module Quake
 
         if weapon
           current = @current_weapon
-          give_weapon(weapon, game_time: game_time)
-          @current_weapon = current unless backpack_weapon_switch_allowed?(weapon, water_level, b_switch)
+          give_weapon(weapon, game_time: game_time, deathmatch: deathmatch)
+          if deathmatch.to_i.zero?
+            # items.qc BackpackTouch: "if (!deathmatch) self.weapon = new" —
+            # single player always switches to the backpack's weapon.
+            @current_weapon = weapon
+          elsif !backpack_weapon_switch_allowed?(weapon, water_level, b_switch)
+            @current_weapon = current
+          end
         end
         true
       end
@@ -616,7 +622,8 @@ module Quake
       end
 
       # Give weapon, returns true if Quake weapon_touch accepts the pickup.
-      def give_weapon(weapon, ammo_type: nil, ammo_amount: 0, water_level: 0, game_time: nil, w_switch: nil)
+      def give_weapon(weapon, ammo_type: nil, ammo_amount: 0, water_level: 0, game_time: nil, w_switch: nil,
+                      deathmatch: 0)
         return false unless alive?
 
         had_weapon = @weapons_owned.include?(weapon)
@@ -625,8 +632,12 @@ module Quake
 
         add_ammo(ammo_type, ammo_amount) if ammo_type && ammo_amount > 0
 
-        if weapon_pickup_rank(weapon) < weapon_pickup_rank(@current_weapon) &&
-           weapon_switch_allowed?(weapon, water_level, w_switch)
+        if deathmatch.to_i.zero?
+          # items.qc weapon_touch: "if (!deathmatch) self.weapon = new" —
+          # single player always switches to the picked-up weapon.
+          @current_weapon = weapon
+        elsif weapon_pickup_rank(weapon) < weapon_pickup_rank(@current_weapon) &&
+              weapon_switch_allowed?(weapon, water_level, w_switch)
           @current_weapon = weapon
         end
         true

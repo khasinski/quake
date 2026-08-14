@@ -120,7 +120,7 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal 1, button.frame
   end
 
-  def test_button_move_uses_quake_sub_calcmove_minimum_travel_time
+  def test_button_short_move_holds_then_snaps_like_quake_sub_calcmove
     button = entity(
       "classname" => "func_button",
       "model" => "*1",
@@ -133,12 +133,14 @@ class BrushEntitiesTest < Minitest::Test
 
     button.instance_variable_set(:@triggered, true)
     brush.update(0.0, Vec3::ORIGIN)
-    brush.update(0.01, Vec3::ORIGIN)
+    brush.update(0.05, Vec3::ORIGIN)
 
+    # subs.qc SUB_CalcMove: traveltime < 0.1 keeps velocity zero and
+    # SUB_CalcMoveDone snaps the mover to the destination at ltime + 0.1
     assert_equal :opening, button.state
-    assert_in_delta 1.0 / 3.0, button.position.x
+    assert_vec3 Vec3::ORIGIN, button.position
 
-    brush.update(0.02, Vec3::ORIGIN)
+    brush.update(0.05, Vec3::ORIGIN)
 
     assert_equal :open, button.state
     assert_vec3 Vec3.new(1.0, 0.0, 0.0), button.position
@@ -882,6 +884,24 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal :idle, door.state
   end
 
+  def test_dead_player_does_not_open_quake_door_trigger_field
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "angle" => "90"
+    )
+    player_state = Quake::Game::PlayerState.new
+    player_state.health = 0
+    brush = Quake::Game::BrushEntities.new(
+      [door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {}
+    )
+
+    # doors.qc door_trigger_touch: "if (other.health <= 0) return;"
+    brush.update(0.1, Vec3.new(100.0, 8.0, 8.0), player_state: player_state)
+
+    assert_equal :idle, door.state
+  end
+
   def test_targetnamed_door_does_not_open_by_touch_like_quake
     door = entity(
       "classname" => "func_door",
@@ -1315,6 +1335,31 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal ["misc/talk.wav"], sound_events.trigger_sounds
   end
 
+  def test_secret_door_touch_message_uses_quake_two_second_throttle
+    door = entity(
+      "classname" => "func_door_secret",
+      "model" => "*1",
+      "message" => "A secret door opens"
+    )
+    player_state = Quake::Game::PlayerState.new
+    sound_events = TriggerSoundEvents.new
+    brush = Quake::Game::BrushEntities.new(
+      [door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {},
+      sound_events: sound_events
+    )
+
+    # doors.qc secret_touch: self.attack_finished = time + 2 throttles
+    # repeat touches, so staying next to the door does not spam talk.wav
+    brush.update(0.1, Vec3.new(32.0, 8.0, 8.0), player_state: player_state)
+    brush.update(0.1, Vec3.new(32.0, 8.0, 8.0), player_state: player_state)
+
+    assert_equal ["misc/talk.wav"], sound_events.trigger_sounds
+
+    brush.update(2.0, Vec3.new(32.0, 8.0, 8.0), player_state: player_state)
+
+    assert_equal ["misc/talk.wav", "misc/talk.wav"], sound_events.trigger_sounds
+  end
+
   def test_secret_door_calculates_quake_destinations_from_angle_and_size
     door = entity(
       "classname" => "func_door_secret",
@@ -1736,6 +1781,71 @@ class BrushEntitiesTest < Minitest::Test
     assert_equal 94, player_state.health
     assert_equal "squish", player_state.deathtype
     assert_equal :closing, door.state
+  end
+
+  def test_blocked_closing_door_refires_targets_like_quake_door_go_up
+    opener = entity("classname" => "trigger_relay", "target" => "door1")
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "targetname" => "door1",
+      "target" => "fire_count",
+      "angle" => "0",
+      "speed" => "56",
+      "wait" => "0.5"
+    )
+    counter = entity(
+      "classname" => "trigger_counter",
+      "targetname" => "fire_count",
+      "count" => "2",
+      "spawnflags" => "1"
+    )
+    player_state = Quake::Game::PlayerState.new
+    brush = Quake::Game::BrushEntities.new(
+      [opener, door, counter], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)),
+      target_map([opener, door, counter])
+    )
+
+    brush.use_targets(opener, activator: opener)
+    brush.update(1.0, Vec3.new(256.0, 256.0, 256.0))
+    assert_equal :open, door.state
+    assert_equal 1, counter.count
+
+    brush.update(0.5, Vec3.new(256.0, 256.0, 256.0))
+    assert_equal :closing, door.state
+
+    # doors.qc door_blocked -> door_go_up: the reversal path always calls
+    # SUB_UseTargets again
+    brush.update(0.1, Vec3.new(60.0, 8.0, 8.0), player_state: player_state)
+
+    assert_equal :opening, door.state
+    assert_equal 98, player_state.health
+    assert_equal 0, counter.count
+  end
+
+  def test_blocked_opening_shootable_door_restores_quake_takedamage
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*1",
+      "health" => "10",
+      "angle" => "0"
+    )
+    player_state = Quake::Game::PlayerState.new
+    brush = Quake::Game::BrushEntities.new(
+      [door], level_with_model(size: Vec3.new(64.0, 16.0, 16.0)), {}
+    )
+
+    assert brush.damage_brush_entity(door, 10.0, activator: door)
+    assert_equal 0, door.instance_variable_get(:@takedamage)
+
+    # doors.qc door_blocked -> door_go_down: resets health and takedamage
+    # for shootable doors as soon as the door starts back down
+    brush.update(0.1, Vec3.new(32.0, 8.0, 8.0), player_state: player_state)
+
+    assert_equal :closing, door.state
+    assert_equal 10.0, door.health
+    assert_equal 1, door.instance_variable_get(:@takedamage)
+    refute door.instance_variable_get(:@shot_disabled)
   end
 
   def test_blocked_key_door_with_negative_wait_does_not_reverse
@@ -2716,6 +2826,34 @@ class BrushEntitiesTest < Minitest::Test
     brush.update(0.1, Vec3::ORIGIN)
 
     assert trigger.instance_variable_get(:@removed)
+  end
+
+  def test_trigger_once_overrides_authored_wait_like_quake
+    trigger = entity(
+      "classname" => "trigger_once",
+      "model" => "*1",
+      "target" => "door1",
+      "wait" => "5"
+    )
+    door = entity(
+      "classname" => "func_door",
+      "model" => "*2",
+      "targetname" => "door1"
+    )
+    brush = Quake::Game::BrushEntities.new(
+      [trigger, door], level_with_models(2, size: Vec3.new(16.0, 16.0, 16.0)),
+      target_map([trigger, door])
+    )
+    player = entity("classname" => "player")
+
+    # triggers.qc trigger_once: self.wait = -1 before trigger_multiple,
+    # so an authored wait never turns it into a repeatable trigger
+    assert_equal(-1.0, trigger.wait)
+
+    assert brush.touch_trigger(trigger, activator: player)
+
+    assert trigger.instance_variable_get(:@touch_disabled)
+    assert_equal :sub_remove, trigger.instance_variable_get(:@think)
   end
 
   def test_notouch_trigger_once_is_not_fired_by_touch

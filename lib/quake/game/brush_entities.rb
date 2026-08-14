@@ -291,6 +291,8 @@ module Quake
         when "trigger_setskill"
           remove_entity(ent)
         when "trigger_once", "trigger_multiple"
+          # triggers.qc trigger_once: self.wait = -1 overrides any authored wait
+          ent.wait = -1.0 if ent.classname == "trigger_once"
           setup_multi_trigger(ent)
         when "trigger_secret"
           setup_secret_trigger(ent)
@@ -796,7 +798,9 @@ module Quake
         when STATE_IDLE, STATE_CLOSED
           # Check if player is touching the door, its generated trigger field, or if targeted.
           door_touch = door_model_touch?(ent, player_pos)
-          trigger_touch = door_trigger_field_touch?(ent, player_pos)
+          # doors.qc door_trigger_touch: "if (other.health <= 0) return;"
+          trigger_touch = door_trigger_field_touch?(ent, player_pos) &&
+                          door_trigger_actor_alive?(player_state)
           keyed_door = linked_door_keyed?(ent)
           key_touch = keyed_door && door_touch
           triggered = ent.instance_variable_get(:@triggered)
@@ -1073,31 +1077,21 @@ module Quake
         dist = diff.length
         move_end = ent.instance_variable_get(:@move_end_pos)
 
-        if dist < 0.1
-          unless move_end == target
-            ent.instance_variable_set(:@move_start_pos, current)
-            ent.instance_variable_set(:@move_end_pos, target)
-            ent.instance_variable_set(:@move_elapsed, 0.0)
-            ent.instance_variable_set(:@move_duration, 0.1)
-          end
-          elapsed = ent.instance_variable_get(:@move_elapsed).to_f + dt
-          duration = ent.instance_variable_get(:@move_duration).to_f
-          ent.instance_variable_set(:@move_elapsed, elapsed)
-          ent.position = target
-          if elapsed >= duration
-            ent.instance_variable_set(:@move_fraction, 1.0)
-            clear_move_timing(ent)
-          else
-            ent.instance_variable_set(:@move_fraction, 0.0)
-          end
-          return
-        end
-
         unless move_end == target
           ent.instance_variable_set(:@move_start_pos, current)
           ent.instance_variable_set(:@move_end_pos, target)
           ent.instance_variable_set(:@move_elapsed, 0.0)
-          ent.instance_variable_set(:@move_duration, [dist / ent.speed, 0.03].max)
+          travel_time = dist < 0.1 ? 0.0 : dist / ent.speed
+          # subs.qc SUB_CalcMove: a move to the same origin or with
+          # traveltime < 0.1 keeps velocity zero and SUB_CalcMoveDone snaps
+          # the mover to the destination at ltime + 0.1 (no gradual motion)
+          if travel_time < 0.1
+            ent.instance_variable_set(:@move_duration, 0.1)
+            ent.instance_variable_set(:@move_snap, true)
+          else
+            ent.instance_variable_set(:@move_duration, travel_time)
+            ent.instance_variable_set(:@move_snap, false)
+          end
         end
 
         elapsed = ent.instance_variable_get(:@move_elapsed).to_f + dt
@@ -1110,9 +1104,11 @@ module Quake
           ent.instance_variable_set(:@move_fraction, 1.0)
           clear_move_timing(ent)
         else
-          start = ent.instance_variable_get(:@move_start_pos)
-          total_diff = target - start
-          ent.position = start + total_diff * fraction
+          unless ent.instance_variable_get(:@move_snap)
+            start = ent.instance_variable_get(:@move_start_pos)
+            total_diff = target - start
+            ent.position = start + total_diff * fraction
+          end
           ent.instance_variable_set(:@move_fraction, 0.0)
         end
       end
@@ -1122,6 +1118,7 @@ module Quake
         ent.instance_variable_set(:@move_end_pos, nil)
         ent.instance_variable_set(:@move_elapsed, 0.0)
         ent.instance_variable_set(:@move_duration, 0.0)
+        ent.instance_variable_set(:@move_snap, false)
       end
 
       def near_entity?(ent, player_pos, radius)
@@ -1134,6 +1131,12 @@ module Quake
         dy = player_pos.y - center.y
         dz = player_pos.z - center.z
         (dx * dx + dy * dy + dz * dz) < radius * radius
+      end
+
+      def door_trigger_actor_alive?(player_state)
+        return true unless player_state
+
+        player_state.alive?
       end
 
       def door_trigger_field_touch?(ent, player_pos)
@@ -1246,9 +1249,25 @@ module Quake
         player_state.take_damage(damage)
         return if ent.wait.negative?
 
-        ent.state = ent.state == STATE_CLOSING ? STATE_OPENING : STATE_CLOSING
-        play_brush_noise(ent, :@noise2)
-        ent.instance_variable_set(:@move_fraction, 0.0)
+        if ent.state == STATE_CLOSING
+          # doors.qc door_blocked -> door_go_up: reversing back up re-fires
+          # the door's targets (door_go_up always calls SUB_UseTargets)
+          ent.state = STATE_OPENING
+          play_brush_noise(ent, :@noise2)
+          ent.instance_variable_set(:@move_fraction, 0.0)
+          use_door_targets(ent, activator: player_state)
+        else
+          # doors.qc door_blocked -> door_go_down: a shootable door becomes
+          # damageable again when it starts back down
+          ent.state = STATE_CLOSING
+          if shootable_door?(ent)
+            ent.health = ent.instance_variable_get(:@max_health)
+            ent.instance_variable_set(:@takedamage, 1)
+            ent.instance_variable_set(:@shot_disabled, false)
+          end
+          play_brush_noise(ent, :@noise2)
+          ent.instance_variable_set(:@move_fraction, 0.0)
+        end
       end
 
       def platform_blocked(ent, player_pos, player_state)
@@ -1684,7 +1703,11 @@ module Quake
 
         case ent.state
         when STATE_IDLE, STATE_CLOSED
-          touch_door_message(ent, player_state) if near_entity?(ent, player_pos, 128.0)
+          # doors.qc secret_touch: message touches are throttled by
+          # attack_finished (2 seconds), same field secret_blocked uses
+          if near_entity?(ent, player_pos, 128.0) && secret_touch_allowed?(ent, player_state)
+            touch_door_message(ent, player_state)
+          end
         when STATE_OPENING
           move_toward(ent, ent.instance_variable_get(:@open_pos), @time_step)
           secret_door_blocked(ent, player_pos, player_state)
@@ -1717,6 +1740,16 @@ module Quake
         calculate_secret_door_destinations(ent)
         play_brush_noise(ent, :@noise1)
         start_secret_move(ent, :move1, ent.instance_variable_get(:@secret_dest1))
+      end
+
+      # doors.qc secret_touch: only players, and no sooner than 2 seconds
+      # after the previous touch (self.attack_finished = time + 2)
+      def secret_touch_allowed?(ent, player_state)
+        return false unless player_state&.classname == "player"
+        return false if ent.instance_variable_get(:@attack_finished).to_f > @time
+
+        ent.instance_variable_set(:@attack_finished, @time + 2.0)
+        true
       end
 
       def secret_door_blocked(ent, player_pos, player_state)

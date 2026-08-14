@@ -391,6 +391,26 @@ class WeaponDamageTest < Minitest::Test
     assert box.removed?
   end
 
+  # combat.qc CanDamage accepts a trace that hits the bmodel target itself
+  # (trace_ent == targ), so a shootable door's own solid model must not
+  # shield it from radius damage
+  def test_radius_damage_opens_shootable_door_despite_its_own_solid_model_like_quake
+    engine = build_engine(level: open_level_with_solid_door_model)
+    door = Quake::Entity.new(
+      "classname" => "func_door",
+      "model" => "*1",
+      "health" => "4",
+      "angle" => "0"
+    )
+    entities = [door]
+    engine.instance_variable_set(:@entities, entities)
+    engine.instance_variable_set(:@brush_game, Quake::Game::BrushEntities.new(entities, engine.level, {}))
+
+    engine.send(:apply_radius_damage, Vec3::ORIGIN, 120.0)
+
+    assert_equal :opening, door.state
+  end
+
   def test_bullets_kill_shootable_trigger_and_fire_targets_like_quake
     engine = build_engine(level: open_level_with_trigger_model)
     trigger = Quake::Entity.new(
@@ -606,6 +626,23 @@ class WeaponDamageTest < Minitest::Test
 
     assert_equal 90.0, target.health
     assert_vec3_in_delta Vec3.new(80.0, 0.0, 0.0), target.velocity
+  end
+
+  # qw combat.qc T_Damage: the rj kick applies only when the attacker is the
+  # player himself, not for world/monster inflicted damage
+  def test_quake_rj_extra_player_momentum_requires_player_attacker
+    engine = build_engine
+    engine.rj = 2.0
+    inflictor = Quake::Entity.new("classname" => "rocket", "origin" => "0 -10 -4")
+
+    engine.send(:apply_player_damage_momentum, 10.0, inflictor)
+
+    assert_vec3_in_delta Vec3.new(0.0, 80.0, 0.0), engine.player.velocity
+
+    engine.player.velocity = Vec3::ORIGIN
+    engine.send(:apply_player_damage_momentum, 10.0, inflictor, engine.player_state)
+
+    assert_vec3_in_delta Vec3.new(0.0, 100.0, 0.0), engine.player.velocity
   end
 
   def test_player_direct_damage_sets_quake_monster_enemy
@@ -2856,17 +2893,37 @@ class WeaponDamageTest < Minitest::Test
     refute blocker.removed?
   end
 
-  def test_lightning_side_trace_damages_entity
+  # weapons.qc LightningDamage discards the result of normalize(f), so the
+  # side offset is built from the unnormalized delta: a long beam pushes the
+  # side traces thousands of units away and they miss targets near the beam
+  def test_lightning_side_traces_use_quake_unnormalized_offset_and_miss_nearby_targets
     engine = build_engine
     engine.player.instance_variable_set(:@yaw, 90.0)
     target = Quake::Entity.new(
       "classname" => "monster_army",
-      "origin" => "16 100 0",
+      "origin" => "20 100 0",
       "health" => "50"
     )
     engine.instance_variable_set(:@entities, [target])
 
     engine.send(:fire_lightning, lightning_event)
+
+    assert_equal 50.0, target.health
+  end
+
+  # weapons.qc LightningDamage: f = p2 - p1 (normalize result discarded),
+  # f_x = 0 - f_y, f_y = f_x, f = f * 16 -- a delta with y = -1 yields a
+  # (16, 16, 0) side offset that can hit a target the center trace misses
+  def test_lightning_side_trace_offset_matches_quake_unnormalized_delta
+    engine = build_engine
+    target = Quake::Entity.new(
+      "classname" => "monster_army",
+      "origin" => "60 30 0",
+      "health" => "50"
+    )
+    engine.instance_variable_set(:@entities, [target])
+
+    engine.send(:lightning_damage, Vec3.new(0.0, 0.0, 0.0), Vec3.new(100.0, -1.0, 0.0), 30)
 
     assert_equal 20.0, target.health
   end
@@ -3073,9 +3130,13 @@ class WeaponDamageTest < Minitest::Test
     engine.game_time = 1.61
     engine.send(:fire_weapon)
 
+    # weapons.qc W_Attack replays lstart.wav on every refire while lhit.wav
+    # is throttled by t_width (0.6s)
     assert_equal [
       "weapons/lstart.wav",
       "weapons/lhit.wav",
+      "weapons/lstart.wav",
+      "weapons/lstart.wav",
       "weapons/lstart.wav",
       "weapons/lhit.wav"
     ], sound_events.weapon_sounds
@@ -3661,6 +3722,41 @@ class WeaponDamageTest < Minitest::Test
       maxs: Vec3.new(96.0, 16.0, 32.0),
       origin: Vec3::ORIGIN,
       head_nodes: [0, 0, 0, 0],
+      vis_leafs: 0,
+      first_face: 0,
+      num_faces: 0
+    )
+    level
+  end
+
+  # Like open_level_with_trigger_model, but the door sub-model is genuinely
+  # solid on the far side of x=80, so point traces into it stop at its face.
+  def open_level_with_solid_door_model
+    world_plane = Quake::Bsp::Plane.new(normal: Vec3.new(1.0, 0.0, 0.0), dist: 10_000.0, type: 0)
+    door_plane = Quake::Bsp::Plane.new(normal: Vec3.new(1.0, 0.0, 0.0), dist: 80.0, type: 0)
+    clipnode = Quake::Bsp::ClipNode.new(plane_index: 0, children: [-1, -1])
+    world_node = node_with_children([~0, ~0])
+    door_node = Quake::Bsp::Node.new(
+      plane_index: 1,
+      children: [~1, ~0],
+      mins: Vec3::ORIGIN,
+      maxs: Vec3::ORIGIN,
+      first_face: 0,
+      num_faces: 0
+    )
+    empty_leaf = leaf_with_contents(Quake::Physics::CONTENTS_EMPTY)
+    solid_leaf = leaf_with_contents(Quake::Physics::CONTENTS_SOLID)
+    level = level_with(
+      planes: [world_plane, door_plane],
+      clipnodes: [clipnode],
+      nodes: [world_node, door_node],
+      leafs: [empty_leaf, solid_leaf]
+    )
+    level.models << Quake::Bsp::Model.new(
+      mins: Vec3.new(80.0, -16.0, 0.0),
+      maxs: Vec3.new(96.0, 16.0, 32.0),
+      origin: Vec3::ORIGIN,
+      head_nodes: [1, 0, 0, 0],
       vis_leafs: 0,
       first_face: 0,
       num_faces: 0

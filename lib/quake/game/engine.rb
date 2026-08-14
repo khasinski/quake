@@ -1159,8 +1159,10 @@ module Quake
 
         @drown_damage += 2.0
         @drown_damage = 10.0 if @drown_damage > 15.0
-        result = damage_player(@drown_damage)
-        @sound_events&.on_player(rand > 0.5 ? :drown1 : :drown2) if result[:take].positive? && @player_state.alive?
+        # client.qc WaterMove: T_Damage(self, world, world, dmg); the drown
+        # sound and single death bubble come from player.qc PainSound via
+        # th_pain (only while watertype is water, lburn sounds in slime/lava)
+        damage_player(@drown_damage, pain_sound: true)
         @drown_pain_finished = @game_time + 1.0
       end
 
@@ -1190,7 +1192,7 @@ module Quake
         end
 
         was_alive = @player_state.alive?
-        apply_player_direct_damage_momentum(amount, inflictor) if apply_momentum
+        apply_player_direct_damage_momentum(amount, inflictor, attacker) if apply_momentum
         result = @player_state.take_damage(amount, game_time: @game_time)
         result = result.merge(display_take: (amount.to_f - result[:save].to_f).ceil)
         trigger_damage_flash(result)
@@ -1206,7 +1208,7 @@ module Quake
           return result
         end
 
-        if result[:take].positive?
+        if player_pain_reaction?(result)
           select_player_pain_animation
           if pain_sound
             play_player_pain_sound(attacker: attacker || inflictor)
@@ -1215,6 +1217,20 @@ module Quake
           end
         end
         result
+      end
+
+      # combat.qc T_Damage calls th_pain after any hit that godmode or
+      # invincibility didn't block, even when armor absorbed all of it
+      # (take 0); player.qc player_pain then skips the whole reaction
+      # (animation and PainSound) while a weapon animation is running or
+      # the invisibility ring is active (eyes have no pain frames).
+      def player_pain_reaction?(result)
+        return false unless result[:take].positive? || result[:save].to_f.positive?
+        return false if (@player_state.flags & PlayerState::FL_GODMODE) != 0
+        return false if @player_state.invulnerable_to_damage?(game_time: @game_time)
+        return false if @player&.instance_variable_get(:@weaponframe).to_i.positive?
+
+        !@player_state.powerup_active?(:ring, game_time: @game_time)
       end
 
       def play_player_pain_sound(attacker: nil)
@@ -2412,10 +2428,9 @@ module Quake
       end
 
       def play_lightning_start_sound
-        if (@lightning_attack_active_until || 0.0) < @game_time
-          @sound_events&.on_weapon_fire(WeaponSound.new(sound: "weapons/lstart.wav"))
-        end
-        @lightning_attack_active_until = @game_time + 0.2
+        # weapons.qc W_Attack plays lstart.wav on every lightning attack;
+        # with attack_finished at 0.1s it retriggers on each refire
+        @sound_events&.on_weapon_fire(WeaponSound.new(sound: "weapons/lstart.wav"))
       end
 
       def fire_axe(event)
@@ -2529,8 +2544,7 @@ module Quake
       end
 
       def lightning_damage(src, dst, damage)
-        dir = (dst - src).normalize
-        side = quake_lightning_side_offset(dir)
+        side = quake_lightning_side_offset(dst - src)
         offsets = [
           Math::Vec3::ORIGIN,
           side,
@@ -2560,10 +2574,12 @@ module Quake
         ent.velocity = Math::Vec3.new(ent.velocity.x, ent.velocity.y, ent.velocity.z + 400.0)
       end
 
-      def quake_lightning_side_offset(dir)
-        # QuakeC LightningDamage mutates f_x before assigning f_y, so both
-        # horizontal side-offset components use the negated original y value.
-        component = -dir.y
+      def quake_lightning_side_offset(delta)
+        # QuakeC LightningDamage discards the result of "normalize(f)", so the
+        # offset comes from the unnormalized p2 - p1 delta, and f_x is mutated
+        # before f_y is assigned, so both horizontal side-offset components use
+        # the negated original y value.
+        component = -delta.y
         Math::Vec3.new(component, component, 0.0) * 16.0
       end
 
@@ -3679,6 +3695,10 @@ module Quake
       end
 
       def trigger_weapon_punch(event)
+        # weapons.qc: the axe never sets punchangle, so a residual punch
+        # from another weapon keeps decaying instead of being reset
+        return unless event.kick
+
         @weapon_punch_angle = WEAPON_PUNCH_ANGLES.fetch(event.kick, Math::Vec3::ORIGIN)
       end
 
@@ -4119,7 +4139,7 @@ module Quake
           if points.positive? && can_radius_damage_position?(@player.position, origin)
             points *= 0.5 if attacker_player
             player_points = player_damage(points)
-            apply_player_damage_momentum(player_points, inflictor || origin)
+            apply_player_damage_momentum(player_points, inflictor || origin, radius_attacker)
             @player_state.deathtype = deathtype if deathtype
             damage_player(
               player_points,
@@ -4182,7 +4202,10 @@ module Quake
         return true unless @level
         return can_radius_damage_position?(position, origin) unless ent.brush_entity?
 
-        solid_brush = @entities.select(&:brush_entity?)
+        # combat.qc CanDamage: bmodels trace to their bounds center and accept
+        # a trace that hits the target itself (trace_ent == targ), so the
+        # target's own model must not block the trace.
+        solid_brush = @entities.select { |other| other.brush_entity? && !other.equal?(ent) }
         trace = Physics::HullTrace.trace_world_and_entities(
           @level, origin, position, solid_brush, hull_num: 0
         )
@@ -4323,13 +4346,13 @@ module Quake
         attacker
       end
 
-      def apply_player_direct_damage_momentum(amount, inflictor)
+      def apply_player_direct_damage_momentum(amount, inflictor, attacker = nil)
         return unless @player&.instance_variable_get(:@movetype) == MOVETYPE_WALK
 
-        apply_player_damage_momentum(amount, inflictor)
+        apply_player_damage_momentum(amount, inflictor, attacker)
       end
 
-      def apply_player_damage_momentum(amount, inflictor)
+      def apply_player_damage_momentum(amount, inflictor, attacker = nil)
         return unless @player
         return unless inflictor
 
@@ -4338,9 +4361,11 @@ module Quake
 
         dir = (@player.position - center).normalize
         @player.velocity = @player.velocity + dir * amount.to_f * 8.0
-        # T_Damage adds dir*damage*rj for self-inflicted player damage
-        # (rocket jumps) when the rj server setting exceeds 1
+        # T_Damage adds dir*damage*rj only for self-inflicted player damage
+        # (attacker.netname == targ.netname rocket jumps) when the rj server
+        # setting exceeds 1
         return unless rj.to_f > 1.0
+        return unless player_attacker?(attacker)
 
         @player.velocity = @player.velocity + dir * amount.to_f * rj.to_f
       end

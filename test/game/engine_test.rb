@@ -3811,6 +3811,25 @@ class EngineTest < Minitest::Test
     assert_equal Quake::Math::Vec3.new(-4.0, 0.0, 0.0), engine.instance_variable_get(:@weapon_punch_angle)
   end
 
+  # weapons.qc: the axe never touches punchangle, so a residual punch from
+  # another weapon keeps decaying instead of snapping to zero
+  def test_axe_fire_keeps_quake_residual_weapon_punch
+    engine = Quake::Game::Engine.allocate
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player_state = Quake::Game::PlayerState.new
+    player_state.current_weapon = :axe
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, FakeSoundEvents.new)
+    engine.instance_variable_set(:@attack_finished, 0.0)
+    engine.instance_variable_set(:@weapon_punch_angle, Quake::Math::Vec3.new(-1.5, 0.0, 0.0))
+    engine.game_time = 1.0
+
+    engine.stub(:fire_axe, nil) { engine.send(:fire_weapon) }
+
+    assert_equal Quake::Math::Vec3.new(-1.5, 0.0, 0.0), engine.instance_variable_get(:@weapon_punch_angle)
+  end
+
   def test_quake_weapon_punch_decays_by_vector_length
     engine = Quake::Game::Engine.allocate
     engine.instance_variable_set(:@bonus_cshift_percent, 0.0)
@@ -4229,6 +4248,66 @@ class EngineTest < Minitest::Test
 
     assert_equal 95, player_state.health
     assert_equal 0, player.instance_variable_get(:@axhitme)
+    assert_empty sound_events.player_events
+  end
+
+  # combat.qc T_Damage: armor can absorb the whole hit (take 0) but th_pain
+  # still runs, so the pain animation and PainSound trigger
+  def test_armor_absorbed_player_damage_still_triggers_quake_pain_reaction
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.armor = 100
+    player_state.armor_type = 3
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.game_time = 1.0
+
+    engine.stub(:rand, 0.0) { engine.send(:damage_player, 2.0, pain_sound: true) }
+
+    assert_equal 100, player_state.health
+    assert_equal 98, player_state.armor
+    assert_equal 35, player.instance_variable_get(:@frame)
+    assert_equal [:pain1], sound_events.player_events
+  end
+
+  # player.qc player_pain: the invisibility ring skips the whole pain
+  # reaction (eyes have no pain frames), including PainSound
+  def test_ring_powerup_blocks_quake_pain_reaction_sound
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.add_powerup(:ring, game_time: 1.0)
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.game_time = 1.0
+
+    engine.stub(:rand, 0.0) { engine.send(:damage_player, 5.0, pain_sound: true) }
+
+    assert_equal 95, player_state.health
+    assert_empty sound_events.player_events
+  end
+
+  # player.qc player_pain returns while a weapon animation is running, so
+  # neither the pain frames nor PainSound trigger
+  def test_active_weaponframe_blocks_quake_pain_reaction_sound
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3::ORIGIN)
+    player.instance_variable_set(:@weaponframe, 3)
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.game_time = 1.0
+
+    engine.stub(:rand, 0.0) { engine.send(:damage_player, 5.0, pain_sound: true) }
+
+    assert_equal 95, player_state.health
     assert_empty sound_events.player_events
   end
 

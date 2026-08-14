@@ -172,12 +172,71 @@ class EnvironmentDamageTest < Minitest::Test
     sound_events = FakeSoundEvents.new
     engine.instance_variable_set(:@sound_events, sound_events)
     engine.player.water_level = 3
+    engine.player.water_type = Quake::Physics::CONTENTS_WATER
     engine.instance_variable_set(:@air_finished, 0.0)
+    engine.instance_variable_set(:@player_in_water, true)
     engine.game_time = 1.0
 
     engine.stub(:rand, 0.6) { engine.send(:apply_environment_damage) }
 
     assert_equal [:drown1], sound_events.player_events
+  end
+
+  # player.qc PainSound: the drown branch requires watertype water, so
+  # drowning inside slime plays the lburn sounds instead
+  def test_drowning_damage_in_slime_plays_quake_burn_pain_sound
+    engine = build_engine
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.player.water_level = 3
+    engine.player.water_type = Quake::Physics::CONTENTS_SLIME
+    engine.player_state.add_powerup(:biosuit, game_time: 0.0)
+    engine.instance_variable_set(:@air_finished, 0.0)
+    engine.instance_variable_set(:@player_in_water, true)
+    engine.game_time = 1.0
+
+    engine.stub(:rand, 0.6) { engine.send(:apply_environment_damage) }
+
+    assert_equal 96, engine.player_state.health
+    assert_equal [:burn1], sound_events.player_events
+  end
+
+  # client.qc WaterMove drown damage reaches player.qc PainSound, which
+  # spawns a single death bubble each drowning tick
+  def test_drowning_damage_spawns_quake_death_bubble
+    engine = build_engine
+    engine.instance_variable_set(:@entities, [])
+    engine.player.water_level = 3
+    engine.player.water_type = Quake::Physics::CONTENTS_WATER
+    engine.instance_variable_set(:@air_finished, 0.0)
+    engine.game_time = 1.0
+
+    engine.send(:apply_environment_damage)
+
+    spawner = engine.entities.fetch(0)
+    assert_equal :death_bubbles_spawn, spawner.instance_variable_get(:@think)
+    assert_equal 1, spawner.instance_variable_get(:@bubble_count)
+  end
+
+  # combat.qc T_Damage: armor absorbs drown damage (take 0) but th_pain
+  # still runs, so the drown sound plays
+  def test_armor_absorbed_drowning_damage_still_plays_quake_drown_sound
+    engine = build_engine
+    sound_events = FakeSoundEvents.new
+    engine.instance_variable_set(:@sound_events, sound_events)
+    engine.player_state.armor = 100
+    engine.player_state.armor_type = 3
+    engine.player.water_level = 3
+    engine.player.water_type = Quake::Physics::CONTENTS_WATER
+    engine.instance_variable_set(:@air_finished, 0.0)
+    engine.instance_variable_set(:@player_in_water, true)
+    engine.game_time = 1.0
+
+    engine.stub(:rand, 0.4) { engine.send(:apply_environment_damage) }
+
+    assert_equal 100, engine.player_state.health
+    assert_equal 96, engine.player_state.armor
+    assert_equal [:drown2], sound_events.player_events
   end
 
   def test_killing_drowning_damage_plays_quake_water_death_without_drowning_pain

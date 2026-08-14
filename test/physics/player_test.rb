@@ -31,12 +31,118 @@ class PlayerTest < Minitest::Test
     assert_equal Vec3.new(140.0, 0.0, 0.0), player.velocity
   end
 
-  def test_water_move_up_uses_quake_client_up_speed
+  def test_water_move_down_uses_quake_client_up_speed
+    player = Quake::Physics::Player.new(position: Vec3::ORIGIN)
+
+    player.send(:water_move, 0.1, Vec3::ORIGIN, 0.0, { SDL::SCANCODE_C => true }, nil)
+
+    assert_equal Vec3.new(0.0, 0.0, -140.0), player.velocity
+  end
+
+  def test_water_move_ignores_jump_key_like_quake_default_binds
+    # Default Quake binds map space to +jump, not +moveup: cmd.upmove
+    # stays 0 in SV_WaterMove and the no-input drift (-60) applies.
     player = Quake::Physics::Player.new(position: Vec3::ORIGIN)
 
     player.send(:water_move, 0.1, Vec3::ORIGIN, 0.0, { SDL::SCANCODE_SPACE => true }, nil)
 
-    assert_equal Vec3.new(0.0, 0.0, 140.0), player.velocity
+    assert_equal Vec3.new(0.0, 0.0, -42.0), player.velocity
+  end
+
+  def test_holding_jump_while_swimming_sets_quakec_swim_velocity
+    # QuakeC PlayerJump: waterlevel >= 2 forces velocity_z = 100 in water
+    player = Quake::Physics::Player.new(position: Vec3::ORIGIN)
+    player.water_level = 2
+    player.water_type = Quake::Physics::CONTENTS_WATER
+    player.velocity = Vec3.new(0.0, 0.0, -30.0)
+
+    player.stub(:categorize_position, nil) do
+      player.stub(:walk_move, nil) do
+        player.update(0.1, nil, { SDL::SCANCODE_SPACE => true })
+      end
+    end
+
+    assert_in_delta 100.0, player.velocity.z
+  end
+
+  def test_holding_jump_while_swimming_in_slime_and_lava_uses_quakec_speeds
+    # QuakeC PlayerJump: 80 in slime, 50 in lava (else branch)
+    { Quake::Physics::CONTENTS_SLIME => 80.0,
+      Quake::Physics::CONTENTS_LAVA => 50.0 }.each do |contents, expected|
+      player = Quake::Physics::Player.new(position: Vec3::ORIGIN)
+      player.water_level = 2
+      player.water_type = contents
+
+      player.stub(:categorize_position, nil) do
+        player.stub(:walk_move, nil) do
+          player.update(0.1, nil, { SDL::SCANCODE_SPACE => true })
+        end
+      end
+
+      assert_in_delta expected, player.velocity.z
+    end
+  end
+
+  def test_check_stuck_restores_last_good_origin_like_quake
+    # SV_CheckStuck: a startsolid origin falls back to v.oldorigin
+    player = Quake::Physics::Player.new(position: Vec3.new(10.0, 0.0, 0.0))
+    level = Object.new
+    good = Vec3.new(10.0, 0.0, 0.0)
+
+    solid_at = lambda do |_level, p1, _p2, _ents, **_kw|
+      stuck = p1 != good
+      Quake::Physics::TraceResult.new(
+        all_solid: stuck, start_solid: stuck, in_open: !stuck,
+        in_water: false, fraction: 1.0, end_pos: p1,
+        plane_normal: nil, plane_dist: nil
+      )
+    end
+
+    Quake::Physics::HullTrace.stub(:trace_world_and_entities, solid_at) do
+      # First pass at a good spot records oldorigin
+      player.send(:check_stuck, level)
+      # Now the player is moved into solid; check_stuck restores it
+      player.position = Vec3.new(50.0, 0.0, 0.0)
+      player.send(:check_stuck, level)
+    end
+
+    assert_equal good, player.position
+  end
+
+  def test_check_stuck_nudges_within_quake_search_box
+    # SV_CheckStuck: scan i,j in -1..1 and z in 0..17 for a free spot
+    player = Quake::Physics::Player.new(position: Vec3::ORIGIN)
+    player.instance_variable_set(:@old_origin, nil)
+    level = Object.new
+    free = Vec3.new(-1.0, -1.0, 1.0)
+
+    solid_except = lambda do |_level, p1, _p2, _ents, **_kw|
+      stuck = p1 != free
+      Quake::Physics::TraceResult.new(
+        all_solid: stuck, start_solid: stuck, in_open: !stuck,
+        in_water: false, fraction: 1.0, end_pos: p1,
+        plane_normal: nil, plane_dist: nil
+      )
+    end
+
+    Quake::Physics::HullTrace.stub(:trace_world_and_entities, solid_except) do
+      player.send(:check_stuck, level)
+    end
+
+    assert_equal free, player.position
+  end
+
+  def test_mouse_pitch_clamps_to_quake_mlook_range
+    # IN_MouseMove (in_win.c): pitch clamps to 80 down / -70 up
+    player = Quake::Physics::Player.new(position: Vec3::ORIGIN)
+    player.send(:rotate, 0, 0) # consume ignored mouse deltas
+    player.send(:rotate, 0, 0)
+
+    40.times { player.send(:rotate, 0, 50) }
+    assert_in_delta 80.0, player.pitch
+
+    40.times { player.send(:rotate, 0, -50) }
+    assert_in_delta(-70.0, player.pitch)
   end
 
   def test_ground_wish_velocity_uses_quake_forward_command_speed

@@ -80,7 +80,7 @@ module Quake
           plane_normal: nil, plane_dist: nil
         }
 
-        recursive_trace(clipnodes, planes, node_index, 0.0, 1.0, p1, p2, result)
+        recursive_trace(clipnodes, planes, node_index, node_index, 0.0, 1.0, p1, p2, result)
 
         if result[:fraction] == 1.0
           result[:end_pos] = p2
@@ -168,7 +168,7 @@ module Quake
         best
       end
 
-      private_class_method def self.recursive_trace(clipnodes, planes, node_index, p1f, p2f, p1, p2, result)
+      private_class_method def self.recursive_trace(clipnodes, planes, root, node_index, p1f, p2f, p1, p2, result)
         if node_index < 0
           # Leaf content
           if node_index == CONTENTS_SOLID
@@ -194,11 +194,11 @@ module Quake
 
         # Both on same side?
         if d1 >= 0 && d2 >= 0
-          recursive_trace(clipnodes, planes, node.children[0], p1f, p2f, p1, p2, result)
+          recursive_trace(clipnodes, planes, root, node.children[0], p1f, p2f, p1, p2, result)
           return
         end
         if d1 < 0 && d2 < 0
-          recursive_trace(clipnodes, planes, node.children[1], p1f, p2f, p1, p2, result)
+          recursive_trace(clipnodes, planes, root, node.children[1], p1f, p2f, p1, p2, result)
           return
         end
 
@@ -221,26 +221,47 @@ module Quake
         )
 
         # Traverse near side first
-        recursive_trace(clipnodes, planes, node.children[side], p1f, midf, p1, mid, result)
+        recursive_trace(clipnodes, planes, root, node.children[side], p1f, midf, p1, mid, result)
 
         # Check if near side hit anything
         contents = point_contents(clipnodes, planes, node.children[1 - side], mid)
         if contents != CONTENTS_SOLID
           # Continue to far side
-          recursive_trace(clipnodes, planes, node.children[1 - side], midf, p2f, mid, p2, result)
+          recursive_trace(clipnodes, planes, root, node.children[1 - side], midf, p2f, mid, p2, result)
           return
         end
 
+        # Never got out of the solid area
+        return if result[:all_solid]
+
         # Far side is solid - this is the impact point
         if result[:fraction] > midf
-          result[:fraction] = midf
           if side == 0
-            result[:plane_normal] = plane.normal
-            result[:plane_dist] = plane.dist
+            normal = plane.normal
+            dist = plane.dist
           else
-            result[:plane_normal] = -plane.normal
-            result[:plane_dist] = -plane.dist
+            normal = -plane.normal
+            dist = -plane.dist
           end
+
+          # SV_RecursiveHullCheck (world.c): back the impact point up by
+          # 0.1 fractions while it still sits in solid ("shouldn't really
+          # happen, but does occasionally" - float precision in the hulls).
+          while point_contents(clipnodes, planes, root, mid) == CONTENTS_SOLID
+            frac -= 0.1
+            break if frac.negative?
+
+            midf = p1f + (p2f - p1f) * frac
+            mid = Math::Vec3.new(
+              p1.x + frac * (p2.x - p1.x),
+              p1.y + frac * (p2.y - p1.y),
+              p1.z + frac * (p2.z - p1.z)
+            )
+          end
+
+          result[:fraction] = midf
+          result[:plane_normal] = normal
+          result[:plane_dist] = dist
         end
       end
 

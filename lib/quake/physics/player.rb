@@ -74,6 +74,7 @@ module Quake
         @water_jump = false
         @water_jump_movedir = Math::Vec3::ORIGIN
         @water_jump_time = 0.0
+        @old_origin = position
       end
 
       # Camera eye position (origin + view height)
@@ -90,7 +91,8 @@ module Quake
         dy = dy.clamp(-MAX_MOUSE_DELTA, MAX_MOUSE_DELTA)
         @yaw -= dx * SENSITIVITY
         @pitch += dy * SENSITIVITY
-        @pitch = @pitch.clamp(-89.0, 89.0)
+        # IN_MouseMove (in_win.c): mlook pitch clamps to 80 down / -70 up.
+        @pitch = @pitch.clamp(-70.0, 80.0)
       end
 
       def update(dt, level, keys, brush_entities: nil)
@@ -102,6 +104,7 @@ module Quake
         @brush_entities = brush_entities
         check_velocity
         categorize_position(level)
+        check_stuck(level)
 
         # Calculate wish direction from input
         wish_dir, wish_speed = compute_wish_velocity(keys)
@@ -116,6 +119,19 @@ module Quake
           water_jump_move
         elsif @water_level >= 2
           water_move(dt, wish_dir, wish_speed, keys, level)
+          # QuakeC PlayerJump (client.qc): while swimming, holding jump sets
+          # a fixed upward velocity every frame (no FL_JUMPRELEASED gate):
+          # 100 in water, 80 in slime, 50 in lava.  Applied after the water
+          # friction/accel pass, matching the SV_ClientThink ->
+          # PlayerPreThink ordering in the C server.
+          if keys[SDL::SCANCODE_SPACE]
+            swim_up = case @water_type
+                      when CONTENTS_WATER then 100.0
+                      when CONTENTS_SLIME then 80.0
+                      else 50.0
+                      end
+            @velocity = Math::Vec3.new(@velocity.x, @velocity.y, swim_up)
+          end
         else
           # Apply gravity if not on ground and not in water
           unless @on_ground
@@ -290,11 +306,13 @@ module Quake
           swim_wish = swim_wish - right * SIDE_SPEED
         end
 
-        if swim_wish == Math::Vec3::ORIGIN && !keys[SDL::SCANCODE_SPACE] && !keys[SDL::SCANCODE_C]
+        # cmd.upmove: with default Quake binds nothing maps to +moveup —
+        # space is +jump, which swims up via PlayerJump, not the wish
+        # velocity.  Only the crouch/swim-down key feeds upmove here.
+        if swim_wish == Math::Vec3::ORIGIN && !keys[SDL::SCANCODE_C]
           swim_wish = Math::Vec3.new(0.0, 0.0, -60.0)
-        else
-          swim_wish = Math::Vec3.new(swim_wish.x, swim_wish.y, swim_wish.z + UP_SPEED) if keys[SDL::SCANCODE_SPACE]
-          swim_wish = Math::Vec3.new(swim_wish.x, swim_wish.y, swim_wish.z - UP_SPEED) if keys[SDL::SCANCODE_C]
+        elsif keys[SDL::SCANCODE_C]
+          swim_wish = Math::Vec3.new(swim_wish.x, swim_wish.y, swim_wish.z - UP_SPEED)
         end
 
         wish_len = swim_wish.length
@@ -365,6 +383,44 @@ module Quake
             @water_level = 3 if leaf_contents(level, head_pos) <= CONTENTS_WATER
           end
         end
+      end
+
+      # SV_CheckStuck (sv_phys.c:592-641): if the player origin is inside
+      # solid, restore the last known good origin, else nudge within a
+      # one-unit box up to 17 units upward until a free spot is found.
+      def check_stuck(level)
+        return unless level
+
+        unless position_stuck?(level, @position)
+          @old_origin = @position
+          return
+        end
+
+        org = @position
+        if @old_origin && !position_stuck?(level, @old_origin)
+          @position = @old_origin
+          return
+        end
+
+        18.times do |z|
+          (-1..1).each do |i|
+            (-1..1).each do |j|
+              candidate = Math::Vec3.new(org.x + i, org.y + j, org.z + z)
+              unless position_stuck?(level, candidate)
+                @position = candidate
+                return
+              end
+            end
+          end
+        end
+
+        @position = org
+      end
+
+      # SV_TestEntityPosition (sv_phys.c): a zero-length hull trace at the
+      # spot; startsolid means the position is occupied.
+      def position_stuck?(level, pos)
+        HullTrace.trace_world_and_entities(level, pos, pos, @brush_entities).start_solid
       end
 
       # Get the content type at a point using the BSP node/leaf tree.

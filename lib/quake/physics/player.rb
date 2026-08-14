@@ -25,6 +25,7 @@ module Quake
       ACCELERATE    = 10.0
       AIR_ACCELERATE = 10.0
       JUMP_SPEED    = 270.0
+      SPEED_KEY_SCALE = 2.0 # cl_movespeedkey (+speed doubles command speeds)
       STEP_SIZE     = 18.0
       WATER_FRICTION = 4.0
       WATER_ACCELERATE = 10.0
@@ -200,18 +201,25 @@ module Quake
         deg * ::Math::PI / 180.0
       end
 
+      # CL_BaseMove (cl_input.c): +speed multiplies the command speeds by
+      # cl_movespeedkey (2.0); the server's sv_maxspeed cap still applies.
+      def command_speed_scale(keys)
+        keys[SDL::SCANCODE_LSHIFT] || keys[SDL::SCANCODE_RSHIFT] ? SPEED_KEY_SCALE : 1.0
+      end
+
       def compute_wish_velocity(keys)
         # SV_AirMove (sv_user.c): AngleVectors uses angles[PITCH] =
         # -v_angle[PITCH] / 3, then wishvel[2] is forced to 0 for
         # MOVETYPE_WALK.  Net effect: the forward contribution's horizontal
         # magnitude scales by cos(pitch / 3); right stays flat (roll is 0).
         fwd = forward_flat * ::Math.cos(deg2rad(@pitch / 3.0))
+        scale = command_speed_scale(keys)
 
         wish = Math::Vec3::ORIGIN
-        wish = wish + fwd * FORWARD_SPEED if keys[SDL::SCANCODE_W]
-        wish = wish - fwd * BACK_SPEED if keys[SDL::SCANCODE_S]
-        wish = wish + right_flat * SIDE_SPEED if keys[SDL::SCANCODE_D]
-        wish = wish - right_flat * SIDE_SPEED if keys[SDL::SCANCODE_A]
+        wish = wish + fwd * (FORWARD_SPEED * scale) if keys[SDL::SCANCODE_W]
+        wish = wish - fwd * (BACK_SPEED * scale) if keys[SDL::SCANCODE_S]
+        wish = wish + right_flat * (SIDE_SPEED * scale) if keys[SDL::SCANCODE_D]
+        wish = wish - right_flat * (SIDE_SPEED * scale) if keys[SDL::SCANCODE_A]
 
         len = wish.length
         return [Math::Vec3::ORIGIN, 0.0] if len < 0.001
@@ -292,18 +300,19 @@ module Quake
       def water_move(dt, wish_dir, wish_speed, keys, level)
         # WinQuake SV_WaterMove builds a full wish velocity first, then
         # applies water friction and accelerates toward that wish velocity.
+        scale = command_speed_scale(keys)
         swim_wish = Math::Vec3::ORIGIN
         if keys[SDL::SCANCODE_W]
-          swim_wish = swim_wish + forward * FORWARD_SPEED
+          swim_wish = swim_wish + forward * (FORWARD_SPEED * scale)
         end
         if keys[SDL::SCANCODE_S]
-          swim_wish = swim_wish - forward * BACK_SPEED
+          swim_wish = swim_wish - forward * (BACK_SPEED * scale)
         end
         if keys[SDL::SCANCODE_D]
-          swim_wish = swim_wish + right * SIDE_SPEED
+          swim_wish = swim_wish + right * (SIDE_SPEED * scale)
         end
         if keys[SDL::SCANCODE_A]
-          swim_wish = swim_wish - right * SIDE_SPEED
+          swim_wish = swim_wish - right * (SIDE_SPEED * scale)
         end
 
         # cmd.upmove: with default Quake binds nothing maps to +moveup —
@@ -312,7 +321,7 @@ module Quake
         if swim_wish == Math::Vec3::ORIGIN && !keys[SDL::SCANCODE_C]
           swim_wish = Math::Vec3.new(0.0, 0.0, -60.0)
         elsif keys[SDL::SCANCODE_C]
-          swim_wish = Math::Vec3.new(swim_wish.x, swim_wish.y, swim_wish.z - UP_SPEED)
+          swim_wish = Math::Vec3.new(swim_wish.x, swim_wish.y, swim_wish.z - UP_SPEED * scale)
         end
 
         wish_len = swim_wish.length
@@ -689,13 +698,14 @@ module Quake
       end
 
       def noclip_move(dt, keys)
+        scale = command_speed_scale(keys)
         wish = Math::Vec3::ORIGIN
-        wish = wish + forward_flat * FORWARD_SPEED if keys[SDL::SCANCODE_W]
-        wish = wish - forward_flat * BACK_SPEED if keys[SDL::SCANCODE_S]
-        wish = wish + right_flat * SIDE_SPEED if keys[SDL::SCANCODE_D]
-        wish = wish - right_flat * SIDE_SPEED if keys[SDL::SCANCODE_A]
-        wish = wish + Math::Vec3.new(0.0, 0.0, UP_SPEED) if keys[SDL::SCANCODE_SPACE]
-        wish = wish - Math::Vec3.new(0.0, 0.0, UP_SPEED) if keys[SDL::SCANCODE_C]
+        wish = wish + forward_flat * (FORWARD_SPEED * scale) if keys[SDL::SCANCODE_W]
+        wish = wish - forward_flat * (BACK_SPEED * scale) if keys[SDL::SCANCODE_S]
+        wish = wish + right_flat * (SIDE_SPEED * scale) if keys[SDL::SCANCODE_D]
+        wish = wish - right_flat * (SIDE_SPEED * scale) if keys[SDL::SCANCODE_A]
+        wish = wish + Math::Vec3.new(0.0, 0.0, UP_SPEED * scale) if keys[SDL::SCANCODE_SPACE]
+        wish = wish - Math::Vec3.new(0.0, 0.0, UP_SPEED * scale) if keys[SDL::SCANCODE_C]
 
         wish_len = wish.length
         if wish_len > MAX_SPEED

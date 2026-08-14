@@ -13,6 +13,8 @@ class PlayerTest < Minitest::Test
     SCANCODE_D = 7 unless const_defined?(:SCANCODE_D)
     SCANCODE_SPACE = 44 unless const_defined?(:SCANCODE_SPACE)
     SCANCODE_C = 6 unless const_defined?(:SCANCODE_C)
+    SCANCODE_LSHIFT = 225 unless const_defined?(:SCANCODE_LSHIFT)
+    SCANCODE_RSHIFT = 229 unless const_defined?(:SCANCODE_RSHIFT)
   end
 
   def test_water_move_without_input_accelerates_downward_like_quake
@@ -143,6 +145,31 @@ class PlayerTest < Minitest::Test
 
     40.times { player.send(:rotate, 0, -50) }
     assert_in_delta(-70.0, player.pitch)
+  end
+
+  def test_speed_key_doubles_forward_command_up_to_quake_maxspeed
+    # CL_BaseMove: +speed scales cl_forwardspeed by cl_movespeedkey (2.0),
+    # and SV_AirMove clamps the wish speed to sv_maxspeed (320)
+    player = Quake::Physics::Player.new(position: Vec3::ORIGIN)
+
+    _dir, wish_speed = player.send(
+      :compute_wish_velocity,
+      { SDL::SCANCODE_W => true, SDL::SCANCODE_LSHIFT => true }
+    )
+
+    assert_in_delta 320.0, wish_speed
+  end
+
+  def test_speed_key_doubles_swim_command_speeds
+    # CL_BaseMove: +speed also scales sidemove/upmove while swimming
+    player = Quake::Physics::Player.new(position: Vec3::ORIGIN)
+
+    player.send(:water_move, 0.1, Vec3::ORIGIN, 0.0,
+                { SDL::SCANCODE_W => true, SDL::SCANCODE_RSHIFT => true }, nil)
+
+    # wish 400 caps at sv_maxspeed 320; * 0.7 water factor = 224 wishspeed,
+    # accel = min(10 * 224 * 0.1, 224) = 224 toward +x
+    assert_in_delta 224.0, player.velocity.x
   end
 
   def test_ground_wish_velocity_uses_quake_forward_command_speed

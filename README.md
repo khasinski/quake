@@ -38,6 +38,7 @@ System requirements:
 | WASD           | Move |
 | Mouse          | Look |
 | Space          | Jump |
+| Shift          | Run (`+speed`) |
 | C              | Crouch |
 | 1–8 / scroll   | Weapon select |
 | N              | Toggle noclip |

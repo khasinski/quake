@@ -5246,7 +5246,7 @@ module Quake
         @server.edicts.each_active do |ed|
           next if ed.num < first_visible
 
-          views << (@progs_views[ed.num] ||= ProgsEntityView.new(@server, ed))
+          views << (@progs_views[ed.num] ||= ProgsEntityView.new(@server, ed, self))
         end
         @entities = views
       end

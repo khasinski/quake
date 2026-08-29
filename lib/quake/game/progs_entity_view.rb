@@ -6,8 +6,9 @@ module Quake
   module Game
     # Read-only adapter presenting one QuakeC edict with the same surface the
     # renderers already expect from Quake::Entity. This is the engine-side
-    # entity_t of cl_ents.c: everything the renderer needs is derived from the
-    # edict's current field values, so no state is copied or cached.
+    # entity_t of cl_ents.c: render-facing fields prefer decoded network
+    # updates when present and fall back to the live edict before the first
+    # update arrives.
     #
     # Vectors come out of the edict as plain [x, y, z] Float Arrays (the
     # server layer's representation) and are handed to the renderer as
@@ -20,9 +21,10 @@ module Quake
 
       attr_reader :edict
 
-      def initialize(server, edict)
+      def initialize(server, edict, engine = nil)
         @server = server
         @edict = edict
+        @engine = engine
       end
 
       def num = @edict.num
@@ -36,7 +38,7 @@ module Quake
         string_field(key)
       end
 
-      def model = string_field("model")
+      def model = entity_update&.fetch(:model, nil) || string_field("model")
 
       def classname = string_field("classname").to_s
 
@@ -59,12 +61,15 @@ module Quake
       def removed?
         return true if @edict.free?
 
+        index = entity_update&.fetch(:modelindex, nil)
+        return index.to_i.zero? unless index.nil?
+
         @edict.modelindex.to_i.zero?
       end
 
-      def position = vec3(@edict.origin)
+      def position = vec3(entity_update&.fetch(:origin, nil) || @edict.origin)
 
-      def angles = vec3(@edict.angles)
+      def angles = vec3(entity_update&.fetch(:angles, nil) || @edict.angles)
 
       # Entity#angle, the scalar spawn key. QuakeC folds it into angles at
       # spawn time, so the yaw is all that is left of it.
@@ -72,11 +77,11 @@ module Quake
 
       def velocity = vec3(@edict.velocity)
 
-      def frame = @edict.frame.to_i
+      def frame = entity_update&.fetch(:frame, nil)&.to_i || @edict.frame.to_i
 
-      def skin = @edict.skin.to_i
+      def skin = entity_update&.fetch(:skin, nil)&.to_i || @edict.skin.to_i
 
-      def effects = @edict.effects.to_i
+      def effects = entity_update&.fetch(:effects, nil)&.to_i || @edict.effects.to_i
 
       def health = @edict.health.to_f
 
@@ -84,7 +89,7 @@ module Quake
 
       def items = @edict.items.to_i
 
-      def colormap = @edict.colormap.to_i
+      def colormap = entity_update&.fetch(:colormap, nil)&.to_i || @edict.colormap.to_i
 
       # Entity carries a parsed lightstyle string; QuakeC drives light styles
       # through PF_lightstyle instead, so there is never one here.
@@ -108,6 +113,10 @@ module Quake
 
         value = @server.vm.string(handle.to_i)
         value&.empty? ? nil : value
+      end
+
+      def entity_update
+        @engine&.progs_entity_updates&.[](@edict.num)
       end
 
       def vec3(v)

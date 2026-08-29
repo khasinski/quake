@@ -79,6 +79,33 @@ class ProgsEngineTest < Minitest::Test
     assert engine.instance_variable_get(:@mdl_cache).key?("progs/soldier.mdl")
   end
 
+  def test_entity_views_prefer_decoded_client_entity_updates
+    engine = progs_engine
+    engine.load_map("maps/e1m1.bsp")
+    soldier = engine.entities.find { |view| view.classname == "monster_army" }
+
+    engine.progs_entity_update(
+      soldier.num,
+      model: "progs/flame.mdl",
+      modelindex: 3,
+      frame: 7,
+      colormap: 2,
+      skin: 4,
+      effects: 8,
+      origin: [11.0, 22.0, 33.0],
+      angles: [5.0, 90.0, 15.0],
+      forcelink: false
+    )
+
+    assert_equal "progs/flame.mdl", soldier.model
+    assert_equal Quake::Math::Vec3.new(11.0, 22.0, 33.0), soldier.position
+    assert_equal Quake::Math::Vec3.new(5.0, 90.0, 15.0), soldier.angles
+    assert_equal 7, soldier.frame
+    assert_equal 2, soldier.colormap
+    assert_equal 4, soldier.skin
+    assert_equal 8, soldier.effects
+  end
+
   def test_brush_submodel_views_carry_a_model_index
     engine = progs_engine
     engine.load_map("maps/e1m1.bsp")

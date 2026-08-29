@@ -5242,8 +5242,7 @@ module Quake
         end
 
         @server.run_frame(dt)
-        progs_update_reliable_messages
-        progs_emit_client_datagram(client)
+        progs_send_client_messages(client)
         progs_sync_player_proxy if client
         refresh_progs_entities
         return if progs_run_pending_changelevel
@@ -5305,6 +5304,16 @@ module Quake
           end
           host_client.old_frags = frags
         end
+      end
+
+      # SV_SendClientMessages (sv_main.c:820-885): reliable updates are built
+      # for active clients, but full datagrams wait until Host_Begin_f marks
+      # the client spawned. Muzzleflash cleanup still runs after the send pass.
+      def progs_send_client_messages(client)
+        progs_update_reliable_messages
+        host_client = @server&.client_for(client)
+        progs_emit_client_datagram(client) if host_client&.spawned
+        progs_cleanup_ents
       end
 
       # SV_SendServerinfo (sv_main.c:187-232): the first connected-client
@@ -5568,7 +5577,6 @@ module Quake
         services.write_message(:datagram, :float, @server.time, nil)
         progs_write_clientdata(client)
         progs_emit_entity_updates(client)
-        progs_cleanup_ents
       end
 
       # SV_CleanupEnts (sv_main.c:553-569): muzzleflash is a one-frame server

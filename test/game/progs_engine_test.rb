@@ -470,12 +470,28 @@ class ProgsEngineTest < Minitest::Test
     engine.progs_entity_updates.clear
     client.effects = Quake::Game::Engine::ENTITY_EFFECT_MUZZLEFLASH.to_f
 
-    engine.send(:progs_emit_client_datagram, client)
+    engine.send(:progs_send_client_messages, client)
 
     update = engine.progs_entity_updates.fetch(client.num)
     assert_operator update[:bits] & Quake::Game::ProgsServices::U_EFFECTS, :!=, 0
     assert_equal Quake::Game::Engine::ENTITY_EFFECT_MUZZLEFLASH, update[:effects]
     assert_in_delta 0.0, client.effects
+  end
+
+  def test_progs_send_client_messages_skips_datagram_until_begin
+    engine = progs_engine
+    engine.load_map("maps/e1m1.bsp")
+    client = engine.server.clients[0]
+    client.spawned = false
+    client.edict.effects = Quake::Game::Engine::ENTITY_EFFECT_MUZZLEFLASH.to_f
+    engine.progs_server_times.fill(nil)
+    engine.progs_entity_updates.clear
+
+    engine.send(:progs_send_client_messages, client.edict)
+
+    assert_equal [nil, nil], engine.progs_server_times
+    refute_includes engine.progs_entity_updates.keys, client.edict.num
+    assert_in_delta 0.0, client.edict.effects
   end
 
   def test_progs_sound_hooks_record_start_and_stop_channels

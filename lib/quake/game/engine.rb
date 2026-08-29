@@ -929,6 +929,15 @@ module Quake
         @progs_lightstyles[index] = value.to_s
       end
 
+      # svc_lightstyle in CL_ParseServerMessage raises for out-of-range
+      # indices before mutating cl_lightstyle.
+      def progs_parse_lightstyle(index, value)
+        index = index.to_i
+        raise "svc_lightstyle > MAX_LIGHTSTYLES" if index.negative? || index >= Renderer::GLLightmap::MAX_LIGHTSTYLES
+
+        set_lightstyle(index, value)
+      end
+
       # PF_makestatic (pr_cmds.c:1748-1776): the edict is freed straight
       # after, so the snapshot hash is all the renderer will ever see.
       def add_static_entity(snapshot)

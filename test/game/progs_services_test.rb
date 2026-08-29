@@ -149,6 +149,13 @@ class ProgsServicesTest < Minitest::Test
 
     def set_lightstyle(index, value) = @lightstyles << [index, value]
 
+    def progs_parse_lightstyle(index, value)
+      index = index.to_i
+      raise "svc_lightstyle > MAX_LIGHTSTYLES" if index.negative? || index >= 64
+
+      set_lightstyle(index, value)
+    end
+
     def progs_changelevel(map_name) = @changelevels << map_name
 
     def add_static_entity(snapshot) = @statics << snapshot
@@ -417,6 +424,15 @@ class ProgsServicesTest < Minitest::Test
 
     assert_equal [1], @engine.viewentities
     assert_equal [[3, "mmnmmommommnonmmonqnmmo"]], @engine.lightstyles
+  end
+
+  def test_message_stream_rejects_invalid_lightstyle_index
+    @services.write_message(0, :byte, Quake::Game::ProgsServices::SVC_LIGHTSTYLE, nil)
+    @services.write_message(0, :byte, 64, nil)
+
+    assert_raises(RuntimeError) do
+      @services.write_message(0, :string, "m", nil)
+    end
   end
 
   def test_message_stream_reassembles_scoreboard_updates

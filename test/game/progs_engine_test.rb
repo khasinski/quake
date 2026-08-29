@@ -834,11 +834,14 @@ class ProgsEngineTest < Minitest::Test
     engine = progs_engine
     engine.load_map("maps/e1m1.bsp")
     engine.set_lightstyle(3, "abcdefg")
+    engine.progs_parse_lightstyle(4, "mmn")
 
     assert_equal "abcdefg", engine.send(:current_lightstyles)[3]
+    assert_equal "mmn", engine.send(:current_lightstyles)[4]
     # out of range styles are ignored rather than corrupting the table
     engine.set_lightstyle(-1, "zz")
     engine.set_lightstyle(9999, "zz")
+    assert_raises(RuntimeError) { engine.progs_parse_lightstyle(9999, "zz") }
 
     assert_equal "abcdefg", engine.send(:current_lightstyles)[3]
   end

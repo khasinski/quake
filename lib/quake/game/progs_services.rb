@@ -342,7 +342,7 @@ module Quake
         when SVC_SETANGLE
           @engine.progs_setangle(args)
         when SVC_LIGHTSTYLE
-          @engine.set_lightstyle(args[0], args[1])
+          @engine.progs_parse_lightstyle(args[0], args[1])
         when SVC_UPDATENAME
           @engine.progs_update_score_name(args[0], args[1])
         when SVC_UPDATEFRAGS

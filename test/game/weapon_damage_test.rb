@@ -2430,6 +2430,37 @@ class WeaponDamageTest < Minitest::Test
     assert_vec3_in_delta Vec3.new(60.0, 0.0, 0.0), endpoints.first
   end
 
+  def test_radius_damage_can_damage_accepts_direct_brush_trace_hit_like_quake
+    brush_model = bsp_model(mins: Vec3.new(52.0, -8.0, -8.0), maxs: Vec3.new(68.0, 8.0, 8.0))
+    engine = build_engine(level: level_with_models([bsp_model, brush_model]))
+    engine.instance_variable_set(:@player, nil)
+    button = Quake::Entity.new(
+      "classname" => "func_button",
+      "model" => "*1",
+      "health" => "100"
+    )
+    button.instance_variable_set(:@takedamage, 1)
+    engine.instance_variable_set(:@entities, [button])
+
+    trace = Quake::Physics::TraceResult.new(
+      all_solid: false,
+      start_solid: false,
+      in_open: true,
+      in_water: false,
+      fraction: 0.25,
+      end_pos: Vec3.new(15.0, 0.0, 0.0),
+      plane_normal: nil,
+      plane_dist: nil,
+      entity: button
+    )
+
+    Quake::Physics::HullTrace.stub(:trace_world_and_entities, trace) do
+      engine.send(:apply_radius_damage, Vec3::ORIGIN, 120.0)
+    end
+
+    assert_equal 10.0, button.health
+  end
+
   def test_radius_damage_uses_quake_offset_candamage_traces_for_entities
     engine = build_engine(level: level_with_models([bsp_model]))
     engine.instance_variable_set(:@player, nil)

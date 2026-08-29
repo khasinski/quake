@@ -3,7 +3,7 @@
 module Quake
   module Physics
     # Trace result from hull tracing.
-    TraceResult = Data.define(
+    TraceResult = Struct.new(
       :all_solid,    # started inside solid
       :start_solid,  # started inside solid but found empty space
       :in_open,      # trace passed through open space
@@ -11,7 +11,9 @@ module Quake
       :fraction,     # 0.0-1.0, how far along the trace before hitting
       :end_pos,      # final position (Vec3)
       :plane_normal, # normal of hit plane (Vec3 or nil)
-      :plane_dist    # distance of hit plane (Float or nil)
+      :plane_dist,   # distance of hit plane (Float or nil)
+      :entity,       # brush entity hit by the trace, matching Quake trace_ent
+      keyword_init: true
     )
 
     CONTENTS_EMPTY = -1
@@ -160,7 +162,8 @@ module Quake
               fraction: sub_result.fraction,
               end_pos: Math::Vec3.new(ep.x + offset.x, ep.y + offset.y, ep.z + offset.z),
               plane_normal: sub_result.plane_normal,
-              plane_dist: sub_result.plane_dist
+              plane_dist: sub_result.plane_dist,
+              entity: ent
             )
           end
         end

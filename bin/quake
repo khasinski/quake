@@ -34,6 +34,9 @@ end
 basedir = ARGV.include?("-basedir") ? ARGV[ARGV.index("-basedir") + 1] : nil
 map_name = ARGV.include?("-map") ? ARGV[ARGV.index("-map") + 1] : "maps/e1m1.bsp"
 noclip = ARGV.include?("--noclip")
+# Opt-in: run the real progs.dat QuakeC server instead of the hand-ported
+# game logic (Quake::Server::Server driving lib/quake/server).
+progs = ARGV.include?("--progs")
 
 if ARGV.include?("--yjit")
   RubyVM::YJIT.enable
@@ -55,7 +58,8 @@ pak_path = File.join(basedir, "id1", "pak0.pak")
 engine = Quake::Game::Engine.new(
   pak_path: pak_path,
   window_visible: true,
-  enable_sound: true
+  enable_sound: true,
+  progs: progs
 )
 engine.load_map(map_name)
 engine.player.noclip = noclip
@@ -67,6 +71,7 @@ last_time = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
 puts "Controls: WASD = move, Mouse = look, LMB/Ctrl = fire, Space = jump, C = crouch, N = noclip, 1-8/scroll = weapons, +/- = HUD size, ESC = quit"
 puts "Movement mode: #{noclip ? 'noclip' : 'normal'}"
+puts "Game logic: #{progs ? 'progs.dat (QuakeC VM)' : 'native'}"
 
 mouse_attack = false
 key_attack = false
@@ -126,19 +131,30 @@ while running
                     when SDL::SCANCODE_8 then 8
                     end
       if weapon_slot
-        engine.player_state.select_weapon(weapon_slot)
-        engine.viewmodel&.set_weapon(engine.player_state.current_weapon_model)
+        if progs
+          # QuakeC W_ChangeWeapon reads impulses 1-8 (weapons.qc)
+          engine.queue_impulse(weapon_slot)
+        else
+          engine.player_state.select_weapon(weapon_slot)
+          engine.viewmodel&.set_weapon(engine.player_state.current_weapon_model)
+        end
       end
     when SDL::KEYUP
       scancode = event[:key][:keysym][:scancode]
       keys[scancode] = false
     when SDL::MOUSEWHEEL
-      if event[:wheel][:y] > 0
-        engine.player_state.next_weapon
-      elsif event[:wheel][:y] < 0
-        engine.player_state.prev_weapon
+      if progs
+        # impulse 10 = W_CycleWeaponCommand, 12 = W_CycleWeaponReverseCommand
+        engine.queue_impulse(10) if event[:wheel][:y] > 0
+        engine.queue_impulse(12) if event[:wheel][:y] < 0
+      else
+        if event[:wheel][:y] > 0
+          engine.player_state.next_weapon
+        elsif event[:wheel][:y] < 0
+          engine.player_state.prev_weapon
+        end
+        engine.viewmodel&.set_weapon(engine.player_state.current_weapon_model)
       end
-      engine.viewmodel&.set_weapon(engine.player_state.current_weapon_model)
     when SDL::MOUSEMOTION
       engine.player.rotate(event[:motion][:xrel], event[:motion][:yrel])
     when SDL::MOUSEBUTTONDOWN

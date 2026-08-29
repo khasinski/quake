@@ -1,0 +1,113 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+#
+# Headless QuakeC server runner. Loads the real progs.dat out of the pak,
+# spawns a map through it and steps the server, with no window, renderer or
+# sound. This is the fastest way to see what the QuakeC program is doing.
+#
+# Usage:
+#   bin/quake-progs [map] [options]
+#
+# Options:
+#   --frames N       Server frames to run (default: 100)
+#   --dt SECONDS     Frame time (default: 0.05, i.e. 20 Hz)
+#   --skill N        Skill level 0-3 (default: 1)
+#   --deathmatch     Spawn in deathmatch
+#   --no-client      Skip connecting a player
+#   --basedir DIR    Where to find id1/pak0.pak (default: ./data)
+#   --list CLASS     After spawning, list entities whose classname matches
+#   --trace          Print every QuakeC statement (very slow, very loud)
+
+require_relative "../lib/quake/pak/reader"
+require_relative "../lib/quake/bsp/reader"
+require_relative "../lib/quake/server/server"
+
+VALUE_OPTIONS = %w[--frames --dt --skill --basedir --list].freeze
+FLAG_OPTIONS = %w[--deathmatch --no-client --trace].freeze
+
+options = {}
+positional = []
+argv = ARGV.dup
+until argv.empty?
+  arg = argv.shift
+  if VALUE_OPTIONS.include?(arg)
+    options[arg] = argv.shift
+  elsif FLAG_OPTIONS.include?(arg)
+    options[arg] = true
+  elsif arg.start_with?("--")
+    warn "unknown option #{arg}"
+    exit 1
+  else
+    positional << arg
+  end
+end
+
+def option(options, name, default = nil)
+  options.fetch(name, default)
+end
+
+map = positional.first || "e1m1"
+frames = option(options, "--frames", "100").to_i
+dt = option(options, "--dt", "0.05").to_f
+basedir = option(options, "--basedir", "data")
+
+pak_path = File.join(basedir, "id1", "pak0.pak")
+unless File.exist?(pak_path)
+  warn "pak not found: #{pak_path}"
+  exit 1
+end
+
+pak = Quake::Pak::Reader.new(pak_path)
+program = Quake::Progs::Program.new(pak.read("progs.dat"))
+level = Quake::Bsp::Reader.new(pak.read("maps/#{map}.bsp")).parse
+
+# Print what the QuakeC program asks the engine for.
+class ConsoleServices < Quake::Server::Services
+  def print(kind, text, _client)
+    return if kind == :developer
+
+    $stdout.print(text)
+  end
+
+  def changelevel(map_name)
+    puts "[changelevel] #{map_name}"
+  end
+end
+
+server = Quake::Server::Server.new(program: program, services: ConsoleServices.new)
+server.cvar_set("skill", option(options, "--skill", "1").to_f)
+server.cvar_set("deathmatch", 1) if options["--deathmatch"]
+
+started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+server.spawn_server(map, level)
+spawn_time = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+
+puts format("spawned %s: %d edicts, %d inhibited, %d models, %d sounds (%.2f s)",
+            map, server.edicts.num_edicts, server.inhibited,
+            server.model_precache.length, server.sound_precache.length, spawn_time)
+puts format("total_monsters=%d total_secrets=%d",
+            server.vm.global("total_monsters"), server.vm.global("total_secrets"))
+
+server.connect_client(0, name: "runner") unless options["--no-client"]
+server.vm.trace = true if options["--trace"]
+
+if (pattern = option(options, "--list"))
+  regex = Regexp.new(pattern)
+  server.edicts.each_active do |ed|
+    classname = server.vm.string(ed.classname)
+    next unless regex.match?(classname)
+
+    puts format("  %4d %-24s origin=%s health=%s", ed.num, classname,
+                ed.origin.map { |v| v.round(1) }.inspect, ed.health)
+  end
+end
+
+started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+frames.times { server.run_frame(dt) }
+elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+
+puts format("ran %d frames in %.2f s (%.1f frames/s, %.2f ms/frame), sv.time=%.2f",
+            frames, elapsed, frames / elapsed, (elapsed / frames) * 1000.0, server.time)
+alive = server.edicts.each_active.count
+puts "#{alive} live edicts after simulation"
+pak.close

@@ -152,6 +152,15 @@ class PlayerStateTest < Minitest::Test
     assert_equal 1, @ps.armor_type
   end
 
+  def test_add_armor_compares_existing_quake_armortype_fraction
+    @ps.armor = 100
+    @ps.armor_type = 0.6
+
+    refute @ps.add_armor(100, 1)
+    assert_equal 100, @ps.armor
+    assert_equal 0.6, @ps.armor_type
+  end
+
   def test_dead_player_cannot_receive_quake_pickup_grants
     @ps.health = 0
 
@@ -863,6 +872,18 @@ class PlayerStateTest < Minitest::Test
     assert_equal 96, @ps.health
     assert_equal 94, @ps.armor
     assert_equal 2, @ps.armor_type
+  end
+
+  def test_take_damage_accepts_quake_armortype_fraction
+    @ps.armor = 100
+    @ps.armor_type = 0.6
+
+    result = @ps.take_damage(10)
+
+    assert_equal({ take: 4, save: 6 }, result)
+    assert_equal 96, @ps.health
+    assert_equal 94, @ps.armor
+    assert_equal 0.6, @ps.armor_type
   end
 
   def test_take_damage_clears_armor_type_when_armor_is_depleted

@@ -3414,6 +3414,31 @@ class EngineTest < Minitest::Test
     assert_empty player_state.powerup_finished
   end
 
+  def test_player_death_drops_expired_uncleared_quake_quad_when_finish_field_is_positive
+    engine = Quake::Game::Engine.allocate
+    player_state = Quake::Game::PlayerState.new
+    player_state.ammo.each_key { |type| player_state.ammo[type] = 0 }
+    player_state.add_powerup(:quad, game_time: 5.0)
+    player_state.health = 25
+    player = Quake::Physics::Player.new(position: Quake::Math::Vec3.new(10.0, 20.0, 30.0))
+    world = Quake::Entity.new("classname" => "worldspawn", "dq" => "1")
+    engine.instance_variable_set(:@player_state, player_state)
+    engine.instance_variable_set(:@player, player)
+    engine.instance_variable_set(:@entities, [world])
+    engine.instance_variable_set(:@item_pickups, Quake::Game::ItemPickups.new([world]))
+    engine.instance_variable_set(:@sound_events, FakeSoundEvents.new)
+    engine.game_time = 40.0
+
+    engine.stub(:rand, 0.5) { engine.send(:damage_player, 50) }
+
+    quad = engine.entities.find { |ent| ent.classname == "item_artifact_super_damage" }
+    refute_nil quad
+    assert_equal 35.0, quad.instance_variable_get(:@cnt)
+    assert_equal 35.0, quad.think_time
+    assert_equal :sub_remove, quad.instance_variable_get(:@think)
+    assert_empty player_state.powerup_finished
+  end
+
   def test_player_death_drops_quake_ring_when_world_dr_is_enabled
     engine = Quake::Game::Engine.allocate
     player_state = Quake::Game::PlayerState.new

@@ -159,6 +159,18 @@ class HullTraceTest < Minitest::Test
     assert_in_delta 1.0, clear.fraction
   end
 
+  def test_world_entity_trace_records_quake_trace_ent_for_brush_hit
+    level = level_with_solid_submodel
+    wall = Quake::Entity.new("classname" => "func_wall", "model" => "*1")
+
+    result = HullTrace.trace_world_and_entities(
+      level, Vec3::ORIGIN, Vec3.new(100.0, 0.0, 0.0), [wall], hull_num: 0
+    )
+
+    assert result.fraction < 1.0
+    assert_same wall, result.entity
+  end
+
   private
 
   def level_with_solid_submodel

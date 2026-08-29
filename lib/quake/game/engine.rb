@@ -1,10 +1,38 @@
 # frozen_string_literal: true
 
 require_relative "../debug/screenshot"
+require_relative "../pak/reader"
+require_relative "../bsp/reader"
+require_relative "../wad/reader"
+require_relative "../window"
+require_relative "../palette"
+require_relative "../math/vec3"
+require_relative "../entity"
+require_relative "../camera"
 require_relative "../mdl/types"
 require_relative "../mdl/reader"
+require_relative "../physics/player"
+require_relative "../renderer/gl_alias_model"
+require_relative "../renderer/gl_brush_model"
+require_relative "../renderer/gl_hud"
 require_relative "../renderer/gl_lightmap"
+require_relative "../renderer/gl_particles"
+require_relative "../renderer/gl_sky"
+require_relative "../renderer/gl_texture_manager"
+require_relative "../renderer/gl_textured"
 require_relative "../renderer/gl_view_blend"
+require_relative "../renderer/gl_viewmodel"
+require_relative "../renderer/gl_water"
+require_relative "../sound/events"
+require_relative "../sound/mixer"
+require_relative "brush_entities"
+require_relative "item_pickups"
+require_relative "player_state"
+require_relative "../progs/program"
+require_relative "../server/server"
+require_relative "../server/client_move"
+require_relative "progs_services"
+require_relative "progs_entity_view"
 
 module Quake
   module Game
@@ -32,6 +60,21 @@ module Quake
       CON_NOTIFYTIME = 3.0
       # NUM_CON_TIMES notify lines shown at once (console.c Con_DrawNotify).
       MAX_NOTIFY_LINES = 4
+      MAX_CL_STATS = 32
+      STAT_HEALTH = 0
+      STAT_WEAPON = 2
+      STAT_AMMO = 3
+      STAT_ARMOR = 4
+      STAT_WEAPONFRAME = 5
+      STAT_SHELLS = 6
+      STAT_NAILS = 7
+      STAT_ROCKETS = 8
+      STAT_CELLS = 9
+      STAT_ACTIVEWEAPON = 10
+      STAT_TOTALSECRETS = 11
+      STAT_TOTALMONSTERS = 12
+      STAT_SECRETS = 13
+      STAT_MONSTERS = 14
 
       START_ITEM_CLASSNAMES = %w[
         item_health item_armor1 item_armor2 item_armorInv
@@ -82,7 +125,8 @@ module Quake
       attr_reader :pak, :palette, :wad, :window, :level, :entities,
                   :player, :player_state, :camera,
                   :viewmodel, :hud, :particles, :sound_events,
-                  :brush_game, :item_pickups, :dynamic_lights
+                  :brush_game, :item_pickups, :dynamic_lights,
+                  :sound_mixer, :server, :client_move
       attr_accessor :game_time, :samelevel, :deathmatch, :teamplay, :rj, :axe, :temp1,
                     :timelimit, :fraglimit
       attr_writer :attack_pressed
@@ -90,9 +134,12 @@ module Quake
       def initialize(pak_path:, window: nil, window_visible: true,
                      window_width: nil, window_height: nil,
                      enable_sound: true, enable_render: true,
-                     registered: false)
+                     registered: false, progs: false)
         @enable_render = enable_render
         @registered = registered
+        # Opt-in: run the real progs.dat server instead of the hand-ported
+        # game logic. Nothing below this flag changes when it is false.
+        @progs = progs
 
         # PAK + assets
         @pak = Pak::Reader.new(pak_path)
@@ -174,8 +221,12 @@ module Quake
         @centerprint_expire = nil
       end
 
+      def progs? = @progs
+
       # Load a BSP map and (re)build all per-level state.
       def load_map(map_name)
+        return progs_load_map(map_name) if @progs
+
         bsp_data = @pak.read(map_name)
         raise "Map not found: #{map_name}" unless bsp_data
 
@@ -259,6 +310,8 @@ module Quake
 
       # Update + render one frame.
       def tick(dt)
+        return progs_tick(dt) if @progs
+
         @game_time += dt
 
         if @intermission_running
@@ -350,7 +403,7 @@ module Quake
 
         @entities.each do |ent|
           next if ent.removed?
-          next if @item_pickups.picked_up?(ent)
+          next if @item_pickups&.picked_up?(ent)
 
           emit_entity_effect_particles(ent)
           model_path = ent["model"]
@@ -380,12 +433,23 @@ module Quake
         render_viewmodel
         @world_renderer.render_water
         @view_blend&.render(current_view_blend)
-        @hud&.render(@player_state, time: @game_time, stats: hud_stats)
+        @hud&.render(player_stats, time: @game_time, stats: hud_stats)
+      end
+
+      # What the HUD and the view blend read player status from. In progs
+      # mode the client edict is the only source of truth, so it is wrapped
+      # in the smallest shim GLHud#render accepts.
+      def player_stats
+        return @player_state unless @progs
+
+        @progs_hud_state ||= ProgsHudState.new(self)
       end
 
       # Level statistics for the HUD (Quake's cl.stats STAT_MONSTERS /
       # STAT_SECRETS etc. plus intermission state, sbar.c).
       def hud_stats
+        return progs_hud_stats if @progs
+
         {
           monsters: @killed_monsters.to_i,
           total_monsters: @total_monsters.to_i,
@@ -429,6 +493,8 @@ module Quake
 
       def active_centerprint
         return nil unless @centerprint
+        return @centerprint if @progs_intermission
+
         return nil if @centerprint_expire.to_f <= @game_time
 
         @centerprint
@@ -512,16 +578,370 @@ module Quake
             noclip: @player.noclip
           },
           stats: {
-            health: @player_state.health,
-            armor: @player_state.armor,
-            armor_type: @player_state.armor_type,
-            current_weapon: @player_state.current_weapon,
-            ammo: @player_state.ammo.dup,
+            health: player_stats.health,
+            armor: player_stats.armor,
+            armor_type: player_stats.armor_type,
+            current_weapon: player_stats.current_weapon,
+            ammo: player_stats.ammo.dup,
             attack_finished: @attack_finished
           },
           brush_entities: brush_entity_summaries,
           particles: @particles ? @particles.particle_count : 0
         }
+      end
+
+      # ==================================================================
+      # progs mode (opt-in): the real progs.dat server drives the game.
+      #
+      # Everything below is the engine half of the Quake::Server::Services
+      # protocol -- the calls sv_main.c would answer by writing network
+      # messages, delivered locally instead.
+      # ==================================================================
+
+      # PF_setmodel needs the bounding box of a b_*.bsp item model
+      # (pr_cmds.c:317-336 SetMinMaxSize). Returns [mins, maxs] as plain
+      # [x, y, z] Float Arrays, or nil when the model is not in the pak.
+      def bsp_model_bounds(name)
+        @bsp_model_bounds ||= {}
+        return @bsp_model_bounds[name] if @bsp_model_bounds.key?(name)
+
+        data = begin
+          @pak.read(name)
+        rescue StandardError
+          nil # not in the pak: PF_setmodel falls back to no bounds
+        end
+
+        @bsp_model_bounds[name] = begin
+          model = data && Bsp::Reader.new(data).parse.models[0]
+          model && [[model.mins.x, model.mins.y, model.mins.z],
+                    [model.maxs.x, model.maxs.y, model.maxs.z]]
+        rescue StandardError => e
+          warn "Failed to read bounds for #{name}: #{e.message}"
+          nil
+        end
+      end
+
+      # PF_precache_model (pr_cmds.c:169-192) -- Mod_ForName's eager load.
+      # Alias models go into the same cache the legacy path uses, and get a
+      # GL model right away if the renderers are already up (models
+      # precached during SV_SpawnServer arrive before build_renderers).
+      def preload_progs_model(name)
+        return unless name.is_a?(String) && name.end_with?(".mdl")
+
+        @mdl_cache ||= {}
+        load_mdl_model(name)
+        return unless @mdl_renderers && !@mdl_renderers.key?(name)
+
+        mdl = @mdl_cache[name]
+        @mdl_renderers[name] = Renderer::GLAliasModel.new(mdl, @palette, model_name: name) if mdl
+      end
+
+      # PF_ambientsound (pr_cmds.c:246-284): a static looping sound baked
+      # into the level. The mixer has no looping channels, so this only
+      # records what the level asked for.
+      def register_ambient_sound(sample, volume, origin: nil, attenuation: nil)
+        @progs_ambient_sounds ||= []
+        sound = { sample: sample, volume: volume }
+        sound[:origin] = origin if origin
+        sound[:attenuation] = attenuation unless attenuation.nil?
+        @progs_ambient_sounds << sound
+      end
+
+      def progs_ambient_sounds
+        @progs_ambient_sounds ||= []
+      end
+
+      def progs_start_sound(entity, channel, sample, origin:, volume:, attenuation:)
+        sound = {
+          entity: entity.to_i,
+          channel: channel.to_i,
+          sample: sample,
+          origin: origin,
+          volume: volume.to_i,
+          attenuation: attenuation.to_f
+        }
+        progs_sounds << sound
+        @sound_mixer&.play(sample, volume: sound[:volume].clamp(0, 255)) if @sound_mixer&.loaded?
+      end
+
+      def progs_stop_sound(entity, channel)
+        progs_stopped_sounds << { entity: entity.to_i, channel: channel.to_i }
+      end
+
+      def progs_damage(armor, blood, from)
+        armor = armor.to_i
+        blood = blood.to_i
+        return if armor.zero? && blood.zero?
+
+        @progs_face_anim_time = @game_time.to_f + 0.2
+        trigger_damage_flash(save: armor, display_take: blood, take: blood)
+        trigger_damage_kick({ save: armor, display_take: blood, take: blood }, from)
+      end
+
+      def progs_setview(entity)
+        @progs_viewentity = entity.to_i
+      end
+
+      def progs_viewentity
+        @progs_viewentity
+      end
+
+      def progs_update_score_name(slot, name)
+        entry = progs_score_entry(slot)
+        entry[:name] = name.to_s if entry
+      end
+
+      def progs_update_score_frags(slot, frags)
+        entry = progs_score_entry(slot)
+        entry[:frags] = frags.to_i if entry
+      end
+
+      def progs_update_score_colors(slot, colors)
+        entry = progs_score_entry(slot)
+        entry[:colors] = colors.to_i if entry
+      end
+
+      def progs_scoreboard
+        @progs_scoreboard ||= Array.new(progs_max_clients) { { name: "", frags: 0, colors: 0 } }
+      end
+
+      def progs_spawn_baseline(entity, snapshot)
+        progs_baselines[entity.to_i] = snapshot
+      end
+
+      def progs_baselines
+        @progs_baselines ||= {}
+      end
+
+      def progs_clientdata(data = nil)
+        return @progs_clientdata if data.nil?
+
+        @progs_clientdata = data
+        progs_update_stat(STAT_HEALTH, data[:health])
+        progs_update_stat(STAT_ARMOR, data[:armor])
+        progs_update_stat(STAT_WEAPON, data[:weapon_model_index])
+        progs_update_stat(STAT_WEAPONFRAME, data[:weaponframe])
+        progs_update_stat(STAT_AMMO, data[:currentammo])
+        progs_update_stat(STAT_SHELLS, data.dig(:ammo, :shells))
+        progs_update_stat(STAT_NAILS, data.dig(:ammo, :nails))
+        progs_update_stat(STAT_ROCKETS, data.dig(:ammo, :rockets))
+        progs_update_stat(STAT_CELLS, data.dig(:ammo, :cells))
+        progs_update_stat(STAT_ACTIVEWEAPON, data[:activeweapon])
+      end
+
+      def progs_serverinfo(info = nil)
+        return @progs_serverinfo if info.nil?
+
+        @progs_serverinfo = info
+        @level_name = info[:level_name] unless info[:level_name].to_s.empty?
+        @progs_scoreboard = Array.new(progs_serverinfo_max_clients(info)) do
+          { name: "", frags: 0, colors: 0 }
+        end
+      end
+
+      def progs_model_precache
+        @progs_serverinfo&.fetch(:model_precache, nil) || @server&.model_precache || [""]
+      end
+
+      def progs_sound_precache
+        @progs_serverinfo&.fetch(:sound_precache, nil) || @server&.sound_precache || [""]
+      end
+
+      def progs_protocol_version(version = nil, expected: nil)
+        return @progs_protocol_version if version.nil?
+
+        version = version.to_i
+        raise "Server is protocol #{version} instead of #{expected}" unless version == expected.to_i
+
+        @progs_protocol_version = version
+      end
+
+      def progs_server_time(time)
+        @progs_server_times ||= [nil, nil]
+        @progs_server_times[1] = @progs_server_times[0]
+        @progs_server_times[0] = time.to_f
+      end
+
+      def progs_server_times
+        @progs_server_times ||= [nil, nil]
+      end
+
+      def progs_signon(value = nil)
+        return @progs_signon.to_i if value.nil?
+
+        value = value.to_i
+        current = @progs_signon.to_i
+        raise "Received signon #{value} when at #{current}" if value <= current
+
+        @progs_signon = value
+      end
+
+      def progs_disconnect
+        @progs_disconnected = true
+      end
+
+      def progs_disconnected?
+        !!@progs_disconnected
+      end
+
+      def progs_sounds
+        @progs_sounds ||= []
+      end
+
+      def progs_stopped_sounds
+        @progs_stopped_sounds ||= []
+      end
+
+      # svc_updatestat / svc_killedmonster / svc_foundsecret mutate the
+      # client's cl.stats array in cl_parse.c.
+      def progs_update_stat(index, value)
+        index = index.to_i
+        return if index.negative? || index >= MAX_CL_STATS
+
+        progs_client_stats[index] = value.to_i
+      end
+
+      def progs_increment_stat(kind)
+        index = case kind
+                when :monsters then STAT_MONSTERS
+                when :secrets then STAT_SECRETS
+                else kind.to_i
+                end
+        return if index.negative? || index >= MAX_CL_STATS
+
+        stats = progs_client_stats
+        stats[index] = stats[index].to_i + 1
+      end
+
+      def progs_client_stats
+        @progs_client_stats ||= Array.new(MAX_CL_STATS)
+      end
+
+      def progs_setpause(value)
+        @progs_paused = !value.to_i.zero?
+      end
+
+      def progs_paused?
+        !!@progs_paused
+      end
+
+      def progs_sell_screen
+        progs_stuffcmd("help")
+      end
+
+      def progs_setangle(angles)
+        return unless @player
+
+        @player.instance_variable_set(:@pitch, angles[0].to_f)
+        @player.instance_variable_set(:@yaw, angles[1].to_f)
+        client = progs_client_edict
+        client.v_angle = [@player.pitch, @player.yaw, angles[2].to_f] if client
+      end
+
+      # PF_centerprint -> SCR_CenterPrint (screen.c:243-262)
+      def progs_centerprint(text)
+        text = text.to_s
+        if text.empty?
+          @centerprint = nil
+          @centerprint_expire = nil
+          return
+        end
+
+        @centerprint = text
+        @centerprint_expire = @game_time.to_f + CENTERPRINT_TIME
+      end
+
+      # svc_intermission (cl_parse.c:937-941). QuakeC owns the wait and later
+      # PF_changelevel call; the engine only marks the client-side HUD state.
+      def progs_intermission
+        @progs_intermission = { kind: :intermission, completed_time: @game_time.to_f }
+      end
+
+      def progs_finale(kind, text)
+        @progs_intermission = { kind: kind, completed_time: @game_time.to_f }
+        @centerprint = text.to_s
+        @centerprint_expire = nil
+      end
+
+      def progs_changelevel(map_name)
+        @pending_changelevel = normalize_map_name(map_name)
+        @pending_changelevel_time = @game_time.to_f
+      end
+
+      # PF_stuffcmd / PF_localcmd: console commands the server pushes at the
+      # client. "bf" is the pickup flash (cl_parse.c CL_ParseServerMessage);
+      # the rest are recorded for the caller to inspect.
+      def progs_stuffcmd(text)
+        @progs_stuffcmds ||= []
+        text.to_s.split("\n").each do |line|
+          line = line.strip
+          next if line.empty?
+
+          @progs_stuffcmds << line
+          trigger_bonus_flash if line == "bf"
+        end
+      end
+
+      def progs_stuffcmds
+        @progs_stuffcmds ||= []
+      end
+
+      # PF_lightstyle (pr_cmds.c:583-611)
+      def set_lightstyle(index, value)
+        index = index.to_i
+        return if index.negative? || index >= Renderer::GLLightmap::MAX_LIGHTSTYLES
+
+        @progs_lightstyles ||= Array.new(Renderer::GLLightmap::MAX_LIGHTSTYLES)
+        @progs_lightstyles[index] = value.to_s
+      end
+
+      # PF_makestatic (pr_cmds.c:1748-1776): the edict is freed straight
+      # after, so the snapshot hash is all the renderer will ever see.
+      def add_static_entity(snapshot)
+        @static_entities ||= []
+        @static_entities << snapshot
+        preload_progs_model(snapshot[:model])
+        snapshot
+      end
+
+      def static_entities
+        @static_entities ||= []
+      end
+
+      # svc_temp_entity (cl_tent.c CL_ParseTEnt). `args` are the coordinate
+      # words QuakeC wrote after the type byte.
+      def progs_temp_entity(type, args)
+        origin = progs_temp_entity_origin(type, args)
+        case type
+        when ProgsServices::TE_SPIKE then spawn_temp_spike_impact(origin)
+        when ProgsServices::TE_SUPERSPIKE then spawn_temp_super_spike_impact(origin)
+        when ProgsServices::TE_GUNSHOT then spawn_temp_gunshot_impact(origin)
+        when ProgsServices::TE_EXPLOSION then spawn_temp_explosion(origin)
+        when ProgsServices::TE_EXPLOSION2
+          spawn_temp_color_mapped_explosion(origin, color_start: args[3].to_i,
+                                                    color_length: args[4].to_i)
+        when ProgsServices::TE_TAREXPLOSION then spawn_temp_tar_explosion(origin)
+        when ProgsServices::TE_WIZSPIKE then spawn_temp_wizard_spike_impact(origin)
+        when ProgsServices::TE_KNIGHTSPIKE then spawn_temp_knight_spike_impact(origin)
+        when ProgsServices::TE_LAVASPLASH then @particles&.lava_splash(origin)
+        when ProgsServices::TE_TELEPORT
+          @particles&.teleport_splash(origin)
+          teleport_fog_sound
+        when ProgsServices::TE_LIGHTNING1, ProgsServices::TE_LIGHTNING2,
+             ProgsServices::TE_LIGHTNING3, ProgsServices::TE_BEAM
+          spawn_progs_lightning(type, args)
+        end
+      end
+
+      # Queue a QuakeC impulse (weapon switch, cheats). It is delivered on
+      # the next usercmd, exactly like the client's +impulse command.
+      def queue_impulse(number)
+        @progs_impulse = number.to_i
+      end
+
+      # The client's edict (edict 1 in single player).
+      def progs_client_edict
+        @server&.client_edicts&.first
       end
 
       def shutdown
@@ -551,7 +971,8 @@ module Quake
       end
 
       def viewmodel_visible?
-        @player_state&.alive? && !@player_state.powerup_item_active?(:ring, game_time: @game_time)
+        stats = player_stats
+        stats&.alive? && !stats.powerup_item_active?(:ring, game_time: @game_time)
       end
 
       def render_viewmodel
@@ -687,7 +1108,7 @@ module Quake
         end
 
         @viewmodel = Renderer::GLViewmodel.new(@pak, @palette)
-        @viewmodel.set_weapon(@player_state.current_weapon_model)
+        @viewmodel.set_weapon(@player_state ? @player_state.current_weapon_model : progs_weapon_model)
 
         @hud = Renderer::GLHud.new(@wad, @palette, @window.width, @window.height, pak: @pak) if @wad
         @particles = Renderer::GLParticles.new(@palette)
@@ -740,6 +1161,14 @@ module Quake
       end
 
       def queue_changelevel(trigger)
+        # PF_changelevel passes the bare map name, a trigger_changelevel
+        # entity carries it in its "map" key.
+        if trigger.is_a?(String)
+          @pending_changelevel = normalize_map_name(trigger)
+          @pending_changelevel_time = @game_time.to_f
+          return
+        end
+
         map = trigger["map"]
         raise "chagnelevel trigger doesn't have map" if map.nil? || map.empty?
 
@@ -3085,6 +3514,13 @@ module Quake
 
       def current_lightstyles
         lightstyles = Renderer::GLLightmap.default_lightstyles
+        if @progs_lightstyles
+          @progs_lightstyles.each_with_index do |value, index|
+            lightstyles[index] = value if value
+          end
+          return lightstyles
+        end
+
         @entities&.each do |ent|
           next unless ent.lightstyle
           next if ent.style.negative? || ent.style >= Renderer::GLLightmap::MAX_LIGHTSTYLES
@@ -3657,7 +4093,7 @@ module Quake
             Renderer::GLViewBlend.contents_cshift(contents),
             @damage_cshift || Renderer::GLViewBlend::CShift.new(color: [0, 0, 0], percent: 0),
             Renderer::GLViewBlend.bonus_cshift(@bonus_cshift_percent.to_f),
-            Renderer::GLViewBlend.powerup_cshift(@player_state, game_time: @game_time.to_f)
+            Renderer::GLViewBlend.powerup_cshift(player_stats, game_time: @game_time.to_f)
           ]
         )
       end
@@ -4186,7 +4622,7 @@ module Quake
         trace = Physics::HullTrace.trace_world_and_entities(
           @level, origin, position, solid_brush, hull_num: 0
         )
-        trace.fraction >= 1.0
+        trace.fraction >= 1.0 || trace.entity.equal?(ent)
       end
 
       def player_damage(amount)
@@ -4613,6 +5049,532 @@ module Quake
         mins_a.x <= maxs_b.x && maxs_a.x >= mins_b.x &&
           mins_a.y <= maxs_b.y && maxs_a.y >= mins_b.y &&
           mins_a.z <= maxs_b.z && maxs_a.z >= mins_b.z
+      end
+
+      # ==================================================================
+      # progs mode internals
+      # ==================================================================
+
+      # SV_SpawnServer's host side (host_cmd.c Host_Changelevel_f /
+      # Host_Map_f): build a server on the parsed level, spawn it through
+      # progs.dat and connect the local client.
+      def progs_load_map(map_name, new_game: true, spawn_parms: nil, serverflags: nil)
+        bsp_data = @pak.read(map_name)
+        raise "Map not found: #{map_name}" unless bsp_data
+
+        @level = Bsp::Reader.new(bsp_data).parse
+        @current_map = map_name
+        configure_world_gravity(map_name)
+        progs_reset_level_state
+
+        @progs_program ||= Progs::Program.new(@pak.read("progs.dat"))
+        @server = Server::Server.new(program: @progs_program,
+                                     services: ProgsServices.new(self),
+                                     max_clients: 1)
+        @server.serverflags = serverflags.to_i
+        progs_apply_cvars
+        @server.spawn_server(File.basename(map_name, ".bsp"), @level)
+        @client_move = Server::ClientMove.new(@server)
+        # SV_SaveSpawnparms carried the parm1..parm16 globals over from the
+        # previous level (host_cmd.c Host_Changelevel_f).
+        @server.clients[0].spawn_parms = spawn_parms.dup if spawn_parms
+        @server.connect_client(0, name: "player", new_game: new_game)
+
+        refresh_progs_entities
+        progs_setup_view
+        @level_name = progs_level_name(map_name)
+
+        build_renderers if @enable_render
+        self
+      end
+
+      def progs_reset_level_state
+        @progs_views = {}
+        @entities = []
+        @target_map = {}
+        @mdl_cache ||= {}
+        @progs_lightstyles = nil
+        @progs_ambient_sounds = []
+        @progs_sounds = []
+        @progs_stopped_sounds = []
+        @progs_viewentity = nil
+        @progs_scoreboard = nil
+        @progs_baselines = {}
+        @progs_protocol_version = nil
+        @progs_server_times = [nil, nil]
+        @progs_signon = 0
+        @progs_disconnected = false
+        @progs_serverinfo = nil
+        @progs_clientdata = nil
+        @progs_client_stats = nil
+        @progs_paused = false
+        @progs_stuffcmds = []
+        @progs_intermission = nil
+        @progs_face_anim_time = 0.0
+        @static_entities = []
+        @progs_impulse = 0
+        @progs_hud_state = nil
+        @projectiles = []
+        @temporary_dynamic_lights = []
+        @temporary_beams = []
+        @notify_lines = []
+        @centerprint = nil
+        @centerprint_expire = nil
+        @bonus_cshift_percent = 0.0
+        @damage_cshift = Renderer::GLViewBlend::CShift.new(color: [0, 0, 0], percent: 0.0)
+        @damage_kick_time = 0.0
+        @damage_kick_roll = 0.0
+        @damage_kick_pitch = 0.0
+        @weapon_punch_angle = Math::Vec3::ORIGIN
+        @view_oldz = 0.0
+        @view_frame_dt = 0.0
+        @view_idle_scale = 0.0
+        @entity_sync_bases = {}
+        @intermission_running = false
+        @intermission_start_time = nil
+        @pending_changelevel = nil
+        @pending_changelevel_time = nil
+      end
+
+      # The cvars QuakeC reads through cvar() (pr_cmds.c:1620-1631).
+      def progs_apply_cvars
+        @server.cvar_set("deathmatch", @deathmatch)
+        @server.cvar_set("teamplay", @teamplay)
+        @server.cvar_set("samelevel", @samelevel)
+        @server.cvar_set("temp1", @temp1)
+        @server.cvar_set("timelimit", @timelimit)
+        @server.cvar_set("fraglimit", @fraglimit)
+        @server.cvar_set("registered", @registered ? 1 : 0)
+        @server.cvar_set("sv_gravity", current_gravity)
+      end
+
+      def progs_level_name(map_name)
+        message = @server.vm.string(@server.edicts.world.message.to_i)
+        message && !message.empty? ? message : File.basename(map_name, ".bsp")
+      end
+
+      # A Physics::Player is kept in progs mode purely as the mouse-look
+      # angle holder (bin/quake drives it through #rotate); the server owns
+      # the actual movement.
+      def progs_setup_view
+        client = progs_client_edict
+        origin = client ? client.origin : [0.0, 0.0, 0.0]
+        angles = client ? client.angles : [0.0, 0.0, 0.0]
+        @player = Physics::Player.new(position: vec3_of(origin), yaw: angles[1])
+        @player.gravity = current_gravity
+        @camera = Camera.new(position: vec3_of(origin), yaw: angles[1])
+        progs_apply_fixangle(client) if client
+        client.v_angle = [@player.pitch, @player.yaw, 0.0] if client
+        progs_sync_player_proxy
+        sync_progs_camera
+      end
+
+      # svc_setangle (SV_WriteClientdataToMessage, sv_main.c:400-406):
+      # QuakeC forces the view angles by setting fixangle, and the server
+      # clears the flag once the client has been told.
+      def progs_apply_fixangle(client)
+        return if client.fixangle.to_f.zero?
+
+        angles = client.angles
+        @player.instance_variable_set(:@pitch, angles[0])
+        @player.instance_variable_set(:@yaw, angles[1])
+        client.fixangle = 0.0
+      end
+
+      # Host_FilterTime (host.c:414-441) never lets a frame exceed 0.1s.
+      def progs_tick(dt)
+        dt = dt.to_f
+        dt = 0.1 if dt > 0.1
+        @game_time += dt
+        @view_frame_dt = dt
+
+        client = progs_client_edict
+        if client
+          progs_sync_noclip(client)
+          # SV_RunClients (sv_main.c) runs on the same host_frametime the
+          # physics does, so tell the server about it before ClientThink.
+          @server.frametime = dt
+          @client_move.think(client, progs_usercmd)
+          @progs_impulse = 0
+        end
+
+        @server.run_frame(dt)
+        progs_sync_player_proxy if client
+        progs_apply_damage_feedback(client) if client
+        refresh_progs_entities
+        return if progs_run_pending_changelevel
+
+        client = progs_client_edict
+        progs_apply_fixangle(client) if client
+        progs_sync_player_proxy
+        if @viewmodel
+          velocity = client ? client.velocity : [0.0, 0.0, 0.0]
+          @viewmodel.update(dt, ::Math.sqrt((velocity[0]**2) + (velocity[1]**2)))
+          @viewmodel.set_weapon(progs_weapon_model)
+        end
+        sync_progs_camera
+        update_screen_messages
+
+        return unless @enable_render
+
+        @world_renderer.update(dt) if @world_renderer.respond_to?(:update)
+        @particles&.update(dt)
+        update_view_cshifts(dt)
+        render
+      end
+
+      # CL_RelinkEntities (cl_main.c:339-462): every active edict except the
+      # view entity becomes a renderable. Views are cached per edict slot so
+      # entity_t.syncbase stays stable across frames.
+      def refresh_progs_entities
+        return @entities = [] unless @server
+
+        @progs_views ||= {}
+        views = []
+        first_visible = @server.max_clients + 1
+        @server.edicts.each_active do |ed|
+          next if ed.num < first_visible
+
+          views << (@progs_views[ed.num] ||= ProgsEntityView.new(@server, ed))
+        end
+        @entities = views
+      end
+
+      # PF_changelevel arrives through Services#changelevel -> the engine's
+      # queue_changelevel. Returns true when the level was reloaded.
+      def progs_run_pending_changelevel
+        return false unless @pending_changelevel
+        return false unless @game_time.to_f + 0.000001 >= @pending_changelevel_time.to_f
+
+        map = @pending_changelevel
+        @pending_changelevel = nil
+        @pending_changelevel_time = nil
+        @server.save_spawn_parms
+        parms = @server.clients[0].spawn_parms.dup
+        progs_load_map(map, new_game: false, spawn_parms: parms,
+                            serverflags: @server.serverflags)
+        true
+      end
+
+      # SV_ReadClientMove's payload (sv_user.c:378-411) built out of the
+      # keyboard state and the mouse-look angles.
+      def progs_usercmd
+        keys = @keys || {}
+        forwardmove = 0.0
+        sidemove = 0.0
+        upmove = 0.0
+        forwardmove += Physics::Player::FORWARD_SPEED if keys[SDL::SCANCODE_W]
+        forwardmove -= Physics::Player::BACK_SPEED if keys[SDL::SCANCODE_S]
+        sidemove += Physics::Player::SIDE_SPEED if keys[SDL::SCANCODE_D]
+        sidemove -= Physics::Player::SIDE_SPEED if keys[SDL::SCANCODE_A]
+        upmove += Physics::Player::UP_SPEED if keys[SDL::SCANCODE_SPACE]
+        upmove -= Physics::Player::UP_SPEED if keys[SDL::SCANCODE_C]
+
+        buttons = 0
+        buttons |= Server::ClientMove::BUTTON_ATTACK if @attack_pressed
+        buttons |= Server::ClientMove::BUTTON_JUMP if keys[SDL::SCANCODE_SPACE]
+
+        Server::ClientMove::UserCmd.new(
+          forwardmove: forwardmove, sidemove: sidemove, upmove: upmove,
+          viewangles: [@player.pitch, @player.yaw, 0.0],
+          buttons: buttons, impulse: @progs_impulse.to_i
+        )
+      end
+
+      # Host_Noclip_f (host_cmd.c:379-399) toggles the client's movetype.
+      def progs_sync_noclip(client)
+        movetype = client.movetype.to_i
+        if @player&.noclip
+          client.movetype = MOVETYPE_NOCLIP.to_f if movetype == MOVETYPE_WALK
+        elsif movetype == MOVETYPE_NOCLIP
+          client.movetype = MOVETYPE_WALK.to_f
+        end
+      end
+
+      # Keep the legacy Physics::Player in step with the client edict so the
+      # shared view helpers (dynamic lights, lightning beams, dump_state)
+      # keep working.
+      def progs_sync_player_proxy
+        client = progs_client_edict
+        return unless client && @player
+
+        @player.position = vec3_of(client.origin)
+        @player.velocity = vec3_of(client.velocity)
+        @player.on_ground = (client.flags.to_i & Server::ClientMove::FL_ONGROUND) != 0
+        @player.water_level = client.waterlevel.to_i
+      end
+
+      # SV_WriteClientdataToMessage (sv_main.c:589-599) sends dmg_save,
+      # dmg_take and the inflictor center as svc_damage, then V_ParseDamage
+      # (view.c:313-378) turns it into face animation, cshift and view kick.
+      def progs_apply_damage_feedback(client)
+        armor = client.dmg_save.to_i
+        blood = client.dmg_take.to_i
+        return if armor.zero? && blood.zero?
+
+        @progs_face_anim_time = @game_time.to_f + 0.2
+        trigger_damage_flash(save: armor, display_take: blood, take: blood)
+        trigger_damage_kick({ save: armor, display_take: blood, take: blood },
+                            progs_damage_inflictor_center(client.dmg_inflictor))
+        client.dmg_take = 0.0
+        client.dmg_save = 0.0
+      end
+
+      def progs_damage_inflictor_center(num)
+        ed = @server&.edicts&.[](num.to_i)
+        return nil unless ed && !ed.free?
+
+        origin = ed.origin
+        mins = ed.mins
+        maxs = ed.maxs
+        Math::Vec3.new(origin[0] + 0.5 * (mins[0] + maxs[0]),
+                       origin[1] + 0.5 * (mins[1] + maxs[1]),
+                       origin[2] + 0.5 * (mins[2] + maxs[2]))
+      end
+
+      # V_CalcRefdef (view.c:687-773): the view sits at origin + view_ofs,
+      # aimed along v_angle plus the punch angle.
+      def sync_progs_camera
+        client = progs_client_edict
+        return unless client && @camera
+
+        origin = client.origin
+        view_ofs = client.view_ofs
+        punch = client.punchangle
+        v_angle = client.v_angle
+        bob = @viewmodel ? @viewmodel.bob : 0.0
+
+        eye = Math::Vec3.new(origin[0] + view_ofs[0],
+                             origin[1] + view_ofs[1],
+                             origin[2] + view_ofs[2] + bob)
+        @viewmodel_base_position = eye
+        @camera.position = Math::Vec3.new(eye.x + VIEW_ORIGIN_NUDGE,
+                                          eye.y + VIEW_ORIGIN_NUDGE,
+                                          eye.z + VIEW_ORIGIN_NUDGE)
+        @camera.pitch = v_angle[0] + punch[0]
+        @camera.yaw = v_angle[1] + punch[1]
+        @camera.roll = client.angles[2] + punch[2]
+      end
+
+      def progs_weapon_model
+        client = progs_client_edict
+        return nil unless client
+
+        name = @server.vm.string(client.weaponmodel.to_i)
+        name && !name.empty? ? name : nil
+      end
+
+      # sbar.c renders cl.stats. SV_UpdateStats sends the totals; the
+      # killed/secret counts are also bumped client-side by svc_* messages.
+      def progs_hud_stats
+        vm = @server&.vm
+        stats = @progs_client_stats
+        {
+          monsters: progs_stat_value(stats, STAT_MONSTERS, vm, "killed_monsters"),
+          total_monsters: progs_stat_value(stats, STAT_TOTALMONSTERS, vm, "total_monsters"),
+          secrets: progs_stat_value(stats, STAT_SECRETS, vm, "found_secrets"),
+          total_secrets: progs_stat_value(stats, STAT_TOTALSECRETS, vm, "total_secrets"),
+          time: @game_time,
+          level_name: @level_name,
+          intermission: !!@progs_intermission,
+          intermission_kind: @progs_intermission && @progs_intermission[:kind],
+          completed_time: @progs_intermission && @progs_intermission[:completed_time],
+          sb_lines: sb_lines,
+          centerprint: active_centerprint,
+          notify_lines: active_notify_lines
+        }
+      end
+
+      def progs_stat_value(stats, index, vm, global)
+        value = stats&.[](index)
+        value.nil? ? (vm ? vm.global(global).to_i : 0) : value
+      end
+
+      def progs_score_entry(slot)
+        slot = slot.to_i
+        return nil if slot.negative? || slot >= progs_max_clients
+
+        progs_scoreboard[slot]
+      end
+
+      def progs_max_clients
+        @server&.max_clients.to_i.positive? ? @server.max_clients.to_i : 1
+      end
+
+      def progs_serverinfo_max_clients(info)
+        count = info[:max_clients].to_i
+        count.positive? ? count : progs_max_clients
+      end
+
+      def progs_temp_entity_origin(type, args)
+        offset = beam_temp_entity?(type) ? 4 : 0
+        Math::Vec3.new(args[offset].to_f, args[offset + 1].to_f, args[offset + 2].to_f)
+      end
+
+      def beam_temp_entity?(type)
+        [ProgsServices::TE_LIGHTNING1, ProgsServices::TE_LIGHTNING2,
+         ProgsServices::TE_LIGHTNING3, ProgsServices::TE_BEAM].include?(type)
+      end
+
+      # CL_ParseBeam (cl_tent.c:126-166)
+      PROGS_BEAM_MODELS = {
+        ProgsServices::TE_LIGHTNING1 => "progs/bolt.mdl",
+        ProgsServices::TE_LIGHTNING2 => "progs/bolt2.mdl",
+        ProgsServices::TE_LIGHTNING3 => "progs/bolt3.mdl",
+        ProgsServices::TE_BEAM => "progs/beam.mdl"
+      }.freeze
+
+      def spawn_progs_lightning(type, args)
+        spawn_temp_lightning_beam(
+          entity: args[0].to_i,
+          start: Math::Vec3.new(args[1].to_f, args[2].to_f, args[3].to_f),
+          finish: Math::Vec3.new(args[4].to_f, args[5].to_f, args[6].to_f),
+          model: PROGS_BEAM_MODELS.fetch(type, "progs/bolt.mdl")
+        )
+      end
+
+      # CL_ParseTEnt's TE_EXPLOSION arm (cl_tent.c:216-227)
+      def spawn_temp_explosion(origin)
+        @particles&.explosion(origin)
+        add_temp_explosion_dynamic_light(origin)
+        play_temp_explosion_sound
+      end
+
+      def vec3_of(v)
+        Math::Vec3.new(v[0].to_f, v[1].to_f, v[2].to_f)
+      end
+
+      # The smallest object GLHud#render (and GLViewBlend.powerup_cshift)
+      # accepts, answered entirely from the client edict's QuakeC fields.
+      # The item bits are defs.qc's IT_* values.
+      class ProgsHudState
+        IT_SHOTGUN = 1
+        IT_SUPER_SHOTGUN = 2
+        IT_NAILGUN = 4
+        IT_SUPER_NAILGUN = 8
+        IT_GRENADE_LAUNCHER = 16
+        IT_ROCKET_LAUNCHER = 32
+        IT_LIGHTNING = 64
+        IT_AXE = 4096
+        IT_ARMOR1 = 8192
+        IT_ARMOR2 = 16_384
+        IT_ARMOR3 = 32_768
+        IT_KEY1 = 131_072
+        IT_KEY2 = 262_144
+        IT_INVISIBILITY = 524_288
+        IT_INVULNERABILITY = 1_048_576
+        IT_SUIT = 2_097_152
+        IT_QUAD = 4_194_304
+
+        WEAPON_BITS = {
+          IT_AXE => :axe,
+          IT_SHOTGUN => :shotgun,
+          IT_SUPER_SHOTGUN => :super_shotgun,
+          IT_NAILGUN => :nailgun,
+          IT_SUPER_NAILGUN => :super_nailgun,
+          IT_GRENADE_LAUNCHER => :grenade_launcher,
+          IT_ROCKET_LAUNCHER => :rocket_launcher,
+          IT_LIGHTNING => :lightning_gun
+        }.freeze
+
+        WEAPON_AMMO = {
+          shotgun: :shells, super_shotgun: :shells,
+          nailgun: :nails, super_nailgun: :nails,
+          grenade_launcher: :rockets, rocket_launcher: :rockets,
+          lightning_gun: :cells
+        }.freeze
+
+        POWERUP_BITS = {
+          ring: IT_INVISIBILITY,
+          pentagram: IT_INVULNERABILITY,
+          biosuit: IT_SUIT,
+          quad: IT_QUAD
+        }.freeze
+
+        KEY_BITS = { silver: IT_KEY1, gold: IT_KEY2 }.freeze
+
+        def initialize(engine)
+          @engine = engine
+        end
+
+        def health = clientdata ? clientdata[:health].to_i : (edict ? edict.health.to_i : 0)
+
+        def alive? = health.positive?
+
+        def armor = clientdata ? clientdata[:armor].to_i : (edict ? edict.armorvalue.to_i : 0)
+
+        def armor_type
+          return 0 if armor.zero?
+          return 1 if (items & IT_ARMOR1) != 0
+          return 2 if (items & IT_ARMOR2) != 0
+
+          3
+        end
+
+        def items = clientdata ? clientdata[:items].to_i : (edict ? edict.items.to_i : 0)
+
+        def current_weapon
+          return WEAPON_BITS[clientdata[:activeweapon].to_i] if clientdata
+
+          WEAPON_BITS[edict ? edict.weapon.to_i : 0]
+        end
+
+        def weapons_owned
+          WEAPON_BITS.filter_map { |bit, weapon| weapon if (items & bit) != 0 }
+        end
+
+        # Sbar_DrawInventory's weapon pickup flash. There is no protocol
+        # event for it here, so nothing ever flashes.
+        def weapon_gettime = WEAPON_FLASH_NEVER
+
+        WEAPON_FLASH_NEVER = Array.new(8, -1000.0).freeze
+
+        def ammo
+          return clientdata[:ammo] if clientdata
+          return { shells: 0, nails: 0, rockets: 0, cells: 0 } unless edict
+
+          { shells: edict.ammo_shells.to_i, nails: edict.ammo_nails.to_i,
+            rockets: edict.ammo_rockets.to_i, cells: edict.ammo_cells.to_i }
+        end
+
+        def current_ammo_type = WEAPON_AMMO[current_weapon]
+
+        def current_ammo_count
+          return nil unless current_ammo_type
+
+          return clientdata[:currentammo].to_i if clientdata
+
+          edict ? edict.currentammo.to_i : 0
+        end
+
+        def keys_owned
+          KEY_BITS.filter_map { |key, bit| key if (items & bit) != 0 }
+        end
+
+        def serverflags = @engine.server ? @engine.server.serverflags.to_i : 0
+
+        # QuakeC clears the item bit when a powerup runs out, so the bit is
+        # the whole answer.
+        def powerup_item_active?(powerup, game_time: nil)
+          bit = POWERUP_BITS[powerup]
+          return false unless bit
+
+          (items & bit) != 0
+        end
+
+        def powerup_active?(powerup, game_time: nil)
+          powerup_item_active?(powerup, game_time: game_time)
+        end
+
+        def face_anim_time = @engine.instance_variable_get(:@progs_face_anim_time).to_f
+
+        def centerprint = nil
+
+        private
+
+        def clientdata = @engine.progs_clientdata
+
+        def edict = @engine.progs_client_edict
       end
     end
   end

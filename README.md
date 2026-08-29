@@ -62,12 +62,19 @@ System requirements:
 - Item pickups, weapon switching, Quake-style player weapon firing, shareware audio mixer
 - Common QuakeC trigger behavior at engine level, including target firing,
   killtarget, counters, hurt/push/teleport triggers, and changelevel requests
+- **A real QuakeC VM**: the original `progs.dat` from `pak0.pak` is loaded and
+  interpreted, with the server side of Quake around it (edicts, `SV_Physics`,
+  think/touch dispatch, world collision, monster movement, the builtin table).
+  Shareware maps spawn through their real QuakeC spawn functions in the
+  headless runner, and monsters see, chase and shoot from id's bytecode.
+  See [docs/quakec-vm.md](docs/quakec-vm.md).
 
 ## What doesn't (yet)
 
-- Multiplayer / netcode
-- QuakeC server program — game logic is faked at engine level
-- Full savegame/spawn parameter preservation across episode/level transitions
+- Multiplayer / netcode. The messaging builtins (`sound`, `particle`,
+  `lightstyle`, the `Write*` family) reach the renderer and mixer directly
+  instead of a client connection
+- Savegames
 - Mirrors, particle warp, dynamic lights
 - Sky cube / skybox replacement
 - Demo playback
@@ -91,6 +98,18 @@ lib/quake/
   palette.rb       256-colour palette → RGBA
   math/vec3.rb     plain Ruby vector
   physics/         hull trace + Player (walk/swim/jump/noclip)
+  progs/           the QuakeC VM
+    program.rb       progs.dat image: statements, defs, functions, strings, globals
+    edicts.rb        edict field memory, ED_Alloc / ED_Free
+    vm.rb            PR_ExecuteProgram -- the 66-opcode interpreter
+    builtins.rb      the NetQuake builtin table (#1 makevectors .. #78 setspawnparms)
+  server/          the QuakeC server
+    world.rb         areanodes, SV_LinkEdict, SV_TouchLinks, SV_Move
+    physics.rb       SV_Physics, the MOVETYPE handlers, SV_RunThink, SV_Impact
+    monster_move.rb  SV_movestep, SV_NewChaseDir, SV_CheckBottom
+    client_move.rb   SV_ClientThink -- player input to client-edict velocity
+    server.rb        SV_SpawnServer, ED_LoadFromFile, clients, the builtin host
+    services.rb      boundary to this engine's sound / particles / console
   game/
     engine.rb      orchestrates renderers + physics + entity simulation
     brush_entities entity-driven door/plat/button state machines
@@ -113,6 +132,7 @@ lib/quake/
 bin/
   quake             interactive game
   quake-debug       headless DSL runner (`teleport`, `screenshot`, `dump` etc.)
+  quake-progs       headless QuakeC server runner (no window, renderer or sound)
 test/              minitest suite
 debug/scripts/     ad-hoc investigation scripts (gitignored)
 ```
@@ -130,11 +150,25 @@ bundle exec bin/quake-debug debug/scripts/water_real.rb
 
 # Run the game with YJIT
 bundle exec bin/quake --yjit
+
+# Spawn a map through the real progs.dat and step the server, headless
+bundle exec ruby -Ilib bin/quake-progs e1m1 --frames 300
+
+# List spawned monsters after the headless run
+bundle exec ruby -Ilib bin/quake-progs e1m1 --frames 300 --list monster_
+
+# Play with the QuakeC VM driving the game instead of the hand-ported logic
+bundle exec bin/quake --progs
 ```
 
 ## Status
 
-This is a hobby project. It can comfortably walk you through `e1m1`, fire Quake-style player weapons, pick up items, and use a growing subset of QuakeC brush/trigger behavior. The QuakeC server program is still not implemented, so game logic is ported incrementally at engine level and monsters don't fight back yet.
+This is a hobby project. It can comfortably walk you through `e1m1`, fire Quake-style player weapons, pick up items, and use a growing subset of QuakeC brush/trigger behavior.
+
+The QuakeC VM now runs the real `progs.dat`, which is the interesting half: monsters
+spawn, patrol, notice you and shoot back, all from id's own bytecode rather than a
+reimplementation. The interactive engine still defaults to the older hand-ported game
+logic; VM-driven play is available behind `bin/quake --progs` and is still being wired in.
 
 ## License
 

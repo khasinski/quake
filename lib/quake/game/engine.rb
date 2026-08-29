@@ -61,6 +61,7 @@ module Quake
       # NUM_CON_TIMES notify lines shown at once (console.c Con_DrawNotify).
       MAX_NOTIFY_LINES = 4
       MAX_CL_STATS = 32
+      MAX_SCOREBOARD = 16
       MAX_STATIC_ENTITIES = 128
       STAT_HEALTH = 0
       STAT_WEAPON = 2
@@ -770,9 +771,12 @@ module Quake
       def progs_serverinfo(info = nil)
         return @progs_serverinfo if info.nil?
 
+        count = progs_serverinfo_max_clients(info)
+        raise "Bad maxclients (#{info[:max_clients].to_i}) from server" if count < 1 || count > MAX_SCOREBOARD
+
         @progs_serverinfo = info
         @level_name = info[:level_name] unless info[:level_name].to_s.empty?
-        @progs_scoreboard = Array.new(progs_serverinfo_max_clients(info)) do
+        @progs_scoreboard = Array.new(count) do
           { name: "", frags: 0, colors: 0 }
         end
       end
@@ -5845,8 +5849,7 @@ module Quake
       end
 
       def progs_serverinfo_max_clients(info)
-        count = info[:max_clients].to_i
-        count.positive? ? count : progs_max_clients
+        info[:max_clients].to_i
       end
 
       def progs_temp_entity_origin(type, args)

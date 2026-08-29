@@ -747,6 +747,29 @@ class ProgsEngineTest < Minitest::Test
     assert_equal 3, engine.progs_scoreboard.length
   end
 
+  def test_serverinfo_rejects_bad_maxclients
+    engine = progs_engine
+    engine.load_map("maps/e1m1.bsp")
+
+    valid = {
+      protocol: Quake::Game::ProgsServices::PROTOCOL_VERSION,
+      max_clients: Quake::Game::Engine::MAX_SCOREBOARD,
+      gametype: Quake::Game::ProgsServices::GAME_COOP,
+      level_name: "full scoreboard",
+      model_precache: ["", "maps/e1m1.bsp"],
+      sound_precache: [""]
+    }
+
+    engine.progs_serverinfo(valid)
+
+    assert_equal Quake::Game::Engine::MAX_SCOREBOARD, engine.progs_scoreboard.length
+
+    assert_raises(RuntimeError) { engine.progs_serverinfo(valid.merge(max_clients: 0)) }
+    assert_raises(RuntimeError) do
+      engine.progs_serverinfo(valid.merge(max_clients: Quake::Game::Engine::MAX_SCOREBOARD + 1))
+    end
+  end
+
   def test_connection_service_messages_reject_bad_protocol_and_old_signon
     engine = progs_engine
     engine.load_map("maps/e1m1.bsp")

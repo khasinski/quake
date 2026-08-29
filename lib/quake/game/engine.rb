@@ -5087,6 +5087,7 @@ module Quake
         # previous level (host_cmd.c Host_Changelevel_f).
         @server.clients[0].spawn_parms = spawn_parms.dup if spawn_parms
         @server.connect_client(0, name: "player", new_game: new_game)
+        progs_create_baselines
 
         refresh_progs_entities
         progs_setup_view
@@ -5208,6 +5209,7 @@ module Quake
         end
 
         @server.run_frame(dt)
+        progs_emit_entity_updates(client)
         progs_sync_player_proxy if client
         progs_apply_damage_feedback(client) if client
         refresh_progs_entities
@@ -5247,6 +5249,99 @@ module Quake
           views << (@progs_views[ed.num] ||= ProgsEntityView.new(@server, ed))
         end
         @entities = views
+      end
+
+      # SV_CreateBaseline (sv_main.c:921-976): capture the spawn-time state
+      # that later fast entity updates delta against.
+      def progs_create_baselines
+        return unless @server
+
+        @server.edicts.each_active do |ed|
+          next if ed.num > @server.max_clients && ed.modelindex.to_i.zero?
+
+          snapshot = progs_baseline_snapshot(ed)
+          ed.baseline = snapshot
+          progs_spawn_baseline(ed.num, snapshot)
+        end
+      end
+
+      def progs_baseline_snapshot(ed)
+        client = ed.num.positive? && ed.num <= @server.max_clients
+        modelindex = if client
+                       @server.model_index("progs/player.mdl")
+                     else
+                       ed.modelindex.to_i
+                     end
+        {
+          model: @server.model_precache[modelindex],
+          modelindex: modelindex,
+          frame: ed.frame.to_i,
+          colormap: client ? ed.num : 0,
+          skin: ed.skin.to_i,
+          effects: ed.effects.to_i,
+          origin: ed.origin.map(&:to_f),
+          angles: ed.angles.map(&:to_f)
+        }
+      end
+
+      # SV_WriteEntitiesToClient (sv_main.c:423-548), delivered to the local
+      # services adapter instead of a network sizebuf.
+      def progs_emit_entity_updates(client)
+        return unless @server
+
+        @server.edicts.each_active do |ed|
+          next if ed.num.zero?
+          next unless progs_send_entity_update?(ed, client)
+
+          bits = progs_entity_update_bits(ed, ed.baseline || {})
+          progs_write_entity_update(ed, bits)
+        end
+      end
+
+      def progs_send_entity_update?(ed, client)
+        return true if client && ed.equal?(client)
+
+        !ed.modelindex.to_i.zero? && !@server.vm.string(ed.model).to_s.empty?
+      end
+
+      def progs_entity_update_bits(ed, baseline)
+        bits = 0
+        3.times do |i|
+          miss = ed.origin[i].to_f - Array(baseline[:origin])[i].to_f
+          bits |= ProgsServices::U_ORIGIN1 << i if miss < -0.1 || miss > 0.1
+        end
+        angles = Array(baseline[:angles])
+        bits |= ProgsServices::U_ANGLE1 if ed.angles[0].to_f != angles[0].to_f
+        bits |= ProgsServices::U_ANGLE2 if ed.angles[1].to_f != angles[1].to_f
+        bits |= ProgsServices::U_ANGLE3 if ed.angles[2].to_f != angles[2].to_f
+        bits |= ProgsServices::U_NOLERP if ed.movetype.to_i == Server::MOVETYPE_STEP
+        bits |= ProgsServices::U_COLORMAP if baseline[:colormap].to_i != ed.colormap.to_i
+        bits |= ProgsServices::U_SKIN if baseline[:skin].to_i != ed.skin.to_i
+        bits |= ProgsServices::U_FRAME if baseline[:frame].to_i != ed.frame.to_i
+        bits |= ProgsServices::U_EFFECTS if baseline[:effects].to_i != ed.effects.to_i
+        bits |= ProgsServices::U_MODEL if baseline[:modelindex].to_i != ed.modelindex.to_i
+        bits |= ProgsServices::U_LONGENTITY if ed.num >= 256
+        bits |= ProgsServices::U_MOREBITS if bits >= 256
+        bits
+      end
+
+      def progs_write_entity_update(ed, bits)
+        services = @server.services
+        services.write_message(:datagram, :byte, bits | ProgsServices::U_SIGNAL, nil)
+        services.write_message(:datagram, :byte, bits >> 8, nil) if (bits & ProgsServices::U_MOREBITS) != 0
+        entity_kind = (bits & ProgsServices::U_LONGENTITY) != 0 ? :short : :byte
+        services.write_message(:datagram, entity_kind, ed.num, nil)
+        services.write_message(:datagram, :byte, ed.modelindex, nil) if (bits & ProgsServices::U_MODEL) != 0
+        services.write_message(:datagram, :byte, ed.frame, nil) if (bits & ProgsServices::U_FRAME) != 0
+        services.write_message(:datagram, :byte, ed.colormap, nil) if (bits & ProgsServices::U_COLORMAP) != 0
+        services.write_message(:datagram, :byte, ed.skin, nil) if (bits & ProgsServices::U_SKIN) != 0
+        services.write_message(:datagram, :byte, ed.effects, nil) if (bits & ProgsServices::U_EFFECTS) != 0
+        services.write_message(:datagram, :coord, ed.origin[0], nil) if (bits & ProgsServices::U_ORIGIN1) != 0
+        services.write_message(:datagram, :angle, ed.angles[0], nil) if (bits & ProgsServices::U_ANGLE1) != 0
+        services.write_message(:datagram, :coord, ed.origin[1], nil) if (bits & ProgsServices::U_ORIGIN2) != 0
+        services.write_message(:datagram, :angle, ed.angles[1], nil) if (bits & ProgsServices::U_ANGLE2) != 0
+        services.write_message(:datagram, :coord, ed.origin[2], nil) if (bits & ProgsServices::U_ORIGIN3) != 0
+        services.write_message(:datagram, :angle, ed.angles[2], nil) if (bits & ProgsServices::U_ANGLE3) != 0
       end
 
       # PF_changelevel arrives through Services#changelevel -> the engine's

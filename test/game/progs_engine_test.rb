@@ -383,6 +383,22 @@ class ProgsEngineTest < Minitest::Test
     assert_same snapshot, engine.progs_baselines[17]
   end
 
+  def test_progs_load_creates_quake_entity_baselines
+    engine = progs_engine
+    engine.load_map("maps/e1m1.bsp")
+
+    player = engine.progs_baselines.fetch(1)
+    soldier = engine.entities.find { |view| view.classname == "monster_army" }
+    soldier_baseline = engine.progs_baselines.fetch(soldier.num)
+
+    assert_equal "progs/player.mdl", player[:model]
+    assert_equal 1, player[:colormap]
+    assert_equal "progs/soldier.mdl", soldier_baseline[:model]
+    assert_equal soldier.edict.modelindex.to_i, soldier_baseline[:modelindex]
+    assert_equal soldier.edict.origin, soldier_baseline[:origin]
+    assert_equal soldier.edict.angles, soldier_baseline[:angles]
+  end
+
   def test_entity_update_messages_store_and_reset_entity_snapshots
     engine = progs_engine
     engine.load_map("maps/e1m1.bsp")
@@ -404,6 +420,40 @@ class ProgsEngineTest < Minitest::Test
 
     engine.load_map("maps/e1m1.bsp")
     assert_empty engine.progs_entity_updates
+  end
+
+  def test_progs_entity_update_emission_matches_quake_delta_bits
+    engine = progs_engine
+    engine.load_map("maps/e1m1.bsp")
+    soldier = engine.entities.find { |view| view.classname == "monster_army" }
+    edict = soldier.edict
+    baseline = edict.baseline
+    engine.progs_entity_updates.clear
+
+    edict.origin = [baseline[:origin][0] + 0.05, baseline[:origin][1] + 2.0, baseline[:origin][2]]
+    edict.angles = [baseline[:angles][0] + 15.0, baseline[:angles][1], baseline[:angles][2]]
+    edict.frame = (baseline[:frame] + 1).to_f
+    edict.skin = (baseline[:skin] + 2).to_f
+    edict.effects = 4.0
+
+    engine.send(:progs_emit_entity_updates, engine.progs_client_edict)
+
+    update = engine.progs_entity_updates.fetch(edict.num)
+    assert_equal baseline[:model], update[:model]
+    assert_equal baseline[:origin][0], update[:origin][0]
+    assert_equal baseline[:origin][1] + 2.0, update[:origin][1]
+    assert_equal baseline[:origin][2], update[:origin][2]
+    assert_equal baseline[:angles][0] + 15.0, update[:angles][0]
+    assert_equal baseline[:angles][1], update[:angles][1]
+    assert_equal baseline[:frame] + 1, update[:frame]
+    assert_equal baseline[:skin] + 2, update[:skin]
+    assert_equal 4, update[:effects]
+    refute_operator update[:bits] & Quake::Game::ProgsServices::U_ORIGIN1, :!=, 0
+    assert_operator update[:bits] & Quake::Game::ProgsServices::U_ORIGIN2, :!=, 0
+    assert_operator update[:bits] & Quake::Game::ProgsServices::U_ANGLE1, :!=, 0
+    assert_operator update[:bits] & Quake::Game::ProgsServices::U_FRAME, :!=, 0
+    assert_operator update[:bits] & Quake::Game::ProgsServices::U_SKIN, :!=, 0
+    assert_operator update[:bits] & Quake::Game::ProgsServices::U_EFFECTS, :!=, 0
   end
 
   def test_connection_service_messages_update_protocol_time_and_signon_state

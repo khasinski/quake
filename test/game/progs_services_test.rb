@@ -95,7 +95,12 @@ class ProgsServicesTest < Minitest::Test
 
     def progs_stop_sound(entity, channel) = @stopped_sounds << [entity, channel]
 
-    def progs_update_stat(index, value) = @stats << [:update, index, value]
+    def progs_update_stat(index, value)
+      index = index.to_i
+      raise "svc_updatestat: #{index} is invalid" if index.negative? || index >= 32
+
+      @stats << [:update, index, value]
+    end
 
     def progs_update_score_name(slot, name) = @score_updates << [:name, slot, name]
 
@@ -374,6 +379,15 @@ class ProgsServicesTest < Minitest::Test
 
     assert_equal [[:update, 12, 23], [:increment, :monsters], [:increment, :secrets]], @engine.stats
     assert_equal ["help"], @engine.stuffcmds
+  end
+
+  def test_message_stream_rejects_invalid_stat_index
+    @services.write_message(0, :byte, Quake::Game::ProgsServices::SVC_UPDATESTAT, nil)
+    @services.write_message(0, :byte, 32, nil)
+
+    assert_raises(RuntimeError) do
+      @services.write_message(0, :long, 1, nil)
+    end
   end
 
   def test_message_stream_reassembles_print_stufftext_setangle_and_pause

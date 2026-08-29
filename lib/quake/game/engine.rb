@@ -830,7 +830,7 @@ module Quake
       # client's cl.stats array in cl_parse.c.
       def progs_update_stat(index, value)
         index = index.to_i
-        return if index.negative? || index >= MAX_CL_STATS
+        raise "svc_updatestat: #{index} is invalid" if index.negative? || index >= MAX_CL_STATS
 
         progs_client_stats[index] = value.to_i
       end

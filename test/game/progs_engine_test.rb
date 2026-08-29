@@ -365,6 +365,8 @@ class ProgsEngineTest < Minitest::Test
     assert_equal 10, stats[:total_monsters]
     assert_equal 1, stats[:secrets]
     assert_equal 3, stats[:total_secrets]
+    assert_raises(RuntimeError) { engine.progs_update_stat(Quake::Game::Engine::MAX_CL_STATS, 1) }
+    assert_raises(RuntimeError) { engine.progs_update_stat(-1, 1) }
   end
 
   def test_clientdata_messages_drive_progs_hud_state

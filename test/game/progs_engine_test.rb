@@ -463,7 +463,8 @@ class ProgsEngineTest < Minitest::Test
     edict.skin = (baseline[:skin] + 2).to_f
     edict.effects = 4.0
 
-    engine.send(:progs_emit_entity_updates, engine.progs_client_edict)
+    bits = engine.send(:progs_entity_update_bits, edict, baseline)
+    engine.send(:progs_write_entity_update, edict, bits)
 
     update = engine.progs_entity_updates.fetch(edict.num)
     assert_equal baseline[:model], update[:model]
@@ -481,6 +482,32 @@ class ProgsEngineTest < Minitest::Test
     assert_operator update[:bits] & Quake::Game::ProgsServices::U_FRAME, :!=, 0
     assert_operator update[:bits] & Quake::Game::ProgsServices::U_SKIN, :!=, 0
     assert_operator update[:bits] & Quake::Game::ProgsServices::U_EFFECTS, :!=, 0
+  end
+
+  def test_progs_fat_pvs_includes_leafs_within_eight_units_of_split_plane
+    engine = Quake::Game::Engine.allocate
+    engine.instance_variable_set(:@level, fake_vis_level)
+
+    front = engine.send(:progs_fat_pvs, [9.0, 0.0, 0.0])
+    straddling = engine.send(:progs_fat_pvs, [0.0, 0.0, 0.0])
+    back = engine.send(:progs_fat_pvs, [-9.0, 0.0, 0.0])
+
+    assert_equal Set[0], front
+    assert_equal Set[0, 1], straddling
+    assert_equal Set[1], back
+  end
+
+  def test_progs_entity_update_emission_skips_entities_outside_client_pvs
+    engine = progs_engine
+    engine.load_map("maps/e1m1.bsp")
+    soldier = engine.entities.find { |view| view.classname == "monster_army" }
+    edict = soldier.edict
+    pvs = Set[999]
+
+    refute engine.send(:progs_send_entity_update?, edict, engine.progs_client_edict, pvs)
+
+    pvs = Set[edict.leafnums.first]
+    assert engine.send(:progs_send_entity_update?, edict, engine.progs_client_edict, pvs)
   end
 
   def test_connection_service_messages_update_protocol_time_and_signon_state
@@ -740,6 +767,60 @@ class ProgsEngineTest < Minitest::Test
       enable_sound: false,
       enable_render: false,
       progs: progs
+    )
+  end
+
+  def fake_vis_level
+    Quake::Bsp::Level.new(
+      vertices: [], edges: [], faces: [], surfedges: [],
+      planes: [
+        Quake::Bsp::Plane.new(
+          normal: Quake::Math::Vec3.new(1.0, 0.0, 0.0),
+          dist: 0.0,
+          type: 0
+        )
+      ],
+      nodes: [
+        Quake::Bsp::Node.new(
+          plane_index: 0,
+          children: [-2, -3],
+          mins: nil,
+          maxs: nil,
+          first_face: 0,
+          num_faces: 0
+        )
+      ],
+      leafs: [
+        Quake::Bsp::Leaf.new(
+          contents: Quake::Server::CONTENTS_SOLID,
+          vis_offset: -1,
+          mins: nil,
+          maxs: nil,
+          first_marksurface: 0,
+          num_marksurfaces: 0,
+          ambient_levels: []
+        ),
+        Quake::Bsp::Leaf.new(
+          contents: Quake::Server::CONTENTS_EMPTY,
+          vis_offset: 0,
+          mins: nil,
+          maxs: nil,
+          first_marksurface: 0,
+          num_marksurfaces: 0,
+          ambient_levels: []
+        ),
+        Quake::Bsp::Leaf.new(
+          contents: Quake::Server::CONTENTS_EMPTY,
+          vis_offset: 1,
+          mins: nil,
+          maxs: nil,
+          first_marksurface: 0,
+          num_marksurfaces: 0,
+          ambient_levels: []
+        )
+      ],
+      clipnodes: [], texinfo: [], models: [], marksurfaces: [],
+      entities: "", visibility: "\x01\x02".b, lighting: "", textures: []
     )
   end
 

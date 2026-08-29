@@ -5289,19 +5289,69 @@ module Quake
       def progs_emit_entity_updates(client)
         return unless @server
 
+        pvs = progs_fat_pvs(3.times.map { |i| client.origin[i].to_f + client.view_ofs[i].to_f }) if client
         @server.edicts.each_active do |ed|
           next if ed.num.zero?
-          next unless progs_send_entity_update?(ed, client)
+          next unless progs_send_entity_update?(ed, client, pvs)
 
           bits = progs_entity_update_bits(ed, ed.baseline || {})
           progs_write_entity_update(ed, bits)
         end
       end
 
-      def progs_send_entity_update?(ed, client)
+      def progs_send_entity_update?(ed, client, pvs = nil)
         return true if client && ed.equal?(client)
 
-        !ed.modelindex.to_i.zero? && !@server.vm.string(ed.model).to_s.empty?
+        return false if ed.modelindex.to_i.zero? || @server.vm.string(ed.model).to_s.empty?
+        return true unless pvs
+
+        progs_entity_touches_pvs?(ed, pvs)
+      end
+
+      def progs_entity_touches_pvs?(ed, pvs)
+        ed.num_leafs.times do |i|
+          return true if pvs.include?(ed.leafnums[i])
+        end
+        false
+      end
+
+      # SV_FatPVS / SV_AddToFatPVS (sv_main.c:367-416): OR together the PVS
+      # for every non-solid leaf within 8 units of the view origin.
+      def progs_fat_pvs(origin)
+        return nil unless @level && @level.nodes.any?
+
+        visible = Set.new
+        progs_add_to_fat_pvs(origin, 0, visible)
+        visible
+      end
+
+      def progs_add_to_fat_pvs(origin, node_index, visible)
+        if node_index < 0
+          leaf_index = -node_index - 1
+          leaf = @level.leafs[leaf_index]
+          return if leaf.nil? || leaf.contents == Server::CONTENTS_SOLID
+
+          num_leafs = @level.leafs.length - 1
+          Bsp::Vis.decompress_pvs(@level.visibility, leaf.vis_offset, num_leafs).each do |index|
+            visible << (index - 1)
+          end
+          return
+        end
+
+        node = @level.nodes[node_index]
+        return unless node
+
+        plane = @level.planes[node.plane_index]
+        d = origin[0].to_f * plane.normal.x + origin[1].to_f * plane.normal.y +
+            origin[2].to_f * plane.normal.z - plane.dist
+        if d > 8.0
+          progs_add_to_fat_pvs(origin, node.children[0], visible)
+        elsif d < -8.0
+          progs_add_to_fat_pvs(origin, node.children[1], visible)
+        else
+          progs_add_to_fat_pvs(origin, node.children[0], visible)
+          progs_add_to_fat_pvs(origin, node.children[1], visible)
+        end
       end
 
       def progs_entity_update_bits(ed, baseline)

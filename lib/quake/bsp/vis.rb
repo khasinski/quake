@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "set"
+
 module Quake
   module Bsp
     # PVS (Potentially Visible Set) decompression and leaf lookup.

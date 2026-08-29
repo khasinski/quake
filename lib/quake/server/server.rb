@@ -32,6 +32,7 @@ module Quake
       def initialize(*)
         super
         self.spawn_parms ||= Array.new(NUM_SPAWN_PARMS, 0.0)
+        self.colors ||= 0
         self.old_frags ||= 0
       end
     end

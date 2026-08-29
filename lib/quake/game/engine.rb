@@ -5089,6 +5089,9 @@ module Quake
         @server.connect_client(0, name: "player", new_game: new_game)
         progs_send_serverinfo(@server.clients[0])
         progs_create_baselines
+        progs_prespawn_client(@server.clients[0])
+        progs_spawn_client_signon(@server.clients[0])
+        progs_begin_client(@server.clients[0])
 
         refresh_progs_entities
         progs_setup_view
@@ -5305,6 +5308,7 @@ module Quake
         services.write_message(:reliable, :short, client.edict.num, client.edict)
         services.write_message(:reliable, :byte, ProgsServices::SVC_SIGNONNUM, client.edict)
         services.write_message(:reliable, :byte, 1, client.edict)
+        client.spawned = false
       end
 
       # SV_CreateBaseline (sv_main.c:921-976): capture the spawn-time state
@@ -5352,6 +5356,67 @@ module Quake
           origin: ed.origin.map(&:to_f),
           angles: ed.angles.map(&:to_f)
         }
+      end
+
+      # Host_PreSpawn_f (host_cmd.c:1251-1272): the client asks for the
+      # accumulated sv.signon payload, then the server advances signon stage 2.
+      def progs_prespawn_client(client)
+        return unless @server && client&.edict
+
+        services = @server.services
+        services.write_message(:reliable, :byte, ProgsServices::SVC_SIGNONNUM, client.edict)
+        services.write_message(:reliable, :byte, 2, client.edict)
+      end
+
+      # Host_Spawn_f's signon payload after PutClientInServer
+      # (host_cmd.c:1329-1395): send scoreboard rows, lightstyles, level stats,
+      # the initial forced view angle and clientdata, then signon stage 3.
+      def progs_spawn_client_signon(client)
+        return unless @server && client&.edict
+
+        services = @server.services
+        services.write_message(:reliable, :byte, ProgsServices::SVC_TIME, client.edict)
+        services.write_message(:reliable, :float, @server.time, client.edict)
+        @server.clients.each_with_index do |score_client, slot|
+          services.write_message(:reliable, :byte, ProgsServices::SVC_UPDATENAME, client.edict)
+          services.write_message(:reliable, :byte, slot, client.edict)
+          services.write_message(:reliable, :string, score_client.name.to_s, client.edict)
+          services.write_message(:reliable, :byte, ProgsServices::SVC_UPDATEFRAGS, client.edict)
+          services.write_message(:reliable, :byte, slot, client.edict)
+          services.write_message(:reliable, :short, score_client.old_frags.to_i, client.edict)
+          services.write_message(:reliable, :byte, ProgsServices::SVC_UPDATECOLORS, client.edict)
+          services.write_message(:reliable, :byte, slot, client.edict)
+          services.write_message(:reliable, :byte, score_client.colors.to_i, client.edict)
+        end
+        @server.lightstyles.each_with_index do |style, index|
+          services.write_message(:reliable, :byte, ProgsServices::SVC_LIGHTSTYLE, client.edict)
+          services.write_message(:reliable, :byte, index, client.edict)
+          services.write_message(:reliable, :string, style.to_s, client.edict)
+        end
+        progs_write_spawn_stat(client, STAT_TOTALSECRETS, "total_secrets")
+        progs_write_spawn_stat(client, STAT_TOTALMONSTERS, "total_monsters")
+        progs_write_spawn_stat(client, STAT_SECRETS, "found_secrets")
+        progs_write_spawn_stat(client, STAT_MONSTERS, "killed_monsters")
+        services.write_message(:reliable, :byte, ProgsServices::SVC_SETANGLE, client.edict)
+        services.write_message(:reliable, :angle, client.edict.angles[0], client.edict)
+        services.write_message(:reliable, :angle, client.edict.angles[1], client.edict)
+        services.write_message(:reliable, :angle, 0, client.edict)
+        progs_write_clientdata(client.edict)
+        services.write_message(:reliable, :byte, ProgsServices::SVC_SIGNONNUM, client.edict)
+        services.write_message(:reliable, :byte, 3, client.edict)
+      end
+
+      # Host_Begin_f (host_cmd.c:1400-1412): after signon stage 3 the client
+      # tells the server it is ready to receive normal datagrams.
+      def progs_begin_client(client)
+        client.spawned = true if client
+      end
+
+      def progs_write_spawn_stat(client, stat, global)
+        services = @server.services
+        services.write_message(:reliable, :byte, ProgsServices::SVC_UPDATESTAT, client.edict)
+        services.write_message(:reliable, :byte, stat, client.edict)
+        services.write_message(:reliable, :long, @server.vm.global(global).to_i, client.edict)
       end
 
       # SV_WriteEntitiesToClient (sv_main.c:423-548), delivered to the local

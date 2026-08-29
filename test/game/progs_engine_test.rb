@@ -67,8 +67,33 @@ class ProgsEngineTest < Minitest::Test
     assert_equal engine.server.model_precache, info[:model_precache]
     assert_equal engine.server.sound_precache, info[:sound_precache]
     assert_equal 1, engine.progs_viewentity
-    assert_equal 1, engine.progs_signon
+    assert_equal 3, engine.progs_signon
     assert_includes engine.active_notify_lines, "VERSION 1.09 SERVER (5927 CRC)"
+  end
+
+  def test_progs_load_runs_local_quake_signon_spawn_flow
+    engine = progs_engine
+    engine.load_map("maps/e1m1.bsp")
+    client = engine.server.clients[0]
+
+    assert client.spawned
+    assert_equal 3, engine.progs_signon
+    assert_equal "player", engine.progs_scoreboard.fetch(0).fetch(:name)
+    assert_equal 0, engine.progs_scoreboard.fetch(0).fetch(:frags)
+    assert_equal 0, engine.progs_scoreboard.fetch(0).fetch(:colors)
+    assert_equal 23, engine.progs_client_stats[Quake::Game::Engine::STAT_TOTALMONSTERS]
+    assert_equal 6, engine.progs_client_stats[Quake::Game::Engine::STAT_TOTALSECRETS]
+    assert_equal 100, engine.progs_client_stats[Quake::Game::Engine::STAT_HEALTH]
+    assert_in_delta engine.server.time, engine.progs_server_times[0]
+  end
+
+  def test_first_client_datagram_finishes_quake_signon_after_spawn
+    engine = progs_engine
+    engine.load_map("maps/e1m1.bsp")
+
+    engine.tick(0.05)
+
+    assert_equal 4, engine.progs_signon
   end
 
   # --- the renderer's view of the world ---------------------------------
@@ -259,6 +284,7 @@ class ProgsEngineTest < Minitest::Test
     client.health = 37.0
     client.ammo_shells = 3.0
     client.currentammo = 3.0
+    engine.tick(0.05)
 
     assert_equal 37, engine.player_stats.health
     assert_equal 3, engine.player_stats.current_ammo_count
@@ -297,6 +323,8 @@ class ProgsEngineTest < Minitest::Test
     engine.load_map("maps/e1m1.bsp")
     engine.server.vm.set_global("killed_monsters", 4.0)
     engine.server.vm.set_global("found_secrets", 2.0)
+    engine.progs_update_stat(Quake::Game::Engine::STAT_MONSTERS, 4)
+    engine.progs_update_stat(Quake::Game::Engine::STAT_SECRETS, 2)
     stats = engine.hud_stats
 
     assert_equal 4, stats[:monsters]
@@ -653,12 +681,12 @@ class ProgsEngineTest < Minitest::Test
                                   expected: Quake::Game::ProgsServices::PROTOCOL_VERSION)
     engine.progs_server_time(1.25)
     engine.progs_server_time(2.5)
-    engine.progs_signon(2)
+    engine.progs_signon(4)
     engine.progs_disconnect
 
     assert_equal 15, engine.progs_protocol_version
     assert_equal [2.5, 1.25], engine.progs_server_times
-    assert_equal 2, engine.progs_signon
+    assert_equal 4, engine.progs_signon
     assert_predicate engine, :progs_disconnected?
   end
 
@@ -686,8 +714,8 @@ class ProgsEngineTest < Minitest::Test
     engine.load_map("maps/e1m1.bsp")
 
     assert_raises(RuntimeError) { engine.progs_protocol_version(14, expected: 15) }
-    engine.progs_signon(2)
-    assert_raises(RuntimeError) { engine.progs_signon(2) }
+    engine.progs_signon(4)
+    assert_raises(RuntimeError) { engine.progs_signon(4) }
   end
 
   def test_real_quakec_intermission_message_sets_hud_state
@@ -749,6 +777,7 @@ class ProgsEngineTest < Minitest::Test
     client = engine.progs_client_edict
     client.armorvalue = 100.0
     client.items = client.items.to_i | Quake::Game::Engine::ProgsHudState::IT_ARMOR2
+    engine.tick(0.05)
 
     assert_equal 100, engine.player_stats.armor
     assert_equal 2, engine.player_stats.armor_type

@@ -345,6 +345,66 @@ class ProgsEngineTest < Minitest::Test
                  engine.progs_client_stats[Quake::Game::Engine::STAT_ACTIVEWEAPON]
   end
 
+  def test_progs_datagram_emits_time_and_clientdata_messages
+    engine = progs_engine
+    engine.load_map("maps/e1m1.bsp")
+    client = engine.progs_client_edict
+    engine.progs_server_times.fill(nil)
+
+    client.view_ofs = [0.0, 0.0, 30.0]
+    client.idealpitch = -2.0
+    client.punchangle = [1.0, 0.0, -3.0]
+    client.velocity = [32.0, 0.0, -48.0]
+    client.flags = (client.flags.to_i | Quake::Server::FL_ONGROUND).to_f
+    client.waterlevel = 2.0
+    client.weaponframe = 6.0
+    client.armorvalue = 37.0
+    client.health = 88.0
+    client.currentammo = 5.0
+    client.ammo_shells = 30.0
+    client.ammo_nails = 11.0
+    client.ammo_rockets = 7.0
+    client.ammo_cells = 9.0
+
+    engine.send(:progs_emit_client_datagram, client)
+
+    data = engine.progs_clientdata
+    assert_equal [engine.server.time, nil], engine.progs_server_times
+    assert_equal 30, data[:viewheight]
+    assert_equal(-2, data[:idealpitch])
+    assert_equal [1, 0, -3], data[:punchangle]
+    assert_equal [32, 0, -48], data[:velocity]
+    assert data[:onground]
+    assert data[:inwater]
+    assert_equal 6, data[:weaponframe]
+    assert_equal 37, data[:armor]
+    assert_equal 88, data[:health]
+    assert_equal 5, data[:currentammo]
+    assert_equal({ shells: 30, nails: 11, rockets: 7, cells: 9 }, data[:ammo])
+  end
+
+  def test_progs_datagram_routes_damage_and_fixangle_through_service_messages
+    engine = progs_engine
+    engine.load_map("maps/e1m1.bsp")
+    client = engine.progs_client_edict
+    inflictor = engine.entities.find { |view| view.classname == "monster_army" }.edict
+    engine.game_time = 12.0
+    client.dmg_save = 4.0
+    client.dmg_take = 12.0
+    client.dmg_inflictor = inflictor.num.to_f
+    client.fixangle = 1.0
+    client.angles = [10.0, 80.0, 5.0]
+
+    engine.send(:progs_emit_client_datagram, client)
+
+    assert_in_delta 12.2, engine.player_stats.face_anim_time
+    assert_in_delta 10.0, engine.player.pitch
+    assert_in_delta 80.0, engine.player.yaw
+    assert_in_delta 0.0, client.dmg_save
+    assert_in_delta 0.0, client.dmg_take
+    assert_in_delta 0.0, client.fixangle
+  end
+
   def test_progs_sound_hooks_record_start_and_stop_channels
     engine = progs_engine
     engine.load_map("maps/e1m1.bsp")

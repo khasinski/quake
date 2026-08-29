@@ -50,6 +50,7 @@ module Quake
       DEFAULT_SOUND_PACKET_VOLUME = 255
       DEFAULT_SOUND_PACKET_ATTENUATION = 1.0
       PROTOCOL_VERSION = 15
+      DEFAULT_VIEWHEIGHT = 22
       U_MOREBITS = 1 << 0
       U_ORIGIN1 = 1 << 1
       U_ORIGIN2 = 1 << 2
@@ -494,7 +495,7 @@ module Quake
         bits = @pending[:bits]
         offset = 0
         data = {
-          viewheight: 22,
+          viewheight: DEFAULT_VIEWHEIGHT,
           idealpitch: 0,
           punchangle: [0, 0, 0],
           velocity: [0, 0, 0]

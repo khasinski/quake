@@ -5209,9 +5209,8 @@ module Quake
         end
 
         @server.run_frame(dt)
-        progs_emit_entity_updates(client)
+        progs_emit_client_datagram(client)
         progs_sync_player_proxy if client
-        progs_apply_damage_feedback(client) if client
         refresh_progs_entities
         return if progs_run_pending_changelevel
 
@@ -5392,6 +5391,91 @@ module Quake
         services.write_message(:datagram, :angle, ed.angles[1], nil) if (bits & ProgsServices::U_ANGLE2) != 0
         services.write_message(:datagram, :coord, ed.origin[2], nil) if (bits & ProgsServices::U_ORIGIN3) != 0
         services.write_message(:datagram, :angle, ed.angles[2], nil) if (bits & ProgsServices::U_ANGLE3) != 0
+      end
+
+      # SV_SendClientDatagram (sv_main.c:717-739): time, clientdata and
+      # visible entity updates are all one client datagram.
+      def progs_emit_client_datagram(client)
+        return unless @server && client
+
+        services = @server.services
+        services.write_message(:datagram, :byte, ProgsServices::SVC_TIME, nil)
+        services.write_message(:datagram, :float, @server.time, nil)
+        progs_write_clientdata(client)
+        progs_emit_entity_updates(client)
+      end
+
+      # SV_WriteClientdataToMessage (sv_main.c:580-711), delivered through
+      # ProgsServices so HUD state follows the same parser as real packets.
+      def progs_write_clientdata(client)
+        services = @server.services
+        if client.dmg_take.to_i != 0 || client.dmg_save.to_i != 0
+          services.write_message(:datagram, :byte, ProgsServices::SVC_DAMAGE, nil)
+          services.write_message(:datagram, :byte, client.dmg_save, nil)
+          services.write_message(:datagram, :byte, client.dmg_take, nil)
+          center = progs_damage_inflictor_center(client.dmg_inflictor)
+          3.times { |i| services.write_message(:datagram, :coord, center ? center.to_a[i] : 0.0, nil) }
+          client.dmg_take = 0.0
+          client.dmg_save = 0.0
+        end
+
+        if client.fixangle.to_i != 0
+          services.write_message(:datagram, :byte, ProgsServices::SVC_SETANGLE, nil)
+          3.times { |i| services.write_message(:datagram, :angle, client.angles[i], nil) }
+          client.fixangle = 0.0
+        end
+
+        bits = progs_clientdata_bits(client)
+        services.write_message(:datagram, :byte, ProgsServices::SVC_CLIENTDATA, nil)
+        services.write_message(:datagram, :short, bits, nil)
+        services.write_message(:datagram, :char, client.view_ofs[2], nil) if (bits & ProgsServices::SU_VIEWHEIGHT) != 0
+        services.write_message(:datagram, :char, client.idealpitch, nil) if (bits & ProgsServices::SU_IDEALPITCH) != 0
+        3.times do |i|
+          services.write_message(:datagram, :char, client.punchangle[i], nil) if (bits & (ProgsServices::SU_PUNCH1 << i)) != 0
+          services.write_message(:datagram, :char, client.velocity[i].to_i / 16, nil) if (bits & (ProgsServices::SU_VELOCITY1 << i)) != 0
+        end
+        services.write_message(:datagram, :long, progs_clientdata_items(client), nil)
+        services.write_message(:datagram, :byte, client.weaponframe, nil) if (bits & ProgsServices::SU_WEAPONFRAME) != 0
+        services.write_message(:datagram, :byte, client.armorvalue, nil) if (bits & ProgsServices::SU_ARMOR) != 0
+        services.write_message(:datagram, :byte, progs_weapon_model_index(client), nil) if (bits & ProgsServices::SU_WEAPON) != 0
+        services.write_message(:datagram, :short, client.health, nil)
+        services.write_message(:datagram, :byte, client.currentammo, nil)
+        services.write_message(:datagram, :byte, client.ammo_shells, nil)
+        services.write_message(:datagram, :byte, client.ammo_nails, nil)
+        services.write_message(:datagram, :byte, client.ammo_rockets, nil)
+        services.write_message(:datagram, :byte, client.ammo_cells, nil)
+        services.write_message(:datagram, :byte, client.weapon, nil)
+      end
+
+      def progs_clientdata_bits(client)
+        bits = ProgsServices::SU_ITEMS | ProgsServices::SU_WEAPON
+        bits |= ProgsServices::SU_VIEWHEIGHT if client.view_ofs[2].to_i != ProgsServices::DEFAULT_VIEWHEIGHT
+        bits |= ProgsServices::SU_IDEALPITCH if client.idealpitch.to_i != 0
+        bits |= ProgsServices::SU_ONGROUND if (client.flags.to_i & Server::FL_ONGROUND) != 0
+        bits |= ProgsServices::SU_INWATER if client.waterlevel.to_f >= 2.0
+        3.times do |i|
+          bits |= ProgsServices::SU_PUNCH1 << i if client.punchangle[i].to_i != 0
+          bits |= ProgsServices::SU_VELOCITY1 << i if client.velocity[i].to_i != 0
+        end
+        bits |= ProgsServices::SU_WEAPONFRAME if client.weaponframe.to_i != 0
+        bits |= ProgsServices::SU_ARMOR if client.armorvalue.to_i != 0
+        bits
+      end
+
+      def progs_clientdata_items(client)
+        items2 = client["items2"]
+        if items2
+          client.items.to_i | (items2.to_i << 23)
+        else
+          client.items.to_i | (@server.serverflags.to_i << 28)
+        end
+      end
+
+      def progs_weapon_model_index(client)
+        model = @server.vm.string(client.weaponmodel)
+        return 0 if model.to_s.empty?
+
+        @server.model_index(model)
       end
 
       # PF_changelevel arrives through Services#changelevel -> the engine's

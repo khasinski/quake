@@ -5814,7 +5814,7 @@ module Quake
 
       def progs_score_entry(slot)
         slot = slot.to_i
-        return nil if slot.negative? || slot >= progs_max_clients
+        raise "CL_ParseServerMessage: scoreboard slot #{slot} > MAX_SCOREBOARD" if slot.negative? || slot >= progs_max_clients
 
         progs_scoreboard[slot]
       end

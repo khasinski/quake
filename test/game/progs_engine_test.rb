@@ -536,9 +536,11 @@ class ProgsEngineTest < Minitest::Test
     engine.progs_update_score_name(0, "player")
     engine.progs_update_score_frags(0, 12)
     engine.progs_update_score_colors(0, 0xe3)
-    engine.progs_update_score_name(1, "ignored")
 
     assert_equal [{ name: "player", frags: 12, colors: 0xe3 }], engine.progs_scoreboard
+    assert_raises(RuntimeError) { engine.progs_update_score_name(1, "invalid") }
+    assert_raises(RuntimeError) { engine.progs_update_score_frags(1, 1) }
+    assert_raises(RuntimeError) { engine.progs_update_score_colors(1, 1) }
   end
 
   def test_reliable_messages_update_score_frags_when_client_edict_changes

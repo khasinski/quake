@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../server/services"
+require_relative "../progs/edicts"
 
 module Quake
   module Game
@@ -473,10 +474,13 @@ module Quake
         end
         packed = args[offset].to_i
         sound_num = args[offset + 1].to_i
+        entity = packed >> 3
+        raise "CL_ParseStartSoundPacket: ent = #{entity}" if entity > Progs::Edicts::MAX_EDICTS
+
         sample = @engine.progs_sound_precache&.[](sound_num)
         return unless sample && !sample.empty?
 
-        @engine.progs_start_sound(packed >> 3, packed & 7, sample,
+        @engine.progs_start_sound(entity, packed & 7, sample,
                                   origin: vec3(args[(offset + 2)..]),
                                   volume: volume,
                                   attenuation: attenuation)

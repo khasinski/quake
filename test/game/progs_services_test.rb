@@ -345,6 +345,19 @@ class ProgsServicesTest < Minitest::Test
     assert_equal 1.0, sound[:attenuation]
   end
 
+  def test_message_stream_rejects_start_sound_entity_past_max_edicts
+    @services.write_message(0, :byte, Quake::Game::ProgsServices::SVC_SOUND, nil)
+    @services.write_message(0, :byte, 0, nil)
+    @services.write_message(0, :short, (Quake::Progs::Edicts::MAX_EDICTS + 1) << 3, nil)
+    @services.write_message(0, :byte, 1, nil)
+    @services.write_message(0, :coord, 1.0, nil)
+    @services.write_message(0, :coord, 2.0, nil)
+
+    assert_raises(RuntimeError) do
+      @services.write_message(0, :coord, 3.0, nil)
+    end
+  end
+
   def test_message_stream_reassembles_a_three_coord_temp_entity
     @services.write_message(0, :byte, Quake::Game::ProgsServices::SVC_TEMP_ENTITY, nil)
     @services.write_message(0, :byte, Quake::Game::ProgsServices::TE_EXPLOSION, nil)

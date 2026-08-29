@@ -248,6 +248,31 @@ class ProgsServicesTest < Minitest::Test
     assert_equal ["", "weapons/rocket1i.wav", "ambience/water1.wav"], info[:sound_precache]
   end
 
+  def test_message_stream_rejects_too_many_serverinfo_models
+    start_serverinfo
+
+    255.times do |index|
+      @services.write_message(0, :string, "progs/model#{index}.mdl", nil)
+    end
+
+    assert_raises(RuntimeError) do
+      @services.write_message(0, :string, "progs/overflow.mdl", nil)
+    end
+  end
+
+  def test_message_stream_rejects_too_many_serverinfo_sounds
+    start_serverinfo
+    @services.write_message(0, :string, "", nil)
+
+    255.times do |index|
+      @services.write_message(0, :string, "sound/#{index}.wav", nil)
+    end
+
+    assert_raises(RuntimeError) do
+      @services.write_message(0, :string, "sound/overflow.wav", nil)
+    end
+  end
+
   def test_message_stream_reassembles_full_clientdata_packet
     bits = Quake::Game::ProgsServices::SU_VIEWHEIGHT |
            Quake::Game::ProgsServices::SU_IDEALPITCH |
@@ -717,5 +742,13 @@ class ProgsServicesTest < Minitest::Test
     assert_equal 1.5, @engine.ambient_sounds.first[:attenuation]
     assert_equal ["e1m2"], @engine.changelevels
     assert_equal [{ model: "progs/player.mdl" }], @engine.statics
+  end
+
+  def start_serverinfo
+    @services.write_message(0, :byte, Quake::Game::ProgsServices::SVC_SERVERINFO, nil)
+    @services.write_message(0, :long, Quake::Game::ProgsServices::PROTOCOL_VERSION, nil)
+    @services.write_message(0, :byte, 1, nil)
+    @services.write_message(0, :byte, Quake::Game::ProgsServices::GAME_COOP, nil)
+    @services.write_message(0, :string, "start", nil)
   end
 end

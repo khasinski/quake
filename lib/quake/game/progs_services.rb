@@ -51,6 +51,8 @@ module Quake
       DEFAULT_SOUND_PACKET_VOLUME = 255
       DEFAULT_SOUND_PACKET_ATTENUATION = 1.0
       PROTOCOL_VERSION = 15
+      MAX_MODELS = 256
+      MAX_SOUNDS = 256
       DEFAULT_VIEWHEIGHT = 22
       U_MOREBITS = 1 << 0
       U_ORIGIN1 = 1 << 1
@@ -298,15 +300,33 @@ module Quake
       end
 
       def collect_serverinfo(value)
-        @pending[:args] << value
         case @pending[:phase]
         when :header
+          @pending[:args] << value
           @pending[:phase] = :models if @pending[:args].length == 4
         when :models
+          raise "Server sent too many model precaches" if !value.to_s.empty? && serverinfo_model_count >= MAX_MODELS
+
+          @pending[:args] << value
           @pending[:phase] = :sounds if value.to_s.empty?
         when :sounds
+          raise "Server sent too many sound precaches" if !value.to_s.empty? && serverinfo_sound_count >= MAX_SOUNDS
+
+          @pending[:args] << value
           finish_pending_message if value.to_s.empty?
         end
+      end
+
+      def serverinfo_model_count
+        @pending[:args][4..]&.take_while { |arg| !arg.to_s.empty? }&.length.to_i + 1
+      end
+
+      def serverinfo_sound_count
+        args = @pending[:args]
+        terminator = args[4..]&.index { |arg| arg.to_s.empty? }
+        return 1 unless terminator
+
+        args[(5 + terminator)..]&.take_while { |arg| !arg.to_s.empty? }&.length.to_i + 1
       end
 
       def finish_pending_message

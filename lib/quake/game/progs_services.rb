@@ -587,6 +587,7 @@ module Quake
 
       def cdtrack_missing_looptrack?(kind, value)
         @pending && @pending[:svc] == SVC_CDTRACK && @pending[:args].length == 1 &&
+          value.to_i != @pending[:args].first.to_i &&
           kind == :byte &&
           [SVC_NOP, SVC_DISCONNECT, SVC_VERSION, SVC_SETVIEW, SVC_SOUND, SVC_TIME,
            SVC_SERVERINFO,

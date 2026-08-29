@@ -55,6 +55,22 @@ class ProgsEngineTest < Minitest::Test
     assert_in_delta client.origin[2] + client.view_ofs[2], engine.camera.position.z, 0.1
   end
 
+  def test_progs_load_sends_initial_quake_serverinfo
+    engine = progs_engine
+    engine.load_map("maps/e1m1.bsp")
+
+    info = engine.progs_serverinfo
+    assert_equal Quake::Game::ProgsServices::PROTOCOL_VERSION, engine.progs_protocol_version
+    assert_equal 1, info[:max_clients]
+    assert_equal Quake::Game::ProgsServices::GAME_COOP, info[:gametype]
+    assert_equal "the Slipgate Complex", info[:level_name]
+    assert_equal engine.server.model_precache, info[:model_precache]
+    assert_equal engine.server.sound_precache, info[:sound_precache]
+    assert_equal 1, engine.progs_viewentity
+    assert_equal 1, engine.progs_signon
+    assert_includes engine.active_notify_lines, "VERSION 1.09 SERVER (5927 CRC)"
+  end
+
   # --- the renderer's view of the world ---------------------------------
 
   def test_entity_views_expose_what_the_renderers_read
@@ -610,12 +626,12 @@ class ProgsEngineTest < Minitest::Test
                                   expected: Quake::Game::ProgsServices::PROTOCOL_VERSION)
     engine.progs_server_time(1.25)
     engine.progs_server_time(2.5)
-    engine.progs_signon(1)
+    engine.progs_signon(2)
     engine.progs_disconnect
 
     assert_equal 15, engine.progs_protocol_version
     assert_equal [2.5, 1.25], engine.progs_server_times
-    assert_equal 1, engine.progs_signon
+    assert_equal 2, engine.progs_signon
     assert_predicate engine, :progs_disconnected?
   end
 

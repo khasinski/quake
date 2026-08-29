@@ -5087,6 +5087,7 @@ module Quake
         # previous level (host_cmd.c Host_Changelevel_f).
         @server.clients[0].spawn_parms = spawn_parms.dup if spawn_parms
         @server.connect_client(0, name: "player", new_game: new_game)
+        progs_send_serverinfo(@server.clients[0])
         progs_create_baselines
 
         refresh_progs_entities
@@ -5272,6 +5273,38 @@ module Quake
           end
           host_client.old_frags = frags
         end
+      end
+
+      # SV_SendServerinfo (sv_main.c:187-232): the first connected-client
+      # reliable message establishes protocol, precaches, music and view.
+      def progs_send_serverinfo(client)
+        return unless @server && client&.edict
+
+        services = @server.services
+        services.write_message(:reliable, :byte, ProgsServices::SVC_PRINT, client.edict)
+        services.write_message(:reliable, :string,
+                               "\002\nVERSION 1.09 SERVER (#{Progs::PROGHEADER_CRC} CRC)", client.edict)
+        services.write_message(:reliable, :byte, ProgsServices::SVC_SERVERINFO, client.edict)
+        services.write_message(:reliable, :long, ProgsServices::PROTOCOL_VERSION, client.edict)
+        services.write_message(:reliable, :byte, @server.max_clients, client.edict)
+        gametype = @deathmatch.to_i.nonzero? && @server.cvar("coop").zero? ? ProgsServices::GAME_DEATHMATCH : ProgsServices::GAME_COOP
+        services.write_message(:reliable, :byte, gametype, client.edict)
+        services.write_message(:reliable, :string, progs_level_name(@current_map), client.edict)
+        @server.model_precache[1..].each do |model|
+          services.write_message(:reliable, :string, model, client.edict) unless model.to_s.empty?
+        end
+        services.write_message(:reliable, :string, "", client.edict)
+        @server.sound_precache[1..].each do |sound|
+          services.write_message(:reliable, :string, sound, client.edict) unless sound.to_s.empty?
+        end
+        services.write_message(:reliable, :string, "", client.edict)
+        services.write_message(:reliable, :byte, ProgsServices::SVC_CDTRACK, client.edict)
+        services.write_message(:reliable, :byte, @server.edicts.world.sounds, client.edict)
+        services.write_message(:reliable, :byte, @server.edicts.world.sounds, client.edict)
+        services.write_message(:reliable, :byte, ProgsServices::SVC_SETVIEW, client.edict)
+        services.write_message(:reliable, :short, client.edict.num, client.edict)
+        services.write_message(:reliable, :byte, ProgsServices::SVC_SIGNONNUM, client.edict)
+        services.write_message(:reliable, :byte, 1, client.edict)
       end
 
       # SV_CreateBaseline (sv_main.c:921-976): capture the spawn-time state

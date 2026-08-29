@@ -171,7 +171,7 @@ module Quake
 
       # SV_ConnectClient's slot and spawn-parm setup. The QuakeC entrance
       # scripts run later from Host_Spawn_f, after the client has prespawned.
-      def connect_client(index = 0, name: "player", new_game: true)
+      def connect_client(index = 0, name: "unconnected", new_game: true)
         client = @clients[index]
         raise Progs::Error, "no client slot #{index}" unless client
 
@@ -182,6 +182,30 @@ module Quake
           @vm.call("SetNewParms")
           NUM_SPAWN_PARMS.times { |i| client.spawn_parms[i] = @vm.global("parm#{i + 1}") }
         end
+        client
+      end
+
+      # Host_Name_f: names are truncated to 15 chars and copied to the
+      # client edict immediately when it exists.
+      def set_client_name(index, name)
+        client = @clients[index]
+        raise Progs::Error, "no client slot #{index}" unless client
+
+        client.name = name.to_s[0, 15]
+        client.edict.netname = @vm.intern(client.name) if client.edict
+        client
+      end
+
+      # Host_Color_f: top/bottom colors are 0..13 after Quake's low-nibble
+      # mask, and the bottom color also drives the player team.
+      def set_client_colors(index, top, bottom = nil)
+        client = @clients[index]
+        raise Progs::Error, "no client slot #{index}" unless client
+
+        top = quake_player_color_component(top)
+        bottom = quake_player_color_component(bottom.nil? ? top : bottom)
+        client.colors = (top * 16) + bottom
+        client.edict.team = (bottom + 1).to_f if client.edict
         client
       end
 
@@ -257,6 +281,11 @@ module Quake
 
       def load_spawn_parms(client)
         NUM_SPAWN_PARMS.times { |i| @vm.set_global("parm#{i + 1}", client.spawn_parms[i]) }
+      end
+
+      def quake_player_color_component(value)
+        color = value.to_i & 15
+        color > 13 ? 13 : color
       end
 
       # ==== Builtin host protocol =========================================

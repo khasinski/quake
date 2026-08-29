@@ -154,6 +154,19 @@ class ServerTest < Minitest::Test
     assert_equal Quake::Server::NUM_SPAWN_PARMS, client.spawn_parms.length
   end
 
+  def test_client_name_and_color_match_quake_host_commands
+    spawn
+    client = @server.connect_client(0)
+
+    @server.set_client_name(0, "sixteen-char-name")
+    @server.set_client_colors(0, 14, 31)
+
+    assert_equal "sixteen-char-na", client.name
+    assert_equal 0xdd, client.colors
+    assert_equal "sixteen-char-na", @server.vm.string(client.edict.netname)
+    assert_equal 14.0, client.edict.team
+  end
+
   def test_spawn_client_runs_quakec_entrance_scripts
     spawn
     client = @server.connect_client(0, name: "tester")

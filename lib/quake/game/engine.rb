@@ -180,6 +180,8 @@ module Quake
         @temp1 = 0
         @timelimit = 0
         @fraglimit = 0
+        @progs_client_name = "player"
+        @progs_client_color = 0
         @current_map = nil
         @killed_monsters = 0
         @total_monsters = 0
@@ -699,6 +701,30 @@ module Quake
       def progs_update_score_colors(slot, colors)
         entry = progs_score_entry(slot)
         entry[:colors] = colors.to_i if entry
+      end
+
+      def progs_player_name=(name)
+        @progs_client_name = name.to_s[0, 15]
+      end
+
+      def progs_player_color=(color)
+        @progs_client_color = color.to_i & 255
+      end
+
+      def progs_set_client_name(slot, name)
+        client = @server.set_client_name(slot, name)
+        services = @server.services
+        services.write_message(:reliable, :byte, ProgsServices::SVC_UPDATENAME, client.edict)
+        services.write_message(:reliable, :byte, slot, client.edict)
+        services.write_message(:reliable, :string, client.name, client.edict)
+      end
+
+      def progs_set_client_colors(slot, top, bottom = nil)
+        client = @server.set_client_colors(slot, top, bottom)
+        services = @server.services
+        services.write_message(:reliable, :byte, ProgsServices::SVC_UPDATECOLORS, client.edict)
+        services.write_message(:reliable, :byte, slot, client.edict)
+        services.write_message(:reliable, :byte, client.colors, client.edict)
       end
 
       def progs_scoreboard
@@ -5087,9 +5113,11 @@ module Quake
         # previous level (host_cmd.c Host_Changelevel_f).
         progs_create_baselines
         @server.clients[0].spawn_parms = spawn_parms.dup if spawn_parms
-        @server.connect_client(0, name: "player", new_game: new_game)
+        @server.connect_client(0, new_game: new_game)
         progs_send_serverinfo(@server.clients[0])
         progs_prespawn_client(@server.clients[0])
+        progs_set_client_name(0, @progs_client_name)
+        progs_set_client_colors(0, @progs_client_color >> 4, @progs_client_color & 15)
         @server.spawn_client(0)
         progs_spawn_client_signon(@server.clients[0])
         progs_begin_client(@server.clients[0])

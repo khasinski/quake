@@ -87,6 +87,20 @@ class ProgsEngineTest < Minitest::Test
     assert_in_delta engine.server.time, engine.progs_server_times[0]
   end
 
+  def test_progs_load_sends_quake_name_and_color_before_spawn
+    engine = progs_engine
+    engine.progs_player_name = "sixteen-char-name"
+    engine.progs_player_color = 0xef
+    engine.load_map("maps/e1m1.bsp")
+    client = engine.server.clients[0]
+
+    assert_equal "sixteen-char-na", client.name
+    assert_equal "sixteen-char-na", engine.progs_scoreboard.fetch(0).fetch(:name)
+    assert_equal 0xdd, client.colors
+    assert_equal 0xdd, engine.progs_scoreboard.fetch(0).fetch(:colors)
+    assert_equal 14.0, client.edict.team
+  end
+
   def test_first_client_datagram_finishes_quake_signon_after_spawn
     engine = progs_engine
     engine.load_map("maps/e1m1.bsp")

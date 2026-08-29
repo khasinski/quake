@@ -144,14 +144,34 @@ class ServerTest < Minitest::Test
     assert_operator @server.inhibited, :>, 0
   end
 
-  def test_client_connects_and_spawns_with_a_shotgun
+  def test_client_connect_prepares_slot_without_spawning
     spawn
     client = @server.connect_client(0, name: "tester")
+
+    assert client.active
+    refute client.spawned
+    assert_equal "tester", client.name
+    assert_equal Quake::Server::NUM_SPAWN_PARMS, client.spawn_parms.length
+  end
+
+  def test_spawn_client_runs_quakec_entrance_scripts
+    spawn
+    client = @server.connect_client(0, name: "tester")
+    @server.spawn_client(0)
     player = client.edict
+
     assert_equal 100.0, player.health
     assert_operator player.items.to_i, :>, 0
     assert_equal "player", @server.vm.string(player.classname)
+    assert_equal "tester", @server.vm.string(player.netname)
+    assert_equal 1.0, player.colormap
+    assert_equal 1.0, player.team
     refute_equal 0.0, player.modelindex
+    refute client.spawned
+
+    @server.begin_client(0)
+
+    assert client.spawned
   end
 
   def test_running_frames_advances_time_and_runs_thinks
@@ -164,6 +184,8 @@ class ServerTest < Minitest::Test
   def test_monsters_animate_over_time
     spawn
     @server.connect_client(0)
+    @server.spawn_client(0)
+    @server.begin_client(0)
     monster = @server.edicts.each_active.find do |ed|
       @server.vm.string(ed.classname).start_with?("monster_")
     end

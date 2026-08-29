@@ -128,6 +128,7 @@ module Quake
         @edicts.num_edicts = @max_clients + 1
         @clients.each_with_index do |client, i|
           client.edict = @edicts[i + 1]
+          client.edict.clear
           client.spawned = false
         end
 
@@ -168,27 +169,46 @@ module Quake
 
       # --- Clients ---------------------------------------------------------
 
-      # SV_ConnectClient's parm handling plus ClientConnect/PutClientInServer.
+      # SV_ConnectClient's slot and spawn-parm setup. The QuakeC entrance
+      # scripts run later from Host_Spawn_f, after the client has prespawned.
       def connect_client(index = 0, name: "player", new_game: true)
         client = @clients[index]
         raise Progs::Error, "no client slot #{index}" unless client
 
         client.name = name
         client.active = true
+        client.spawned = false
         if new_game
           @vm.call("SetNewParms")
           NUM_SPAWN_PARMS.times { |i| client.spawn_parms[i] = @vm.global("parm#{i + 1}") }
         end
-        load_spawn_parms(client)
+        client
+      end
+
+      # Host_Spawn_f's server-side setup and entrance scripts.
+      def spawn_client(index = 0)
+        client = @clients[index]
+        raise Progs::Error, "no client slot #{index}" unless client
+        raise Progs::Error, "client #{index} is already spawned" if client.spawned
 
         ent = client.edict
         ent.clear
-        ent.netname = @vm.intern(name)
         ent.colormap = (index + 1).to_f
+        ent.team = ((client.colors.to_i & 15) + 1).to_f
+        ent.netname = @vm.intern(client.name.to_s)
+        load_spawn_parms(client)
 
         @vm.set_global("time", @time)
         @vm.call("ClientConnect", self_edict: ent)
         @vm.call("PutClientInServer", self_edict: ent)
+        client
+      end
+
+      # Host_Begin_f: normal datagrams start only after the signon handshake.
+      def begin_client(index = 0)
+        client = @clients[index]
+        raise Progs::Error, "no client slot #{index}" unless client
+
         client.spawned = true
         client
       end

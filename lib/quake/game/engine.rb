@@ -5085,11 +5085,12 @@ module Quake
         @client_move = Server::ClientMove.new(@server)
         # SV_SaveSpawnparms carried the parm1..parm16 globals over from the
         # previous level (host_cmd.c Host_Changelevel_f).
+        progs_create_baselines
         @server.clients[0].spawn_parms = spawn_parms.dup if spawn_parms
         @server.connect_client(0, name: "player", new_game: new_game)
         progs_send_serverinfo(@server.clients[0])
-        progs_create_baselines
         progs_prespawn_client(@server.clients[0])
+        @server.spawn_client(0)
         progs_spawn_client_signon(@server.clients[0])
         progs_begin_client(@server.clients[0])
 
@@ -5409,7 +5410,7 @@ module Quake
       # Host_Begin_f (host_cmd.c:1400-1412): after signon stage 3 the client
       # tells the server it is ready to receive normal datagrams.
       def progs_begin_client(client)
-        client.spawned = true if client
+        @server.begin_client(client.edict.num - 1) if @server && client&.edict
       end
 
       def progs_write_spawn_stat(client, stat, global)

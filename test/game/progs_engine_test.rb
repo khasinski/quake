@@ -556,6 +556,7 @@ class ProgsEngineTest < Minitest::Test
 
     assert_equal "progs/player.mdl", player[:model]
     assert_equal 1, player[:colormap]
+    assert_equal [0.0, 0.0, 0.0], player[:origin]
     assert_equal "progs/soldier.mdl", soldier_baseline[:model]
     assert_equal soldier.edict.modelindex.to_i, soldier_baseline[:modelindex]
     assert_equal soldier.edict.origin, soldier_baseline[:origin]

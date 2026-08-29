@@ -50,6 +50,21 @@ module Quake
       DEFAULT_SOUND_PACKET_VOLUME = 255
       DEFAULT_SOUND_PACKET_ATTENUATION = 1.0
       PROTOCOL_VERSION = 15
+      U_MOREBITS = 1 << 0
+      U_ORIGIN1 = 1 << 1
+      U_ORIGIN2 = 1 << 2
+      U_ORIGIN3 = 1 << 3
+      U_ANGLE2 = 1 << 4
+      U_NOLERP = 1 << 5
+      U_FRAME = 1 << 6
+      U_SIGNAL = 1 << 7
+      U_ANGLE1 = 1 << 8
+      U_ANGLE3 = 1 << 9
+      U_MODEL = 1 << 10
+      U_COLORMAP = 1 << 11
+      U_SKIN = 1 << 12
+      U_EFFECTS = 1 << 13
+      U_LONGENTITY = 1 << 14
       GAME_COOP = 0
       GAME_DEATHMATCH = 1
       SU_VIEWHEIGHT = 1 << 0
@@ -184,9 +199,13 @@ module Quake
         if @pending.nil?
           return unless kind == :byte
 
+          return start_entity_update(value.to_i) if (value.to_i & U_SIGNAL) != 0
+
           return start_message(value.to_i)
         end
 
+        return collect_entity_update_morebits(value) if @pending[:svc] == :entity_update && @pending[:morebits].nil?
+        return collect_entity_update_entity(value) if @pending[:svc] == :entity_update && @pending[:entity].nil?
         return collect_temp_entity_type(value) if @pending[:svc] == SVC_TEMP_ENTITY && @pending[:type].nil?
         return collect_sound_mask(value) if @pending[:svc] == SVC_SOUND && @pending[:mask].nil?
         return collect_clientdata_bits(value) if @pending[:svc] == SVC_CLIENTDATA && @pending[:bits].nil?
@@ -197,6 +216,23 @@ module Quake
       end
 
       private
+
+      def start_entity_update(command)
+        bits = command & ~U_SIGNAL
+        @pending = { svc: :entity_update, bits: bits, morebits: ((bits & U_MOREBITS).zero? ? true : nil),
+                     entity: nil, args: [] }
+      end
+
+      def collect_entity_update_morebits(value)
+        @pending[:bits] |= value.to_i << 8
+        @pending[:morebits] = true
+      end
+
+      def collect_entity_update_entity(value)
+        @pending[:entity] = value.to_i
+        @pending[:wanted] = entity_update_arg_count(@pending[:bits])
+        finish_pending_message if @pending[:wanted].zero?
+      end
 
       def start_message(service)
         case service
@@ -272,7 +308,9 @@ module Quake
       end
 
       def finish_pending_message
-        if @pending[:svc] == SVC_TEMP_ENTITY
+        if @pending[:svc] == :entity_update
+          finish_entity_update
+        elsif @pending[:svc] == SVC_TEMP_ENTITY
           finish_temp_entity
         else
           finish_control_message
@@ -342,6 +380,71 @@ module Quake
         args = @pending[:args]
         @pending = nil
         @engine.progs_temp_entity(type, args)
+      end
+
+      def finish_entity_update
+        entity = @pending[:entity]
+        bits = @pending[:bits]
+        args = @pending[:args]
+        @pending = nil
+        finish_signon_on_first_entity_update
+        baseline = @engine.progs_baselines[entity] || {}
+        update = entity_update_snapshot(entity, bits, args, baseline)
+        @engine.progs_entity_update(entity, update)
+      end
+
+      def finish_signon_on_first_entity_update
+        return unless @engine.respond_to?(:progs_signon)
+        return if @engine.method(:progs_signon).arity == 1
+        return unless @engine.progs_signon == 3
+
+        @engine.progs_signon(4)
+      end
+
+      def entity_update_arg_count(bits)
+        count = 0
+        [U_MODEL, U_FRAME, U_COLORMAP, U_SKIN, U_EFFECTS,
+         U_ORIGIN1, U_ANGLE1, U_ORIGIN2, U_ANGLE2, U_ORIGIN3, U_ANGLE3].each do |bit|
+          count += 1 if (bits & bit) != 0
+        end
+        count
+      end
+
+      def entity_update_snapshot(entity, bits, args, baseline)
+        offset = 0
+        modelindex, offset = entity_update_value(bits, U_MODEL, args, offset, baseline[:modelindex].to_i)
+        frame, offset = entity_update_value(bits, U_FRAME, args, offset, baseline[:frame].to_i)
+        colormap, offset = entity_update_value(bits, U_COLORMAP, args, offset, baseline[:colormap].to_i)
+        skin, offset = entity_update_value(bits, U_SKIN, args, offset, baseline[:skin].to_i)
+        effects, offset = entity_update_value(bits, U_EFFECTS, args, offset, baseline[:effects].to_i)
+        origin = Array(baseline[:origin] || [0.0, 0.0, 0.0]).map(&:to_f)
+        angles = Array(baseline[:angles] || [0.0, 0.0, 0.0]).map(&:to_f)
+        origin[0], offset = entity_update_value(bits, U_ORIGIN1, args, offset, origin[0])
+        angles[0], offset = entity_update_value(bits, U_ANGLE1, args, offset, angles[0])
+        origin[1], offset = entity_update_value(bits, U_ORIGIN2, args, offset, origin[1])
+        angles[1], offset = entity_update_value(bits, U_ANGLE2, args, offset, angles[1])
+        origin[2], offset = entity_update_value(bits, U_ORIGIN3, args, offset, origin[2])
+        angles[2], = entity_update_value(bits, U_ANGLE3, args, offset, angles[2])
+
+        {
+          entity: entity.to_i,
+          bits: bits,
+          model: @engine.progs_model_precache&.[](modelindex.to_i),
+          modelindex: modelindex.to_i,
+          frame: frame.to_i,
+          colormap: colormap.to_i,
+          skin: skin.to_i,
+          effects: effects.to_i,
+          origin: origin,
+          angles: angles,
+          forcelink: (bits & U_NOLERP) != 0
+        }
+      end
+
+      def entity_update_value(bits, bit, args, offset, fallback)
+        return [fallback, offset] if (bits & bit).zero?
+
+        [args[offset], offset + 1]
       end
 
       def finish_spawn_static_sound(args)

@@ -383,6 +383,29 @@ class ProgsEngineTest < Minitest::Test
     assert_same snapshot, engine.progs_baselines[17]
   end
 
+  def test_entity_update_messages_store_and_reset_entity_snapshots
+    engine = progs_engine
+    engine.load_map("maps/e1m1.bsp")
+
+    update = {
+      model: "progs/flame.mdl",
+      modelindex: 3,
+      frame: 7,
+      colormap: 0,
+      skin: 2,
+      effects: 0,
+      origin: [1.0, 2.0, 3.0],
+      angles: [0.0, 90.0, 0.0],
+      forcelink: false
+    }
+    engine.progs_entity_update(17, update)
+
+    assert_same update, engine.progs_entity_updates[17]
+
+    engine.load_map("maps/e1m1.bsp")
+    assert_empty engine.progs_entity_updates
+  end
+
   def test_connection_service_messages_update_protocol_time_and_signon_state
     engine = progs_engine
     engine.load_map("maps/e1m1.bsp")

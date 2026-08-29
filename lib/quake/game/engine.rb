@@ -713,6 +713,14 @@ module Quake
         @progs_baselines ||= {}
       end
 
+      def progs_entity_update(entity, update)
+        progs_entity_updates[entity.to_i] = update
+      end
+
+      def progs_entity_updates
+        @progs_entity_updates ||= {}
+      end
+
       def progs_clientdata(data = nil)
         return @progs_clientdata if data.nil?
 
@@ -5100,6 +5108,7 @@ module Quake
         @progs_viewentity = nil
         @progs_scoreboard = nil
         @progs_baselines = {}
+        @progs_entity_updates = {}
         @progs_protocol_version = nil
         @progs_server_times = [nil, nil]
         @progs_signon = 0

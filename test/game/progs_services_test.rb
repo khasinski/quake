@@ -39,7 +39,7 @@ class ProgsServicesTest < Minitest::Test
                 :changelevels, :ambient_sounds, :sounds, :stopped_sounds,
                 :stats, :score_updates, :pauses, :angles, :viewentities, :damages,
                 :clientdata_packets, :protocol_versions, :server_times, :signons,
-                :disconnects, :serverinfos, :server
+                :disconnects, :serverinfos, :server, :baselines, :entity_updates
 
     def initialize
       @sound_mixer = FakeMixer.new
@@ -72,6 +72,9 @@ class ProgsServicesTest < Minitest::Test
       @serverinfos = []
       @intermissions = 0
       @changelevels = []
+      @baselines = {}
+      @entity_updates = {}
+      @signon = 0
     end
 
     def bsp_model_bounds(name)
@@ -116,7 +119,12 @@ class ProgsServicesTest < Minitest::Test
 
     def progs_server_time(time) = @server_times << time
 
-    def progs_signon(value) = @signons << value
+    def progs_signon(value = nil)
+      return @signon if value.nil?
+
+      @signon = value.to_i
+      @signons << @signon
+    end
 
     def progs_disconnect = @disconnects += 1
 
@@ -140,7 +148,14 @@ class ProgsServicesTest < Minitest::Test
 
     def add_static_entity(snapshot) = @statics << snapshot
 
-    def progs_spawn_baseline(entity, snapshot) = @statics << [:baseline, entity, snapshot]
+    def progs_spawn_baseline(entity, snapshot)
+      @baselines[entity.to_i] = snapshot
+      @statics << [:baseline, entity, snapshot]
+    end
+
+    def progs_baselines = @baselines
+
+    def progs_entity_update(entity, update) = @entity_updates[entity.to_i] = update
 
     def progs_temp_entity(type, args) = @temp_entities << [type, args]
 
@@ -467,6 +482,103 @@ class ProgsServicesTest < Minitest::Test
     assert_equal 5, snapshot[:colormap]
     assert_equal [1.0, 3.0, 5.0], snapshot[:origin]
     assert_equal [2.0, 4.0, 6.0], snapshot[:angles]
+  end
+
+  def test_message_stream_reassembles_short_entity_update_from_baseline
+    @engine.progs_baselines[5] = {
+      model: "progs/flame.mdl",
+      modelindex: 3,
+      frame: 1,
+      colormap: 0,
+      skin: 2,
+      effects: 0,
+      origin: [10.0, 20.0, 30.0],
+      angles: [0.0, 90.0, 0.0]
+    }
+    bits = Quake::Game::ProgsServices::U_FRAME |
+           Quake::Game::ProgsServices::U_ORIGIN1 |
+           Quake::Game::ProgsServices::U_ANGLE2
+
+    @services.write_message(0, :byte, bits | Quake::Game::ProgsServices::U_SIGNAL, nil)
+    @services.write_message(0, :byte, 5, nil)
+    @services.write_message(0, :byte, 7, nil)
+    @services.write_message(0, :coord, 11.0, nil)
+    @services.write_message(0, :angle, 180.0, nil)
+
+    update = @engine.entity_updates[5]
+    assert_equal 5, update[:entity]
+    assert_equal "progs/flame.mdl", update[:model]
+    assert_equal 3, update[:modelindex]
+    assert_equal 7, update[:frame]
+    assert_equal 0, update[:colormap]
+    assert_equal 2, update[:skin]
+    assert_equal 0, update[:effects]
+    assert_equal [11.0, 20.0, 30.0], update[:origin]
+    assert_equal [0.0, 180.0, 0.0], update[:angles]
+    refute update[:forcelink]
+  end
+
+  def test_message_stream_reassembles_morebits_long_entity_update
+    @engine.progs_baselines[300] = {
+      modelindex: 2,
+      frame: 4,
+      colormap: 0,
+      skin: 1,
+      effects: 0,
+      origin: [1.0, 2.0, 3.0],
+      angles: [4.0, 5.0, 6.0]
+    }
+    bits = Quake::Game::ProgsServices::U_MOREBITS |
+           Quake::Game::ProgsServices::U_LONGENTITY |
+           Quake::Game::ProgsServices::U_MODEL |
+           Quake::Game::ProgsServices::U_COLORMAP |
+           Quake::Game::ProgsServices::U_SKIN |
+           Quake::Game::ProgsServices::U_EFFECTS |
+           Quake::Game::ProgsServices::U_ANGLE1 |
+           Quake::Game::ProgsServices::U_ORIGIN3 |
+           Quake::Game::ProgsServices::U_NOLERP
+
+    @services.write_message(0, :byte, (bits & 0x7f) | Quake::Game::ProgsServices::U_SIGNAL, nil)
+    @services.write_message(0, :byte, bits >> 8, nil)
+    @services.write_message(0, :short, 300, nil)
+    [3, 9, 4, 12, 15.0, 128.0].each do |value|
+      @services.write_message(0, :coord, value, nil)
+    end
+
+    update = @engine.entity_updates[300]
+    assert_equal "progs/flame.mdl", update[:model]
+    assert_equal 3, update[:modelindex]
+    assert_equal 4, update[:frame]
+    assert_equal 9, update[:colormap]
+    assert_equal 4, update[:skin]
+    assert_equal 12, update[:effects]
+    assert_equal [1.0, 2.0, 128.0], update[:origin]
+    assert_equal [15.0, 5.0, 6.0], update[:angles]
+    assert update[:forcelink]
+  end
+
+  def test_message_stream_defaults_empty_entity_update_and_finishes_signon
+    @engine.progs_signon(3)
+    @engine.progs_baselines[4] = {
+      modelindex: 2,
+      frame: 1,
+      colormap: 0,
+      skin: 0,
+      effects: 0,
+      origin: [7.0, 8.0, 9.0],
+      angles: [10.0, 20.0, 30.0]
+    }
+
+    @services.write_message(0, :byte, Quake::Game::ProgsServices::U_SIGNAL, nil)
+    @services.write_message(0, :byte, 4, nil)
+
+    update = @engine.entity_updates[4]
+    assert_equal "*1", update[:model]
+    assert_equal 2, update[:modelindex]
+    assert_equal 1, update[:frame]
+    assert_equal [7.0, 8.0, 9.0], update[:origin]
+    assert_equal [10.0, 20.0, 30.0], update[:angles]
+    assert_equal [3, 4], @engine.signons
   end
 
   def test_message_stream_reassembles_static_sound_from_precache_index

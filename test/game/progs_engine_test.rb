@@ -578,6 +578,9 @@ class ProgsEngineTest < Minitest::Test
     engine.progs_spawn_baseline(17, snapshot)
 
     assert_same snapshot, engine.progs_baselines[17]
+    assert_raises(RuntimeError) do
+      engine.progs_spawn_baseline(Quake::Progs::Edicts::MAX_EDICTS, snapshot)
+    end
   end
 
   def test_progs_load_creates_quake_entity_baselines
@@ -891,6 +894,11 @@ class ProgsEngineTest < Minitest::Test
 
     assert_equal 1, engine.static_entities.length
     assert_equal "progs/flame.mdl", engine.static_entities.first[:model]
+
+    engine.static_entities.clear
+    Quake::Game::Engine::MAX_STATIC_ENTITIES.times { engine.add_static_entity({}) }
+
+    assert_raises(RuntimeError) { engine.progs_parse_static_entity({}) }
   end
 
   def test_pf_changelevel_reloads_the_map_and_carries_the_spawn_parms

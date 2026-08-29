@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../test_helper"
+require "quake/progs/edicts"
 require "quake/game/progs_services"
 
 class ProgsServicesTest < Minitest::Test
@@ -160,7 +161,16 @@ class ProgsServicesTest < Minitest::Test
 
     def add_static_entity(snapshot) = @statics << snapshot
 
+    def progs_parse_static_entity(snapshot)
+      raise "Too many static entities" if @statics.length >= 128
+
+      add_static_entity(snapshot)
+    end
+
     def progs_spawn_baseline(entity, snapshot)
+      entity = entity.to_i
+      raise "CL_EntityNum: #{entity} is an invalid number" if entity >= Quake::Progs::Edicts::MAX_EDICTS
+
       @baselines[entity.to_i] = snapshot
       @statics << [:baseline, entity, snapshot]
     end
@@ -497,6 +507,18 @@ class ProgsServicesTest < Minitest::Test
     assert_equal [0.0, 90.0, 0.0], snapshot[:angles]
   end
 
+  def test_message_stream_rejects_too_many_static_entities
+    128.times { @engine.add_static_entity({}) }
+    @services.write_message(0, :byte, Quake::Game::ProgsServices::SVC_SPAWNSTATIC, nil)
+    [3, 2, 0, 1, 10.0, 0.0, 20.0, 90.0, 30.0, 0.0].each_with_index do |value, index|
+      if index == 9
+        assert_raises(RuntimeError) { @services.write_message(0, :coord, value, nil) }
+      else
+        @services.write_message(0, :coord, value, nil)
+      end
+    end
+  end
+
   def test_message_stream_reassembles_entity_baseline
     @services.write_message(0, :byte, Quake::Game::ProgsServices::SVC_SPAWNBASELINE, nil)
     [5, 2, 1, 5, 0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0].each do |value|
@@ -512,6 +534,18 @@ class ProgsServicesTest < Minitest::Test
     assert_equal 5, snapshot[:colormap]
     assert_equal [1.0, 3.0, 5.0], snapshot[:origin]
     assert_equal [2.0, 4.0, 6.0], snapshot[:angles]
+  end
+
+  def test_message_stream_rejects_invalid_baseline_entity_number
+    @services.write_message(0, :byte, Quake::Game::ProgsServices::SVC_SPAWNBASELINE, nil)
+    @services.write_message(0, :short, Quake::Progs::Edicts::MAX_EDICTS, nil)
+    [2, 1, 5, 0, 1.0, 2.0, 3.0, 4.0, 5.0].each do |value|
+      @services.write_message(0, :coord, value, nil)
+    end
+
+    assert_raises(RuntimeError) do
+      @services.write_message(0, :coord, 6.0, nil)
+    end
   end
 
   def test_message_stream_reassembles_short_entity_update_from_baseline

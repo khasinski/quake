@@ -357,7 +357,7 @@ module Quake
         when SVC_DAMAGE
           @engine.progs_damage(args[0], args[1], vec3(args[2..]))
         when SVC_SPAWNSTATIC
-          @engine.add_static_entity(baseline_snapshot(args))
+          @engine.progs_parse_static_entity(baseline_snapshot(args))
         when SVC_SPAWNBASELINE
           @engine.progs_spawn_baseline(args.first, baseline_snapshot(args[1..]))
         when SVC_SETPAUSE

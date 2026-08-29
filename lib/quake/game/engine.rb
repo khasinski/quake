@@ -61,6 +61,7 @@ module Quake
       # NUM_CON_TIMES notify lines shown at once (console.c Con_DrawNotify).
       MAX_NOTIFY_LINES = 4
       MAX_CL_STATS = 32
+      MAX_STATIC_ENTITIES = 128
       STAT_HEALTH = 0
       STAT_WEAPON = 2
       STAT_AMMO = 3
@@ -732,6 +733,9 @@ module Quake
       end
 
       def progs_spawn_baseline(entity, snapshot)
+        entity = entity.to_i
+        raise "CL_EntityNum: #{entity} is an invalid number" if entity >= Progs::Edicts::MAX_EDICTS
+
         progs_baselines[entity.to_i] = snapshot
       end
 
@@ -945,6 +949,14 @@ module Quake
         @static_entities << snapshot
         preload_progs_model(snapshot[:model])
         snapshot
+      end
+
+      # svc_spawnstatic in CL_ParseStatic raises when cl_static_entities is
+      # full before parsing the baseline into the next slot.
+      def progs_parse_static_entity(snapshot)
+        raise "Too many static entities" if static_entities.length >= MAX_STATIC_ENTITIES
+
+        add_static_entity(snapshot)
       end
 
       def static_entities

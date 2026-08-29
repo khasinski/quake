@@ -534,6 +534,33 @@ class ProgsEngineTest < Minitest::Test
     assert_equal soldier.edict.angles, soldier_baseline[:angles]
   end
 
+  def test_progs_spawn_baseline_writer_uses_quake_service_order
+    engine = progs_engine
+    engine.load_map("maps/e1m1.bsp")
+    snapshot = {
+      model: engine.progs_model_precache[3],
+      modelindex: 3,
+      frame: 2,
+      colormap: 1,
+      skin: 4,
+      effects: 0,
+      origin: [10.0, 20.0, 30.0],
+      angles: [1.0, 2.0, 3.0]
+    }
+    engine.progs_baselines.clear
+
+    engine.send(:progs_write_spawn_baseline, 17, snapshot)
+
+    baseline = engine.progs_baselines.fetch(17)
+    assert_equal engine.progs_model_precache[3], baseline[:model]
+    assert_equal 3, baseline[:modelindex]
+    assert_equal 2, baseline[:frame]
+    assert_equal 1, baseline[:colormap]
+    assert_equal 4, baseline[:skin]
+    assert_equal [10.0, 20.0, 30.0], baseline[:origin]
+    assert_equal [1.0, 2.0, 3.0], baseline[:angles]
+  end
+
   def test_entity_update_messages_store_and_reset_entity_snapshots
     engine = progs_engine
     engine.load_map("maps/e1m1.bsp")

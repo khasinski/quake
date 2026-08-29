@@ -5317,7 +5317,21 @@ module Quake
 
           snapshot = progs_baseline_snapshot(ed)
           ed.baseline = snapshot
-          progs_spawn_baseline(ed.num, snapshot)
+          progs_write_spawn_baseline(ed.num, snapshot)
+        end
+      end
+
+      def progs_write_spawn_baseline(entity, snapshot)
+        services = @server.services
+        services.write_message(:signon, :byte, ProgsServices::SVC_SPAWNBASELINE, nil)
+        services.write_message(:signon, :short, entity, nil)
+        services.write_message(:signon, :byte, snapshot[:modelindex], nil)
+        services.write_message(:signon, :byte, snapshot[:frame], nil)
+        services.write_message(:signon, :byte, snapshot[:colormap], nil)
+        services.write_message(:signon, :byte, snapshot[:skin], nil)
+        3.times do |i|
+          services.write_message(:signon, :coord, snapshot[:origin][i], nil)
+          services.write_message(:signon, :angle, snapshot[:angles][i], nil)
         end
       end
 

@@ -467,6 +467,23 @@ class ProgsEngineTest < Minitest::Test
     assert_equal [{ name: "player", frags: 12, colors: 0xe3 }], engine.progs_scoreboard
   end
 
+  def test_reliable_messages_update_score_frags_when_client_edict_changes
+    engine = progs_engine
+    engine.load_map("maps/e1m1.bsp")
+    client = engine.server.clients[0]
+
+    client.edict.frags = 5.0
+    engine.send(:progs_update_reliable_messages)
+
+    assert_equal 5, engine.progs_scoreboard.fetch(0).fetch(:frags)
+    assert_equal 5, client.old_frags
+
+    engine.progs_update_score_frags(0, 99)
+    engine.send(:progs_update_reliable_messages)
+
+    assert_equal 99, engine.progs_scoreboard.fetch(0).fetch(:frags)
+  end
+
   def test_spawn_baseline_messages_store_entity_baselines
     engine = progs_engine
     engine.load_map("maps/e1m1.bsp")

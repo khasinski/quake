@@ -5209,6 +5209,7 @@ module Quake
         end
 
         @server.run_frame(dt)
+        progs_update_reliable_messages
         progs_emit_client_datagram(client)
         progs_sync_player_proxy if client
         refresh_progs_entities
@@ -5248,6 +5249,29 @@ module Quake
           views << (@progs_views[ed.num] ||= ProgsEntityView.new(@server, ed, self))
         end
         @entities = views
+      end
+
+      # SV_UpdateToReliableMessages (sv_main.c:753-789): frags are sent over
+      # reliable client messages whenever a client's edict value changes.
+      def progs_update_reliable_messages
+        return unless @server
+
+        @server.clients.each_with_index do |host_client, slot|
+          next unless host_client&.active
+
+          frags = host_client.edict.frags.to_i
+          next if host_client.old_frags.to_i == frags
+
+          @server.clients.each do |client|
+            next unless client&.active
+
+            services = @server.services
+            services.write_message(:reliable, :byte, ProgsServices::SVC_UPDATEFRAGS, client.edict)
+            services.write_message(:reliable, :byte, slot, client.edict)
+            services.write_message(:reliable, :short, frags, client.edict)
+          end
+          host_client.old_frags = frags
+        end
       end
 
       # SV_CreateBaseline (sv_main.c:921-976): capture the spawn-time state

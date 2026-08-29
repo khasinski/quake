@@ -28,10 +28,11 @@ module Quake
 
     # One connected player. In a single-player game there is exactly one, on
     # edict 1. spawn_parms are the parm1..parm16 globals carried across levels.
-    Client = Struct.new(:edict, :active, :spawned, :spawn_parms, :name, :colors) do
+    Client = Struct.new(:edict, :active, :spawned, :spawn_parms, :name, :colors, :old_frags) do
       def initialize(*)
         super
         self.spawn_parms ||= Array.new(NUM_SPAWN_PARMS, 0.0)
+        self.old_frags ||= 0
       end
     end
 

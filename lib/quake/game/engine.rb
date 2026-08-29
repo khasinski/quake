@@ -5403,6 +5403,17 @@ module Quake
         services.write_message(:datagram, :float, @server.time, nil)
         progs_write_clientdata(client)
         progs_emit_entity_updates(client)
+        progs_cleanup_ents
+      end
+
+      # SV_CleanupEnts (sv_main.c:553-569): muzzleflash is a one-frame server
+      # effect, cleared only after the current client message has it.
+      def progs_cleanup_ents
+        @server.edicts.each_active do |ed|
+          next if ed.num.zero?
+
+          ed.effects = (ed.effects.to_i & ~ENTITY_EFFECT_MUZZLEFLASH).to_f
+        end
       end
 
       # SV_WriteClientdataToMessage (sv_main.c:580-711), delivered through

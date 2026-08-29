@@ -405,6 +405,21 @@ class ProgsEngineTest < Minitest::Test
     assert_in_delta 0.0, client.fixangle
   end
 
+  def test_progs_datagram_cleans_muzzleflash_after_sending_entity_update
+    engine = progs_engine
+    engine.load_map("maps/e1m1.bsp")
+    client = engine.progs_client_edict
+    engine.progs_entity_updates.clear
+    client.effects = Quake::Game::Engine::ENTITY_EFFECT_MUZZLEFLASH.to_f
+
+    engine.send(:progs_emit_client_datagram, client)
+
+    update = engine.progs_entity_updates.fetch(client.num)
+    assert_operator update[:bits] & Quake::Game::ProgsServices::U_EFFECTS, :!=, 0
+    assert_equal Quake::Game::Engine::ENTITY_EFFECT_MUZZLEFLASH, update[:effects]
+    assert_in_delta 0.0, client.effects
+  end
+
   def test_progs_sound_hooks_record_start_and_stop_channels
     engine = progs_engine
     engine.load_map("maps/e1m1.bsp")
